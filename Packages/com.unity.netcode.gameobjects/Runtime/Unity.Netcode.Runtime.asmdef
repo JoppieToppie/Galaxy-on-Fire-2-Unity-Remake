@@ -28,7 +28,7 @@
     "versionDefines": [
         {
             "name": "com.unity.netcode",
-            "expression": "7.2.0",
+            "expression": "[0.0.1,0.0.2)",
             "define": "UNIFIED_NETCODE"
         },
         {

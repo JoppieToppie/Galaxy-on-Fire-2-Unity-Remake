@@ -28,6 +28,23 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void AnOnlineSessionIsBoundToItsJoinCode()
+        {
+            try
+            {
+                NetDirectSecurity.Relay("ABC123", true);
+                byte[] host = NetDirectSecurity.HostBinding;
+                NetDirectSecurity.Relay(" abc123 ", false);   // the joiner, the code as typed
+                Assert.IsTrue(NetDirectSecurity.AcceptBinding(host));
+                NetDirectSecurity.Relay("XYZ789", false);     // a session under another code passing it on
+                Assert.IsFalse(NetDirectSecurity.AcceptBinding(host));
+                Assert.IsFalse(NetDirectSecurity.AcceptBinding(null));
+                Assert.Throws<CryptographicException>(() => NetDirectSecurity.Relay(null, true));
+            }
+            finally { NetDirectSecurity.Stop(); }
+        }
+
+        [Test]
         public void HostSignatureIsBoundToTransportSessionAndHasADifferentPurpose()
         {
             using var host = ECDsa.Create(ECCurve.NamedCurves.nistP256);

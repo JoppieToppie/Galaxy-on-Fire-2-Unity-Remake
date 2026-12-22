@@ -132,7 +132,7 @@ namespace GoF2Remake.Multiplayer
                 return false;
             }
             var m = EnsureManager();
-            NetDirectSecurity.Relay(join.HostConnectionData, false);
+            NetDirectSecurity.Relay(code, false);
             Transport.SetRelayServerData(join.ToRelayServerData(RelayConnection));
             m.NetworkConfig.ConnectionData = Payload();
             if (!m.StartClient())

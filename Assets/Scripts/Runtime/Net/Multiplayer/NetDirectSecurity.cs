@@ -139,10 +139,15 @@ namespace GoF2Remake.Multiplayer
         }
         internal static bool AcceptBinding(byte[] binding) => expected == null ||
             (binding != null && CryptographicOperations.FixedTimeEquals(expected, binding));
-        internal static void Relay(byte[] hostConnectionData, bool hosting)
+        /// <summary>An online session's binding: its join code, the one thing about the allocation both sides hold alike. The
+        /// host signs it into its challenge, so a session under another code can't pass this one's challenge on. (Until
+        /// 2026-12-22 it was the allocation's connection data, but Relay gives the joiner another copy of it than the host's
+        /// own, and every online join was refused: "The host identity does not match this secure session.")</summary>
+        internal static void Relay(string joinCode, bool hosting)
         {
-            if (hostConnectionData == null || hostConnectionData.Length == 0) throw new CryptographicException("Relay host binding is missing.");
-            relayBinding = SHA256.HashData(hostConnectionData);
+            joinCode = (joinCode ?? "").Trim().ToUpperInvariant();
+            if (joinCode.Length == 0) throw new CryptographicException("Relay host binding is missing.");
+            relayBinding = SHA256.HashData(Encoding.UTF8.GetBytes("GoF2Remake relay v3\n" + joinCode));
             expected = hosting ? null : (byte[])relayBinding.Clone();
         }
 

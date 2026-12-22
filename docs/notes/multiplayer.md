@@ -127,6 +127,12 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   nobody joins the lobby, it is only the listing): a heartbeat every 15 s, the player count updated as it changes,
   deleted with the session (a game that died drops out after Lobby's 30 s). Errors in plain words (`OnlineError`: no
   game with that code, no internet, else the service's message).
+- **An online session is bound to its join code** (`NetDirectSecurity.Relay`, 2026-12-22): the host signs a hash of the
+  code into its challenge and the joiner compares it with the code it joined by, so no other session can pass the
+  challenge on. From 2026-12-07 it was the Relay allocation's connection data, of which Relay gives the joiner another
+  copy than the host's own: every online join was refused ("The host identity does not match this secure session.").
+  No Editor test joins over Relay: checked with two copies of a Linux development build on one PC (a `-server -relay`
+  with its own `XDG_CONFIG_HOME`, a client in headless gamescope driven through `-remote`), by code and from the browser.
 - **Version check and passwords** (Netcode's connection approval, `NetGame.Approve`): every connecting game sends
   `NetGame.Protocol` (the code's fingerprint, `BuildVersion.Fingerprint`: the Editor's `BuildFingerprint` hashes the runtime
   scripts, `Resources/GoF2Net` prefabs, `Resources/GoF2Data` JSON and the resolved versions of the multiplayer packages

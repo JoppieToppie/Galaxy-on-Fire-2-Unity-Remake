@@ -68,7 +68,12 @@ This file holds only what every task needs. Everything about one area of the gam
   dropped the DOTS Hierarchy window that 7.1.0 still used; 7.2.0 guards that itself, so the one local change left is
   `[SerializeField]` on `GhostSendSystemData.m_ImportanceScalingMultiplier` (`Runtime/Snapshot/GhostSendSystem.cs`: the
   component's layout in a player build). An embedded copy overrides the version a package asks for without a warning:
-  update it together with Netcode for GameObjects, and delete the folder once a release has that attribute.
+  update it together with Netcode for GameObjects, and delete the folder once a release has that attribute. 7.2.0 also
+  switches on the unified mode of Netcode for GameObjects (`UNIFIED_NETCODE`): the embedded copy's assembly definitions keep
+  it off (GOF2-SECURITY-PATCH.md there, `NoEntitiesBootstrap`).
+- **Try a player build after touching start-up code or packages** (`PlayerAssetsBuild.LinuxDevelopment`, docs/notes/player-assets.md):
+  the Editor always has a scene, a player's `SubsystemRegistration` has none, so `RenderSettings` there is a crash no Editor
+  test sees (`OriginalSkies.ResetStatics`, 2026-12-14 to 22).
 - **After a Unity update** (a20, 2026-11-20): URP comes with the Editor, and `GoF2/Hull` is a marked-up copy of URP's
   Lit shader (`Assets/Shaders/Hull.shader`, `HullLitForwardPass.hlsl`, `HullInput.hlsl`): when URP changes under it the
   hulls stop compiling (a20: `UniversalFragmentPBR` lost its last argument, the geometric normal moved into

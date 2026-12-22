@@ -25,15 +25,20 @@ namespace GoF2Remake.Visuals
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            // Resources loads return before insertion into either cache. The active sky owns its cube until replaced.
-            var active = RenderSettings.skybox;
-            var bound = new HashSet<Texture> { RenderSettings.customReflectionTexture };
-            if (active != null)
-                foreach (var property in active.GetTexturePropertyNames()) bound.Add(active.GetTexture(property));
-            foreach (var material in skyboxes.Values)
-                if (material != null && material != active) OriginalAssemblies.Gone(material);
-            foreach (var texture in made.Values)
-                if (texture != null && !bound.Contains(texture)) OriginalAssemblies.Gone(texture);
+            // Nothing made yet: a player's start, where no scene is loaded and reading RenderSettings crashes the engine
+            // (a null RenderSettings in native code, a segfault before the splash; the Editor always has a scene).
+            if (made.Count > 0 || skyboxes.Count > 0)
+            {
+                // Resources loads return before insertion into either cache. The active sky owns its cube until replaced.
+                var active = RenderSettings.skybox;
+                var bound = new HashSet<Texture> { RenderSettings.customReflectionTexture };
+                if (active != null)
+                    foreach (var property in active.GetTexturePropertyNames()) bound.Add(active.GetTexture(property));
+                foreach (var material in skyboxes.Values)
+                    if (material != null && material != active) OriginalAssemblies.Gone(material);
+                foreach (var texture in made.Values)
+                    if (texture != null && !bound.Contains(texture)) OriginalAssemblies.Gone(texture);
+            }
             made.Clear();
             skyboxes.Clear();
             GameContent.Refreshed -= ResetStatics;

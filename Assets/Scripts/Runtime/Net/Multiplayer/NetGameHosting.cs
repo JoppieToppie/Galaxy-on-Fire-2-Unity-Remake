@@ -66,7 +66,7 @@ namespace GoF2Remake.Multiplayer
             var m = EnsureManager();
             // Online through the Relay allocation; locally listening on every adapter (LAN, Wi-Fi, a VPN like Hamachi): any
             // address of this device reaches it.
-            if (relay != null) { NetDirectSecurity.Relay(relay.ConnectionData, true); Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection)); }
+            if (relay != null) { NetDirectSecurity.Relay(JoinCode, true); Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection)); }
             else
             {
                 JoinCode = null;
@@ -178,7 +178,7 @@ namespace GoF2Remake.Multiplayer
             if (!keepSeed || Seed == 0) Seed = Environment.TickCount & 0x7fffffff;   // a restart keeps the world's asteroid fields
             var m = EnsureManager();
             if (relay == null && !CanHost(port)) { Shutdown(); return false; }
-            if (relay != null) { NetDirectSecurity.Relay(relay.ConnectionData, true); Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection)); }
+            if (relay != null) { NetDirectSecurity.Relay(JoinCode, true); Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection)); }
             else
             {
                 JoinCode = null;

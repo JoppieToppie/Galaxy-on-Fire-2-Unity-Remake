@@ -22,6 +22,12 @@ namespace GoF2Remake.Tests
             Assert.IsTrue((bool)Queue.GetProperty("IsEmpty").GetValue(queue), "invalid frames must not pin an incomplete queue");
         }
 
+        // The embedded package's UNIFIED_NETCODE stays off (GOF2-SECURITY-PATCH.md): its bootstrap would replace
+        // NoEntitiesBootstrap and run an Entities world from the start.
+        [Test]
+        public void UnifiedNetcodeStaysOff() =>
+            Assert.IsNull(typeof(UnityTransport).Assembly.GetType("Unity.Netcode.UnifiedBootstrap"));
+
         [Test]
         public void ValidTransportFramesKeepTheirOriginalBytes()
         {

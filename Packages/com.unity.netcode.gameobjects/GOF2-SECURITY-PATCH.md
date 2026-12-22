@@ -15,3 +15,5 @@ NetworkManager.cs exposes an optional application receive policy. NetworkManager
 Runtime/AssemblyInfo.cs adds Editor-only internals access for GoF2.Tests so tests can call the actual SDK pre-deserialization hook. The fixture constructs and disposes a real message manager with an empty test provider; it does not depend on runtime-only ILPP table initialization.
 
 Built-in observer lists and message version tables now verify both collection size and remaining input before allocating. Connection approval enforces the application object-spawn policy for its embedded snapshot. The change keeps the existing wire format.
+
+The `UNIFIED_NETCODE` version define in the assembly definitions is given a range no release matches. Netcode for Entities 7.2.0 and later would switch it on, and with it the package's UnifiedBootstrap, which takes the place of the game's NoEntitiesBootstrap and creates an Entities world at startup ("Multiple custom ICustomBootstrap specified"). The game has no ghost prefabs and doesn't use the unified mode. Keep this when updating NGO unless the unified mode is wanted.
