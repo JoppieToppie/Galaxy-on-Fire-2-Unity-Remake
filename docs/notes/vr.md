@@ -114,10 +114,12 @@ the Frame path; the game's optional `XRDisplaySubsystem` foveation setting is no
 Unity's Foveated Rendering feature remains enabled because Valve's package validation requires the SRP foveation API as its
 backend. Render Mode is Single Pass Instanced / Multi-view and symmetric projection is required by Render Regions.
 
-The quality policy is in `SteamFrameRuntime`: 0.82 render scale, 4x MSAA, 0.85 LOD bias, 28 m shadow distance, mip limit 1
-and a 128 particle budget. Runtime pacing is uncapped with v-sync off so SteamVR owns the display cadence. Bloom, sharpening,
-radial boost blur, hyper-warp, cloak/shield full-screen copies and post-process AA/upscalers are disabled for this build;
-space dust remains a stereo-instanced material. These are conservative defaults until device measurements are available.
+The quality policy is in `SteamFrameRuntime`: 0.85 LOD bias, 28 m shadow distance, mip limit 1 and a 128 particle budget.
+Render scale, upscaler and MSAA stay the Graphics options; this build's defaults are Android's Low preset with an 82 % render
+scale, FSR 1 upscaling it and MSAA 4x (`Settings.FrameRenderScale` / `FrameMsaa`). Check that URP's FSR 1 upscale works in
+single-pass stereo on the device. Runtime pacing is uncapped with v-sync off so SteamVR owns the display cadence. Bloom,
+sharpening, radial boost blur and hyper-warp are off for this build; space dust remains a stereo-instanced material. These are
+conservative defaults until device measurements are available.
 
 To build, switch to the Android VR profile and build its APK to a path outside the repository. Put the Frame in Lepton
 development mode, connect ADB, and install with `adb install -r <path-to-apk>`. Launch it from the Frame; no `-vr` argument is

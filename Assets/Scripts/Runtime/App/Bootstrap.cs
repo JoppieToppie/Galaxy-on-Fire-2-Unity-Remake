@@ -163,8 +163,7 @@ namespace GoF2Remake
             if (!Application.isPlaying) return;
             ApplyFrameRate();
             ApplyVolume();
-            if (urp != null) urp.renderScale = Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.RenderScale
-                : AppliedRenderScale(PickedRenderScale, Android, IsTemporal(ActiveUpscaler));
+            if (urp != null) urp.renderScale = AppliedRenderScale(PickedRenderScale, Android, IsTemporal(ActiveUpscaler));
             ApplyUpscaling();
             QualitySettings.lodBias = Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.LodBias : defaultLodBias * Settings.DetailDistanceFactor;
             if (Vr.SteamFrameRuntime.IsBuild)
@@ -220,12 +219,6 @@ namespace GoF2Remake
         static void ApplyUpscaling()
         {
             if (!Application.isPlaying || urp == null) return;
-#if GOF2_STEAM_FRAME_VR
-            urp.upscalingFilter = UpscalingFilterSelection.Auto;
-            urp.msaaSampleCount = Vr.SteamFrameRuntime.MobileMsaa;
-            Visuals.ScreenAntialiasing.ApplyAll();
-            return;
-#endif
             int upscaler = ActiveUpscaler;
 #if ENABLE_UPSCALER_FRAMEWORK
             UpscalerFramework.Apply(UpscalerId(upscaler), Settings.UpscalerQuality, Settings.Fsr4Lite, Settings.DlssPreset);

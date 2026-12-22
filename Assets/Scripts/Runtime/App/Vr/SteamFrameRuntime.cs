@@ -28,8 +28,9 @@ namespace GoF2Remake.Vr
             new ControllerBinding("view/actions", "left/right thumbstickClicked"),
         };
         public const int MinimumAndroidApi = 29;
-        public const int MobileMsaa = 4;
-        public const float RenderScale = 0.82f;
+        // The defaults of the Graphics options in this build (Settings.Default); the player can change them.
+        public const int MobileMsaa = Data.Settings.FrameMsaa;
+        public const float RenderScale = Data.Settings.FrameRenderScale;
         public const float LodBias = 0.85f;
         public const float ShadowDistance = 28f;
         public const int TextureMipmapLimit = 1;
