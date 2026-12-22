@@ -57,6 +57,14 @@ namespace GoF2Remake.UI
                 },
                 () => X("frameRateHelp", "The maximum frames per second the game renders. V-Sync follows the display refresh rate."));
             list.Add(frameRate);
+            var fold = Toggle("foldAwareLayout", OptionPage.Graphics, () => X("foldAwareLayout", "Fold-aware layout"), () => Settings.FoldAwareLayout, v => Settings.FoldAwareLayout = v);
+            fold.description = () => X("foldAwareLayoutHelp", "Keeps controls and interface panels clear of a fold and camera region on supported phones.");
+            fold.visible = () => Settings.IosDefaults;
+            list.Add(fold);
+            var heat = Toggle("adaptToHeat", OptionPage.Graphics, () => X("adaptToHeat", "Adapt to heat"), () => Settings.AdaptToHeat, v => Settings.AdaptToHeat = v);
+            heat.description = () => X("adaptToHeatHelp", "Reduces rendering load gradually if the phone gets hot, then restores it gently when it cools.");
+            heat.visible = () => Settings.IosDefaults;   // iOS only: the thermal state comes from DuoPostureCore (no Android source yet)
+            list.Add(heat);
             // The original's Quality (504) in its parts: fire and smoke, fog, detail distance (Settings.FireSmoke etc.).
             var fireSmoke = Toggle("fireSmoke", OptionPage.Graphics, () => X("fireSmoke", "Fire and smoke"), () => Settings.FireSmoke, v => Settings.FireSmoke = v);
             fireSmoke.description = () => X("fireSmokeHelp", "Damaged ships trail smoke and fire, and ships and wrecks burn as they are destroyed.");

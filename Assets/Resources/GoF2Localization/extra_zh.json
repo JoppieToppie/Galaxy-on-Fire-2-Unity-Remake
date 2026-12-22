@@ -5185,5 +5185,5 @@
   "mbNewNpcShip": "+ 新建 NPC 舰船",
   "mbChangeNpcShip": "修改原版 NPC 舰船",
   "mbPickNpcShip": "在左侧添加一艘 NPC 舰船以开始编辑。"
-  ,"pirateOutposts": "海盗前哨站和头目", "pirateOutpostsHelp": "危险或高风险轨道上可能出现海盗前哨站和有名的海盗头目。", "pirateActivityBoard": "海盗活动公告板", "pirateActivityBoardHelp": "任务窗口会报告海盗目击和悬赏。", "largeEvents": "大型随机事件", "largeEventsHelp": "空间站外会出现罕见的大型事件：舰队战、突袭、护航队和虚空裂隙。"
+  ,"pirateOutposts": "海盗前哨站和头目", "pirateOutpostsHelp": "危险或高风险轨道上可能出现海盗前哨站和有名的海盗头目。", "pirateActivityBoard": "海盗活动公告板", "pirateActivityBoardHelp": "任务窗口会报告海盗目击和悬赏。", "largeEvents": "大型随机事件", "largeEventsHelp": "空间站外会出现罕见的大型事件：舰队战、突袭、护航队和虚空裂隙。", "foldAwareLayout": "折叠屏适配布局", "foldAwareLayoutHelp": "在支持的手机上让控制和面板避开折痕与摄像头区域。", "adaptToHeat": "根据发热调整", "adaptToHeatHelp": "手机发热时逐步降低渲染负载，冷却后平缓恢复。", "heatAdapted": "已降低性能以保持手机凉爽。"
 }

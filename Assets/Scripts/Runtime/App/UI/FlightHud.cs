@@ -143,6 +143,7 @@ namespace GoF2Remake.UI
             GameControls.Changed += ApplyInputMode;   // a rebound key: the hints show it
             Gun.LockShaken += OnLockShaken;
             ShipController.DampenersChanged += OnDampeners;
+            DuoHeatResponse.SteppedDown += OnHeatStep;
         }
 
         /// <summary>Free flight's inertial dampeners toggled (ShipController.Dampeners).</summary>
@@ -238,7 +239,10 @@ namespace GoF2Remake.UI
             if (traffic != null) traffic.MenuRequested -= OnMenuRequested;
             if (radar != null) radar.Message -= OnRadarMessage;
             if (health != null) health.GameOverStarted -= OnGameOver;
+            DuoHeatResponse.SteppedDown -= OnHeatStep;
         }
+
+        void OnHeatStep(string text) => miningView?.ShowMessage(text, 2);
 
         /// <summary>Remake: a boost shook off missiles homing on the player (any shooter, Gun): "Missiles evaded!" in green, at
         /// most every 1.5 s.</summary>

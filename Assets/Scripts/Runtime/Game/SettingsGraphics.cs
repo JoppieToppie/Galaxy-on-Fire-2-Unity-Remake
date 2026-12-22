@@ -10,6 +10,8 @@ namespace GoF2Remake.Data
 {
     public static partial class Settings
     {
+        public static bool FoldAwareLayout { get => GetBool("foldAwareLayout", !Application.isMobilePlatform || IosDefaults); set => SetBool("foldAwareLayout", value); }
+        public static bool AdaptToHeat { get => GetBool("adaptToHeat", IosDefaults); set => SetBool("adaptToHeat", value); }
         public static DisplayMode DisplayMode
         {
             get => (DisplayMode)Mathf.Clamp(Mathf.RoundToInt(Get("displayMode", 0f)), 0, (int)DisplayMode.Windowed);
