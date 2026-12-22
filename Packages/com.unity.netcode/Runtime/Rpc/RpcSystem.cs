@@ -87,6 +87,12 @@ namespace Unity.Netcode
             public bool IsServer;
 
             /// <summary>
+            /// Config value from <see cref="NetcodeConfig.AutomaticStateReplication"/>
+            /// </summary>
+            [MarshalAs(UnmanagedType.U1)]
+            internal bool AutomaticStateReplication;
+
+            /// <summary>
             /// Whether this RPC is a loopback RPC that's bypassing serialization. Your RPC execution code shouldn't need to serialize in this case for performance reasons and should just read data from <see cref="GetPassthroughActionData"/>
             /// </summary>
             [MarshalAs(UnmanagedType.U1)]
@@ -210,14 +216,9 @@ namespace Unity.Netcode
         /// <typeparam name="TActionSerializer">Struct of type <see cref="IRpcCommandSerializer{TActionRequest}"/>.</typeparam>
         /// <typeparam name="TActionRequest">Unmanaged type of <see cref="IComponentData"/>.</typeparam>
         /// <returns>Created entity for RPC request. Name of the Entity is set as 'NetCodeRPC'.</returns>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif // NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-            static Entity ExecuteCreateRequestComponentWithAutoInvoke<TActionSerializer, TActionRequest>(ref Parameters parameters, RPCInvokeID autoInvokeId)
-                where TActionRequest : unmanaged, ICustomMessage
-                where TActionSerializer : struct, IRpcCommandSerializer<TActionRequest>
+        public static Entity ExecuteCreateRequestComponentWithAutoInvoke<TActionSerializer, TActionRequest>(ref Parameters parameters, RPCInvokeID autoInvokeId)
+            where TActionRequest : unmanaged, ICustomMessage
+            where TActionSerializer : struct, IRpcCommandSerializer<TActionRequest>
         {
             var entity = ExecuteCreateRequestComponent<TActionSerializer, TActionRequest>(ref parameters);
 
@@ -274,6 +275,7 @@ namespace Unity.Netcode
         private NativeList<RpcCollection.RpcData> m_RpcData;
         private NativeParallelHashMap<ulong, int> m_RpcTypeHashToIndex;
         private NativeReference<byte> m_DynamicAssemblyList;
+        private bool m_AutomaticStateReplication;
 
         private EntityQuery m_RpcBufferGroup;
 
@@ -295,6 +297,8 @@ namespace Unity.Netcode
             m_RpcData = new NativeList<RpcCollection.RpcData>(16, Allocator.Persistent);
             m_RpcTypeHashToIndex = new NativeParallelHashMap<ulong, int>(16, Allocator.Persistent);
             m_DynamicAssemblyList = new NativeReference<byte>(Allocator.Persistent);
+            m_AutomaticStateReplication = NetcodeConfig.Global ? NetcodeConfig.Global.AutomaticStateReplication : true;
+
             var rpcSingleton = state.EntityManager.CreateEntity(ComponentType.ReadWrite<RpcCollection>());
             state.EntityManager.SetName(rpcSingleton, "RpcCollection-Singleton");
             EntitiesStaticInternalAccessBursted.SetHideInHierarchy(state.EntityManager, rpcSingleton);
@@ -361,6 +365,7 @@ namespace Unity.Netcode
             public FixedString128Bytes worldName;
             public NetDebug netDebug;
             public byte isServer;
+            public byte automaticStateReplication;
 
             public unsafe void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
             {
@@ -420,7 +425,8 @@ namespace Unity.Netcode
                         ProtocolVersion = jobProtocolVersion,
                         UseDynamicAssemblyList = dynamicAssemblyList != 0,
                         WorldName = worldName,
-                        IsServer = isServer == 1
+                        IsServer = isServer == 1,
+                        AutomaticStateReplication = automaticStateReplication == 1,
                     };
                     int msgHeaderLen = RpcCollection.GetInnerRpcMessageHeaderLength(dynamicAssemblyList == 1);
                     while (parameters.Reader.GetBytesRead() < parameters.Reader.Length)
@@ -668,7 +674,8 @@ namespace Unity.Netcode
                 dynamicAssemblyList = m_DynamicAssemblyList.Value,
                 netDebug = SystemAPI.GetSingleton<NetDebug>(),
                 worldName = state.WorldUnmanaged.Name,
-                isServer = state.WorldUnmanaged.IsServer() ? (byte)1 : (byte)0
+                isServer = state.WorldUnmanaged.IsServer() ? (byte)1 : (byte)0,
+                automaticStateReplication = m_AutomaticStateReplication ? (byte)1 : (byte)0,
             };
             state.Dependency = execJob.ScheduleParallel(m_RpcBufferGroup, state.Dependency);
             state.Dependency = networkStreamDriver.DriverStore.ScheduleFlushSendAllDrivers(state.Dependency);

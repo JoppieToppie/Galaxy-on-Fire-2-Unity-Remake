@@ -65,6 +65,8 @@ namespace Unity.Netcode
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ServerSimulation,
                        WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(PredictedSimulationSystemGroup), OrderFirst = true)]
+    // CopyCommandBufferToInputSystemGroup needs to be updated before the PredictedFixedStepSimulationSystemGroup to avoid it running with last frames inputs.
+    [UpdateBefore(typeof(PredictedFixedStepSimulationSystemGroup))]
     [MovedFrom(true, "Unity.NetCode")]
     public partial class CopyCommandBufferToInputSystemGroup : ComponentSystemGroup
     {

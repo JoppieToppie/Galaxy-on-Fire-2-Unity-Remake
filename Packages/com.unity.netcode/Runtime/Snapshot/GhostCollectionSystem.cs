@@ -71,9 +71,11 @@ namespace Unity.Netcode
         private byte m_ComponentCollectionInitialized;
         private Entity m_CollectionSingleton;
         private int m_GhostPrefabLoadingTimeout;
+        private int m_NumUnprocessedPrefabs;
 #if UNITY_EDITOR || NETCODE_DEBUG
         private NativeList<PredictionErrorNames> m_PredictionErrorNames;
         private NativeList<FixedString64Bytes> m_GhostNames;
+        private bool m_GhostNamesDirty;
 
         struct NameSpan
         {
@@ -103,6 +105,7 @@ namespace Unity.Netcode
         private EntityQuery m_InGameQuery;
         private EntityQuery m_AllConnectionsQuery;
         private EntityQuery m_RuntimeStripQuery;
+        private ComponentTypeSet m_ClientRuntimeStripList;
         private EntityQuery m_DestroyedGhostPrefabQuery;
         private EntityQuery m_NewPrefabGhostQuery;
         private EntityQuery m_RegisteredGhostTypesQuery;
@@ -182,7 +185,9 @@ namespace Unity.Netcode
 #endif
             }
 
-            ghostTypeHash = TypeHash.CombineFNV1A64(ghostTypeHash, TypeHash.FNV1A64(ghostType.FirstComponent));
+            // NOTE: FirstComponent can't be included in the hash as it can be different between client and server depending
+            // on the order in which ghost prefabs where successfully processed (loaded). The ordering of items inside
+            // the GhostCollectionComponentIndex buffer can be different (which this is used to point into).
             ghostTypeHash = TypeHash.CombineFNV1A64(ghostTypeHash, TypeHash.FNV1A64(ghostType.NumComponents));
             ghostTypeHash = TypeHash.CombineFNV1A64(ghostTypeHash, TypeHash.FNV1A64(ghostType.NumChildComponents));
             ghostTypeHash = TypeHash.CombineFNV1A64(ghostTypeHash, TypeHash.FNV1A64(ghostType.SnapshotSize));
@@ -276,12 +281,13 @@ namespace Unity.Netcode
             }
 
             var netDebug = SystemAPI.GetSingleton<NetDebug>();
+            m_ClientRuntimeStripList = GhostPrefabCreation.RemoveOnClientWorldsRuntimeList(state.WorldUnmanaged);
 
             if (!m_RuntimeStripQuery.IsEmptyIgnoreFilter)
             {
                 m_RuntimeStripQuery.CompleteDependency();
                 using var _ = m_StrippingMarker.Auto();
-                RuntimeStripPrefabs(state.EntityManager, in netDebug, m_RuntimeStripQuery);
+                RuntimeStripPrefabs(state.EntityManager, in netDebug, m_RuntimeStripQuery, m_ClientRuntimeStripList);
             }
 
             m_GhostPrefabLoadingTimeout = NetcodeConfig.Global ? NetcodeConfig.Global.GhostPrefabLoadingTimeout : NetcodeConfigConstants.GhostPrefabLoadingTimeout;
@@ -336,6 +342,7 @@ namespace Unity.Netcode
             public int ghostChildIndex;
             public int childOffset;
             public GhostType ghostType;
+            public int ghostTypeIndex;
             public FixedString64Bytes ghostName;
             public NetDebug netDebug;
         }
@@ -354,7 +361,7 @@ namespace Unity.Netcode
             {
                 m_RuntimeStripQuery.CompleteDependency();
                 using var _ = m_StrippingMarker.Auto();
-                RuntimeStripPrefabs(state.EntityManager, in netDebug, m_RuntimeStripQuery);
+                RuntimeStripPrefabs(state.EntityManager, in netDebug, m_RuntimeStripQuery, m_ClientRuntimeStripList);
             }
 
             if (m_InGameQuery.IsEmptyIgnoreFilter)
@@ -376,10 +383,12 @@ namespace Unity.Netcode
                     }
                     m_GhostTypeToGhostCollectionPrefab.Clear();
                     m_GhostPrefabForGhostType.Clear();
+                    m_NumUnprocessedPrefabs = 0;
 #if UNITY_EDITOR || NETCODE_DEBUG
                     m_PendingNameAssignments.Clear();
                     m_PredictionErrorNames.Clear();
                     m_GhostNames.Clear();
+                    m_GhostNamesDirty = false;
                     m_currentPredictionErrorNamesCount = 0;
                     m_currentPredictionErrorCount = 0;
                     if (m_PrevPredictionErrorNamesCount > 0 || m_PrevGhostNamesCount > 0)
@@ -444,6 +453,7 @@ namespace Unity.Netcode
                         else
                         {
                             ghostCollectionList.ElementAt(tracking.GhostCollectionPrefabIndex).GhostPrefab = Entity.Null;
+                            NotifyGhostTypeStateIfProcessed(ref state, tracking.GhostCollectionPrefabIndex, tracking.GhostType, false);
                             if(state.WorldUnmanaged.IsClient())
                             {
                                 pendingGhostPrefabAssignment.TryAdd(tracking.GhostType, tracking.GhostCollectionPrefabIndex);
@@ -550,6 +560,7 @@ namespace Unity.Netcode
                         {
                             ghostCollectionList.ElementAt(index).GhostPrefab = ent;
                             m_GhostTypeToGhostCollectionPrefab[ghostType] = index;
+                            NotifyGhostTypeStateIfProcessed(ref state, index, ghostType, true);
                             state.EntityManager.SetComponentData(ent, new GhostPrefabTracking
                             {
                                 GhostCollectionPrefabIndex = index,
@@ -586,6 +597,7 @@ namespace Unity.Netcode
                             {
                                 ghostCollectionList.ElementAt(keyValueArrays.Values[i]).GhostPrefab = entity;
                                 m_GhostTypeToGhostCollectionPrefab[keyValueArrays.Keys[i]] = keyValueArrays.Values[i];
+                                NotifyGhostTypeStateIfProcessed(ref state, keyValueArrays.Values[i], keyValueArrays.Keys[i], true);
                                 state.EntityManager.SetComponentData(entity, new GhostPrefabTracking
                                 {
                                     GhostCollectionPrefabIndex = keyValueArrays.Values[i],
@@ -613,40 +625,71 @@ namespace Unity.Netcode
             };
             var data = SystemAPI.GetSingletonRW<GhostComponentSerializerCollectionData>().ValueRW;
             var ghostPrefabSerializerErrors = 0;
-            //Process the new loaded prefabs
+            // Keep the serializer collection in sync with the prefab collection, a placeholder item is added
+            // which can be populated later (even if done out of order). The ghost names list is also handled this way.
             for (int i = ctx.ghostPrefabSerializerCollection.Length; i < ctx.ghostPrefabCollection.Length; ++i)
             {
+                ctx.ghostPrefabSerializerCollection.Add(default);
+#if UNITY_EDITOR || NETCODE_DEBUG
+                m_GhostNames.Add(ctx.ghostPrefabCollection[i].GhostType.ToFixedString());
+#endif
+                ++m_NumUnprocessedPrefabs;
+            }
+            // Iterate all the ghost prefabs so we'll cover those which were skipped earlier because they were not
+            // ready yet (could be at any index), until no more unprocessed prefabs are left
+            for (int i = 0; m_NumUnprocessedPrefabs > 0 && i < ctx.ghostPrefabCollection.Length; ++i)
+            {
+                if (ctx.ghostPrefabSerializerCollection[i].IsProcessed)
+                    continue;
                 using var _ = m_Processing.Auto();
                 var ghost = ctx.ghostPrefabCollection[i];
-                // Load each ghost in this set and add it to m_GhostTypeCollection
-                // If the prefab is not loaded yet, do not process any more ghosts
+                // cache an identifying string here to use in logs if anything breaks
+                var ghostType = ghost.GhostType.ToFixedString();
+                state.EntityManager.GetName(ghost.GhostPrefab, out var entityPrefabName);
+                if (ghost.GhostPrefab != Entity.Null)
+                {
+                    ctx.ghostType = ghost.GhostType;
+                    ctx.ghostTypeIndex = i;
+                    ProcessGhostPrefab(ref state, ref data, ref ctx, ref tickRate, ghost.GhostPrefab);
+                    // Ensure it was processed (can fail due to collection checks)
+                    if (ctx.ghostPrefabSerializerCollection[i].IsProcessed)
+                    {
+                        --m_NumUnprocessedPrefabs;
+                        var hash = HashGhostType(ctx.ghostPrefabSerializerCollection[i], in netDebug, in ctx.ghostName, in entityPrefabName, in ghost.GhostPrefab);
+                        if (ghost.Hash != 0 && ghost.Hash != hash)
+                        {
+                            netDebug.LogError($"Received a ghost - {ghostType} - from the server which has a different hash on the client (got {ghost.Hash} but expected {hash}). This means something is different between the client and server, like different ghost components (count or types) or other authoring options. Check the ghost component data on this prefab on either client or server hasn't been changed or corrupted. GhostPrefab: {ghost.GhostPrefab} ('{entityPrefabName}'). ");
+                            ++ghostPrefabSerializerErrors;
+                            continue;
+                        }
+                        ghost.Hash = hash;
+#if ENABLE_UNITY_COLLECTIONS_CHECKS
+                        //FIXME the GhostTypePartition should be always valid (never equals 0:0:0:0) and in general
+                        //equals to the GhostType
+                        if (state.EntityManager.HasComponent<GhostTypePartition>(ghost.GhostPrefab) &&
+                            state.EntityManager.GetSharedComponent<GhostTypePartition>(ghost.GhostPrefab).SharedValue == default)
+                        {
+                            netDebug.LogError($"Ghost {ghostType} has an invalid GhostTypePartition value. This should not happen and could result in different ghost types, which do share the same entity archetype but have different ghost component configurations, serializing incorrectly.");
+                        }
+#endif
+                        ctx.ghostPrefabCollection[i] = ghost;
+                        // Notify server that this ghost prefab is now ready
+                        SendGhostTypeStreamingRequest(ref state, ghost.GhostType, true);
+                        // Just error handling below so skip to next prefab
+                        continue;
+                    }
+                }
 
                 // This can give the client some time to load the prefabs by having a loading countdown
-                if (ghost.GhostPrefab == Entity.Null && ghost.Loading == GhostCollectionPrefab.LoadingState.LoadingActive)
+                if (ghost.Loading == GhostCollectionPrefab.LoadingState.LoadingActive)
                 {
                     ghost.Loading = GhostCollectionPrefab.LoadingState.LoadingNotActive;
                     ctx.ghostPrefabCollection[i] = ghost;
-                    break;
+                    continue;
                 }
-                ulong hash = 0;
-                state.EntityManager.GetName(ghost.GhostPrefab, out var entityPrefabName);
-                ctx.ghostType = ghost.GhostType;
-                if (ghost.GhostPrefab != Entity.Null)
+                if (m_GhostPrefabLoadingTimeout != -1 && ghost.CreationTime + m_GhostPrefabLoadingTimeout <= state.WorldUnmanaged.Time.ElapsedTime)
                 {
-                    // This can be setup - do so
-                    ProcessGhostPrefab(ref state, ref data, ref ctx, ref tickRate, ghost.GhostPrefab);
-                    // Ensure it was added (can fail due to collection checks):
-                    if (ctx.ghostPrefabSerializerCollection.Length > i)
-                        hash = HashGhostType(ctx.ghostPrefabSerializerCollection[i], in netDebug, in ctx.ghostName, in entityPrefabName, in ghost.GhostPrefab);
-                }
-
-                if ((ghost.Hash != 0 && ghost.Hash != hash) || hash == 0)
-                {
-                    if (hash == 0)
-                    {
-                        if (m_GhostPrefabLoadingTimeout != -1 && ghost.CreationTime + m_GhostPrefabLoadingTimeout <= state.WorldUnmanaged.Time.ElapsedTime)
-                        {
-                            FixedString4096Bytes error = $@"The ghost prefab collection contains a ghost which does not have a valid prefab on the client! Ghost: '{ctx.ghostName}' ('{entityPrefabName}').
+                    FixedString4096Bytes error = $@"The ghost prefab collection contains a ghost which does not have a valid prefab on the client! Ghost: '{ghostType}' ('{entityPrefabName}').
 Ghost prefab loading timeout has expired (CreationTime={ghost.CreationTime}, ElapsedTime={state.WorldUnmanaged.Time.ElapsedTime}, GhostPrefabLoadingTimeout={m_GhostPrefabLoadingTimeout}).
 Netcode requires all ghost prefabs to be already loaded and registered when receiving state replication for them.
 
@@ -661,31 +704,11 @@ GhostPrefabCreation.ConvertToGhostPrefab(clientEntityManager, clientPrefab, conf
 
 Note: GameObject baking with GhostAuthoringComponent handles this automatically.";
 #if UNITY_EDITOR || ENABLE_UNITY_COLLECTIONS_CHECKS
-                            BurstDiscardAppendBetterExceptionMessage(ghost, ref error, ref state);
+                    BurstDiscardAppendBetterExceptionMessage(ghost, ref error, ref state);
 #endif
-                            netDebug.LogError(error);
-                            ++ghostPrefabSerializerErrors;
-                            continue;
-                        }
-                        // Must stop processing as otherwise the ghost type index for the prefab serializer buffer and
-                        // the ghost collection prefab buffer could go out of sync, when the ghost is ready we can proceed with prefab processing
-                        break;
-                    }
-                    netDebug.LogError($"Received a ghost - {ctx.ghostName} - from the server which has a different hash on the client (got {ghost.Hash} but expected {hash}). GhostPrefab: {ghost.GhostPrefab} ('{entityPrefabName}').");
+                    netDebug.LogError(error);
                     ++ghostPrefabSerializerErrors;
-                    continue;
                 }
-                ghost.Hash = hash;
-#if ENABLE_UNITY_COLLECTIONS_CHECKS
-                //FIXME the GhostTypePartition should be always valid (never equals 0:0:0:0) and in general
-                //equals to the GhostType
-                if (state.EntityManager.HasComponent<GhostTypePartition>(ghost.GhostPrefab) &&
-                    state.EntityManager.GetSharedComponent<GhostTypePartition>(ghost.GhostPrefab).SharedValue == default)
-                {
-                    netDebug.LogError($"ghost {ctx.ghostName} has an invalid GhostTypePartition value.");
-                }
-#endif
-                ctx.ghostPrefabCollection[i] = ghost;
             }
 
             if (ghostPrefabSerializerErrors > 0)
@@ -706,7 +729,7 @@ Note: GameObject baking with GhostAuthoringComponent handles this automatically.
             }
 #if UNITY_EDITOR || NETCODE_DEBUG
             if (m_PrevPredictionErrorNamesCount < m_currentPredictionErrorNamesCount ||
-                m_PrevGhostNamesCount < m_GhostNames.Length ||
+                m_PrevGhostNamesCount < m_GhostNames.Length || m_GhostNamesDirty ||
                 m_HasGhostNamesSingleton != SystemAPI.HasSingleton<GhostNames>() ||
                 m_HasPredictionErrorNamesSingleton != SystemAPI.HasSingleton<PredictionErrorNames>())
             {
@@ -723,17 +746,66 @@ Note: GameObject baking with GhostAuthoringComponent handles this automatically.
 #endif
                 m_PrevPredictionErrorNamesCount = m_PredictionErrorNames.Length;
                 m_PrevGhostNamesCount = m_GhostNames.Length;
+                m_GhostNamesDirty = false;
             }
 
             m_HasGhostNamesSingleton = SystemAPI.HasSingleton<GhostNames>();
             m_HasPredictionErrorNamesSingleton = SystemAPI.HasSingleton<PredictionErrorNames>();
 #endif
             ref var ghostCollectionRef = ref SystemAPI.GetSingletonRW<GhostCollection>().ValueRW;
-            ghostCollectionRef.NumLoadedPrefabs = ctx.ghostPrefabSerializerCollection.Length;
+            if (m_GhostPrefabLoadingTimeout != 0)
+            {
+                ghostCollectionRef.NumLoadedPrefabs = ctx.ghostPrefabSerializerCollection.Length;
+            }
+            else
+            {
+                // Without the flexible prefab loading NumLoadedPrefabs should reflect the current count of
+                // in-order loaded prefabs which have been processed so far.
+                while (ghostCollectionRef.NumLoadedPrefabs < ctx.ghostPrefabSerializerCollection.Length &&
+                       ctx.ghostPrefabSerializerCollection[ghostCollectionRef.NumLoadedPrefabs].IsProcessed)
+                    ++ghostCollectionRef.NumLoadedPrefabs;
+            }
             ghostCollectionRef.IsInGame = true;
 #if UNITY_EDITOR || NETCODE_DEBUG
             ghostCollectionRef.NumPredictionErrors = m_currentPredictionErrorCount;
 #endif
+        }
+
+        /// <summary>
+        /// Only notify the server about this state change (ack or de-ack) if the ghost prefab is done processing.
+        /// An unprocessed entry can't be acked (it's not loaded so we can't receive it).
+        /// </summary>
+        private void NotifyGhostTypeStateIfProcessed(ref SystemState state, int ghostTypeIndex, in GhostType ghostType, bool loaded)
+        {
+            var serializers = state.EntityManager.GetBuffer<GhostCollectionPrefabSerializer>(m_CollectionSingleton, true);
+            if (ghostTypeIndex < serializers.Length && serializers[ghostTypeIndex].IsProcessed)
+                SendGhostTypeStreamingRequest(ref state, ghostType, loaded);
+        }
+
+        /// <summary>
+        /// Tell the server that this client can now receive the given ghost type or should stop receiving it. The
+        /// server will only stream ghosts to the client when it's been notified about it's state (loaded/not-loaded).
+        /// </summary>
+        private void SendGhostTypeStreamingRequest(ref SystemState state, in GhostType ghostType, bool loaded)
+        {
+            // Only a client will use this and only when delayed ghost prefab loading is enabled
+            if (state.WorldUnmanaged.IsServer() || m_GhostPrefabLoadingTimeout == 0)
+                return;
+            var commandBuffer = SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>().CreateCommandBuffer(state.WorldUnmanaged);
+            var request = commandBuffer.CreateEntity();
+            commandBuffer.AddComponent(request, GhostTypeStreamingRequest.Create(ghostType, loaded));
+            commandBuffer.AddComponent(request, new SendRpcCommandRequest());
+            LogGhostTypeStreamingRequest(ref state, ghostType, loaded);
+        }
+
+        [Conditional("NETCODE_DEBUG")]
+        private void LogGhostTypeStreamingRequest(ref SystemState state, in GhostType ghostType, bool loaded)
+        {
+            var netDebug = SystemAPI.GetSingleton<NetDebug>();
+            if (loaded)
+                netDebug.DebugLog(FixedString.Format("Request start streaming ghost type {0}", ghostType.ToFixedString()));
+            else
+                netDebug.DebugLog(FixedString.Format("Request stop streaming ghost type {0}", ghostType.ToFixedString()));
         }
 
         private void RemoveGhostPrefabFromTracking(GhostPrefabTracking tracking, Entity trackedPrefab)
@@ -964,15 +1036,16 @@ Note: GameObject baking with GhostAuthoringComponent handles this automatically.
                 ctx.netDebug.Log($"Successfully registered a custom serializer for ghost with name {ctx.ghostName} and type {(Hash128)ctx.ghostType}");
 #endif
             }
-            ctx.ghostPrefabSerializerCollection.Add(ghostType);
+            ctx.ghostPrefabSerializerCollection[ctx.ghostTypeIndex] = ghostType;
 #if UNITY_EDITOR || NETCODE_DEBUG
-            m_GhostNames.Add(ctx.ghostName);
+            m_GhostNames[ctx.ghostTypeIndex] = ctx.ghostName;
+            m_GhostNamesDirty = true;
 #endif
         }
 
         /// <summary>Perform runtime stripping of all prefabs which need it.</summary>
         /// <exception cref="InvalidOperationException"></exception>
-        internal static void RuntimeStripPrefabs(in EntityManager em, in NetDebug netDebug, in EntityQuery runtimeStripQuery)
+        internal static void RuntimeStripPrefabs(in EntityManager em, in NetDebug netDebug, in EntityQuery runtimeStripQuery, in ComponentTypeSet clientRuntimeStripList)
         {
             using var prefabEntities = runtimeStripQuery.ToEntityArray(Allocator.Temp);
             using var metaDatas = runtimeStripQuery.ToComponentDataArray<GhostPrefabMetaData>(Allocator.Temp);
@@ -987,8 +1060,15 @@ Note: GameObject baking with GhostAuthoringComponent handles this automatically.
                 {
                     var prefabEntity = prefabEntities[i];
                     ref var ghostMetaData = ref metaDatas[i].Value.Value;
-                    if (ghostMetaData.SingleWorldHostInterpolationSmoothing == SingleWorldHostInterpolationMode.Interpolate)
+                    if (ghostMetaData.FullTickSmoothing == FullTickSmoothingMode.Interpolate)
+                    {
+                        em.AddComponent<NetcodeFullTickSmoothLocalToWorld>(prefabEntity);
+#if !NETCODE_NO_OBSOLETE_HELPER
+#pragma warning disable 0618 // obsolete tag kept so user queries on the old host smoothing type keep matching (RemovedAfter 7.2)
                         em.AddComponent<NetcodeSmoothHostLocalToWorld>(prefabEntity);
+#pragma warning restore 0618
+#endif
+                    }
                 }
 
                 // Since this is a single world host, we can't strip anything else so early return
@@ -1028,6 +1108,8 @@ Note: GameObject baking with GhostAuthoringComponent handles this automatically.
                 }
             }
 
+            if (clientRuntimeStripList.Length > 0)
+                em.RemoveComponent(runtimeStripQuery, clientRuntimeStripList);
             em.RemoveComponent<GhostPrefabRuntimeStrip>(runtimeStripQuery);
 
             ref BlobArray<GhostPrefabBlobMetaData.ComponentReference> GetRemoveOnWorldList(ref GhostPrefabBlobMetaData ghostMetaData, bool isServer)
@@ -1216,7 +1298,7 @@ Note: GameObject baking with GhostAuthoringComponent handles this automatically.
                 if (compState.NumPredictionErrorNames > 0)
                 {
                     m_currentPredictionErrorNamesCount += compState.NumPredictionErrorNames;
-                    m_PendingNameAssignments.Add(new PendingNameAssignment(m_GhostNames.Length, ctx.ghostChildIndex, serializerIndex));
+                    m_PendingNameAssignments.Add(new PendingNameAssignment(ctx.ghostTypeIndex, ctx.ghostChildIndex, serializerIndex));
                 }
 #endif
                 var serializationHash =
@@ -1353,13 +1435,19 @@ Note: GameObject baking with GhostAuthoringComponent handles this automatically.
     [WorldSystemFilter(WorldSystemFilterFlags.BakingSystem)]
     public partial struct GhostCollectionCleanupSystem : ISystem
     {
-        /// <inheritdoc/>
+        /// <summary>
+        /// Disables the system so it never updates and only runs its cleanup on destroy.
+        /// </summary>
+        /// <param name="state">The system state.</param>
         public void OnCreate(ref SystemState state)
         {
             state.Enabled = false;
         }
 
-        /// <inheritdoc/>
+        /// <summary>
+        /// Disposes the allocations held by any remaining <see cref="CodeGhostPrefab"/> blobs and destroys the singleton holding them.
+        /// </summary>
+        /// <param name="state">The system state.</param>
         public void OnDestroy(ref SystemState state)
         {
             var em = state.EntityManager;

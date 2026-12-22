@@ -44,7 +44,7 @@ namespace Unity.Netcode
         //This must be loaded before scene load, otherwise the runtime stuff aren't ready yet. Netcode initialize this lazily at
         //runtime in player build
         [Conditional("UNITY_EDITOR")]
-        public void InitializeSortOrderFromScriptSortOrder(bool withExportLog=false, bool withoutTestAssemblies=false)
+        public void InitializeSortOrderFromScriptSortOrder(bool withExportLog=false, bool withoutTestAssemblies=false, bool forPlayerBuild=false)
         {
 #if UNITY_EDITOR
             using var marker = s_IniProfiletMarker.Auto();
@@ -62,7 +62,6 @@ namespace Unity.Netcode
             // - if 0, check for the custom attribute
 
             HashSet<string> assemblyNames = new();
-
             if (withoutTestAssemblies)
             {
                 var assemblies = CompilationPipeline.GetAssemblies(AssembliesType.PlayerWithoutTestAssemblies);
@@ -72,12 +71,26 @@ namespace Unity.Netcode
                 }
             }
 
+            // When building a player we must skip editor-only assemblies as they won't exist at runtime
+            // We can't get an exclusively editor-only list but can filter those not in the player assembly list
+            HashSet<string> playerAssemblyNames = new();
+            if (forPlayerBuild)
+            {
+                var assemblies = CompilationPipeline.GetAssemblies(AssembliesType.Player);
+                foreach (var assembly in assemblies)
+                {
+                    playerAssemblyNames.Add(assembly.name);
+                }
+            }
+
             foreach (var monoScript in MonoImporter.GetAllRuntimeMonoScripts())
             {
                 var @class = monoScript.GetClass();
                 if (@class == null || @class.IsAbstract || @class.IsGenericType || !@class.IsSubclassOf(typeof(GhostBehaviour)))
                     continue;
                 if (withoutTestAssemblies && !assemblyNames.Contains(@class.Assembly.GetName().Name))
+                    continue;
+                if (forPlayerBuild && !playerAssemblyNames.Contains(@class.Assembly.GetName().Name))
                     continue;
 
                 var hash = Netcode.Instance.GhostBehaviourTypeManager.GetGhostBehaviourStableTypeHash(@class);
@@ -104,6 +117,8 @@ namespace Unity.Netcode
             foreach (var b in behaviourTypes)
             {
                 if (withoutTestAssemblies && !assemblyNames.Contains(b.Assembly.GetName().Name))
+                    continue;
+                if (forPlayerBuild && !playerAssemblyNames.Contains(b.Assembly.GetName().Name))
                     continue;
                 if (!b.IsAbstract && !b.IsGenericType && !ghostBehaviourTypes.ContainsKey(b))
                 {
@@ -214,13 +229,13 @@ namespace Unity.Netcode
                     AssetDatabase.CreateFolder("Assets", Netcode.kTempBuildFolder);
                 }
                 sortOrder = ScriptableObject.CreateInstance<GhostBehaviourSortOrder>();
-                sortOrder.InitializeSortOrderFromScriptSortOrder(withExportLog:true, withoutTestAssemblies:withoutTestAssemblies);
+                sortOrder.InitializeSortOrderFromScriptSortOrder(withExportLog:true, withoutTestAssemblies:withoutTestAssemblies, forPlayerBuild:true);
                 AssetDatabase.CreateAsset(sortOrder, GhostBehaviourTypeManager.m_AssetPath);
             }
             else
             {
                 sortOrder = AssetDatabase.LoadAssetAtPath<GhostBehaviourSortOrder>(GhostBehaviourTypeManager.m_AssetPath);
-                sortOrder.InitializeSortOrderFromScriptSortOrder(withExportLog:true, withoutTestAssemblies:withoutTestAssemblies);
+                sortOrder.InitializeSortOrderFromScriptSortOrder(withExportLog:true, withoutTestAssemblies:withoutTestAssemblies, forPlayerBuild:true);
                 AssetDatabase.SaveAssetIfDirty(sortOrder);
             }
 
@@ -242,14 +257,13 @@ namespace Unity.Netcode
 
         public void OnPostprocessBuild(BuildReport report)
         {
-            AssetDatabase.DeleteAsset(GhostBehaviourTypeManager.m_AssetPath);
             var preloadedAssets = new List<UnityEngine.Object>(UnityEditor.PlayerSettings.GetPreloadedAssets());
             preloadedAssets.RemoveAll(x => x is GhostBehaviourSortOrder);
             preloadedAssets.RemoveAll(x => x is NetcodeConfig);
             bool wasDirty = IsPlayerSettingsDirty();
             PlayerSettings.SetPreloadedAssets(preloadedAssets.ToArray());
-            FileUtil.DeleteFileOrDirectory($"Assets/{Netcode.kTempBuildFolder}");
-            FileUtil.DeleteFileOrDirectory($"Assets/{Netcode.kTempBuildFolder}.meta");
+            AssetDatabase.DeleteAsset(GhostBehaviourTypeManager.m_AssetPath);
+            AssetDatabase.DeleteAsset($"Assets/{Netcode.kTempBuildFolder}");
 
             // Clear the dirty flag so we dont flush the modified file (case 1254502)
             if (!wasDirty)

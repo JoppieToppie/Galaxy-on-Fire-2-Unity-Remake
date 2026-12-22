@@ -297,6 +297,7 @@ namespace Unity.Netcode
         RpcQueue<RequestProtocolVersionHandshake, RequestProtocolVersionHandshake> m_RequestProtocolVersionHandshakeRpcQueue;
         RpcQueue<ServerRequestApprovalAfterHandshake,ServerRequestApprovalAfterHandshake> m_ServerRequestApprovalRpcQueue;
         NativeList<uint> m_ConnectionUniqueIds;
+        bool m_AutomaticStateReplication;
 
         EntityQuery m_RefreshTickRateQuery;
 
@@ -314,6 +315,7 @@ namespace Unity.Netcode
         BufferLookup<IncomingRpcDataStreamBuffer> m_RpcBufferFromEntity;
         BufferLookup<IncomingCommandDataStreamBuffer> m_CmdBufferFromEntity;
         BufferLookup<IncomingSnapshotDataStreamBuffer> m_SnapshotBufferFromEntity;
+        BufferLookup<GhostTypeAck> m_GhostTypeAckFromEntity;
         NativeList<NetcodeConnectionEvent> m_ConnectionEvents;
 
         NativeHashMap<uint, int> m_MigrationIds;
@@ -331,6 +333,7 @@ namespace Unity.Netcode
             }
 
             m_LocalConnectionQuery = state.GetEntityQuery(typeof(LocalConnection));
+            m_AutomaticStateReplication = NetcodeConfig.Global ? NetcodeConfig.Global.AutomaticStateReplication : true;
 
             m_RandomIndex = new NativeReference<uint>(Allocator.Persistent);
             m_RandomIndex.Value = (uint)System.Diagnostics.Stopwatch.GetTimestamp();
@@ -357,8 +360,9 @@ namespace Unity.Netcode
             m_RpcBufferFromEntity = state.GetBufferLookup<IncomingRpcDataStreamBuffer>();
             m_CmdBufferFromEntity = state.GetBufferLookup<IncomingCommandDataStreamBuffer>();
             m_SnapshotBufferFromEntity = state.GetBufferLookup<IncomingSnapshotDataStreamBuffer>();
+            m_GhostTypeAckFromEntity = state.GetBufferLookup<GhostTypeAck>();
 
-            AttemptCreateFakeHostConnection(state.WorldUnmanaged, m_NumNetworkIds, m_LocalConnectionQuery);
+            AttemptCreateFakeHostConnection(state.WorldUnmanaged, m_NumNetworkIds, m_LocalConnectionQuery, m_AutomaticStateReplication);
 
             NetworkEndpoint lastEp = default;
             NetworkDriverStore driverStore = default;
@@ -417,7 +421,7 @@ namespace Unity.Netcode
 
         // The content of this method should shadow the logic in HandleDriverEvents.ApproveConnection
         // TODO next time we touch this, we can potentially move this logic to a static method and put it in the same file as the connection approval logic https://github.cds.internal.unity3d.com/unity/unity/pull/100426#discussion_r943809
-        internal static void AttemptCreateFakeHostConnection(WorldUnmanaged world, NativeReference<int> numNetworkIds, EntityQuery localConnectionQuery)
+        internal static void AttemptCreateFakeHostConnection(WorldUnmanaged world, NativeReference<int> numNetworkIds, EntityQuery localConnectionQuery, bool placeInGame)
         {
             if (world.IsHost() && !localConnectionQuery.HasSingleton<LocalConnection>())
             {
@@ -428,7 +432,6 @@ namespace Unity.Netcode
                 em.AddComponent(ent, NetworkStreamConnection.GetEssentialComponentsForConnection());
                 em.AddBuffer<OutgoingRpcDataStreamBuffer>(ent);
                 em.AddBuffer<OutgoingOutOfBandRpcDataStreamBuffer>(ent);
-                // TODO-next@connection set NetworkStreamInGame on by default? As a single world host, there's not really a case for that to be off. If users rely on this to know if they are ready, they should instead have their own user side signal.
                 em.GetBuffer<LinkedEntityGroup>(ent).Add(new LinkedEntityGroup { Value = ent });
 
                 // Avoid using 0
@@ -437,6 +440,8 @@ namespace Unity.Netcode
 
                 var networkId = new NetworkId {Value = nid};
                 em.AddComponentData(ent, networkId);
+                if (placeInGame)
+                    em.AddComponent<NetworkStreamInGame>(ent);
                 em.AddComponent<LocalConnection>(ent); // we're not doing this for binary world servers, since it doesn't really make sense. For a server world, a local client world shouldn't be different from other client worlds.
                 em.SetName(ent, new FixedString64Bytes(FixedString.Format("Host Fake NetworkConnection ({0})", nid)));
             }
@@ -548,7 +553,7 @@ namespace Unity.Netcode
             if (driverListening)
             {
                 m_GhostComponentFromEntity.Update(ref state);
-                AttemptCreateFakeHostConnection(state.WorldUnmanaged, this.m_NumNetworkIds, m_LocalConnectionQuery); // in case we reuse the same world but with a different driver, we still want the fake connection recreated
+                AttemptCreateFakeHostConnection(state.WorldUnmanaged, this.m_NumNetworkIds, m_LocalConnectionQuery, m_AutomaticStateReplication); // in case we reuse the same world but with a different driver, we still want the fake connection recreated
                 var acceptJob = new ConnectionAcceptJob
                 {
                     driverStore = DriverStore,
@@ -607,6 +612,7 @@ namespace Unity.Netcode
             m_RpcBufferFromEntity.Update(ref state);
             m_CmdBufferFromEntity.Update(ref state);
             m_SnapshotBufferFromEntity.Update(ref state);
+            m_GhostTypeAckFromEntity.Update(ref state);
             m_GhostComponentFromEntity.Update(ref state);
 
             // FIXME: because it uses buffer from entity
@@ -624,6 +630,7 @@ namespace Unity.Netcode
                 requestProtocolVersionHandshakeQueue = m_RequestProtocolVersionHandshakeRpcQueue,
                 inGameFromEntity = m_InGameFromEntity,
                 enablePacketLoggingFromEntity = m_EnablePacketLoggingFromEntity,
+                automaticStateReplication = m_AutomaticStateReplication,
                 freeNetworkIds = m_FreeNetworkIds,
                 migrationIds = m_MigrationIds,
                 connectionEvents = m_ConnectionEvents,
@@ -633,6 +640,7 @@ namespace Unity.Netcode
                 rpcBuffer = m_RpcBufferFromEntity,
                 cmdBuffer = m_CmdBufferFromEntity,
                 snapshotBuffer = m_SnapshotBufferFromEntity,
+                ghostTypeAckFromEntity = m_GhostTypeAckFromEntity,
 
                 requireConnectionApproval = networkStreamDriver.RequireConnectionApproval ? (byte)1 : (byte)0,
                 protocolVersion = networkProtocolVersion,
@@ -711,6 +719,7 @@ namespace Unity.Netcode
                             ReceivedSnapshotByRemoteMask = new UnsafeBitArray((int)math.max(1024, tickRate.SnapshotAckMaskCapacity), Allocator.Persistent),
                         });
                         commandBuffer.AddBuffer<PrespawnSectionAck>(ent);
+                        commandBuffer.AddBuffer<GhostTypeAck>(ent);
                         var outgoingBuf = commandBuffer.AddBuffer<OutgoingRpcDataStreamBuffer>(ent);
                         commandBuffer.AddBuffer<OutgoingOutOfBandRpcDataStreamBuffer>(ent);
                         commandBuffer.AddBuffer<IncomingCommandDataStreamBuffer>(ent);
@@ -753,6 +762,7 @@ namespace Unity.Netcode
             public ComponentLookup<NetworkStreamRequestDisconnect> requestDisconnectFromEntity;
             public ComponentLookup<NetworkStreamInGame> inGameFromEntity;
             public ComponentLookup<EnablePacketLogging> enablePacketLoggingFromEntity;
+            public bool automaticStateReplication;
             public NativeQueue<int> freeNetworkIds;
             public NativeHashMap<uint, int> migrationIds;
             public NativeList<NetcodeConnectionEvent> connectionEvents;
@@ -762,6 +772,7 @@ namespace Unity.Netcode
             public BufferLookup<IncomingRpcDataStreamBuffer> rpcBuffer;
             public BufferLookup<IncomingCommandDataStreamBuffer> cmdBuffer;
             public BufferLookup<IncomingSnapshotDataStreamBuffer> snapshotBuffer;
+            public BufferLookup<GhostTypeAck> ghostTypeAckFromEntity;
 
             public NetworkProtocolVersion protocolVersion;
 
@@ -806,6 +817,10 @@ namespace Unity.Netcode
                         DeviationRTT = snapshotAck.DeviationRTT,
                         ReceivedSnapshotByRemoteMask = snapshotAck.ReceivedSnapshotByRemoteMask,
                     };
+                    // Clear the per connection ghost type ack data. Clients will clear the ghost collection prefab data
+                    // when going out of game, and everything will be set up again from scratch
+                    if (ghostTypeAckFromEntity.TryGetBuffer(entity, out var ghostTypeAcks))
+                        ghostTypeAcks.Clear();
                 }
 
                 if (Hint.Unlikely(!connection.Value.IsCreated))
@@ -1252,6 +1267,9 @@ namespace Unity.Netcode
                 // TODO next time we touch this, we can potentially move this logic to a static method and put it in the same file as the fake connection logic https://github.cds.internal.unity3d.com/unity/unity/pull/100426#discussion_r943809
                 networkId = new NetworkId {Value = newNetworkId};
                 commandBuffer.AddComponent(ent, networkId);
+                // Connections are placed in game as soon as they're fully connected (i.e. have a NetworkId), unless opted out via NetcodeConfig.
+                if (automaticStateReplication)
+                    commandBuffer.AddComponent<NetworkStreamInGame>(ent);
                 commandBuffer.SetName(ent, new FixedString64Bytes(FixedString.Format("NetworkConnection ({0})", newNetworkId)));
                 var serverApprovedConnection = new ServerApprovedConnection();
                 serverApprovedConnection.NetworkId = newNetworkId;

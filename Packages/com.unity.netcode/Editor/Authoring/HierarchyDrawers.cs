@@ -1,12 +1,110 @@
 using System;
+using Unity.Entities;
+using Unity.Entities.Editor;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Unity.Netcode.Editor
 {
-    // GoF2 remake: embedded copy of Netcode for Entities 7.1.0. Unity 7000.0.0a9's built-in Entities 6.7 dropped the DOTS
-    // Hierarchy window (IHierarchyItemDecorator, HierarchyListViewItem), so its DotsHierarchyItemDecorator was removed
-    // here; the IMGUI drawer below still marks ghosts. Go back to the registry package once a release compiles on a9.
+#if !UNITY_7000_0_OR_NEWER
+    /// <summary>Decorator that draws Netcode related data into the DOTS Hierarchy VisualElements.</summary>
+    class DotsHierarchyItemDecorator : IHierarchyItemDecorator
+    {
+        const string k_GhostIconElement = "Ghost Icon";
+
+        public static bool SetNetCodeLabelsToPink = true;
+
+        [InitializeOnLoadMethod]
+        static void Register()
+        {
+            HierarchyWindow.AddDecorator(new DotsHierarchyItemDecorator());
+        }
+
+        void IHierarchyItemDecorator.OnCreateItem(HierarchyListViewItem item)
+        {
+            var ghostIcon = new VisualElement
+            {
+                name = k_GhostIconElement,
+                style =
+                {
+                    display = DisplayStyle.None,
+                    width = 16, // TODO - Hardcoded styles.
+                    height = 16,
+                    flexBasis = new StyleLength(StyleKeyword.Initial)
+                }
+            };
+            ghostIcon.style.backgroundImage = LegacyHierarchyDrawer.GhostIcon;
+
+            // Insert the Ghost after the "Ping Source" and "System Button", but before the "Prefab Arrow".
+            item.Column2.Insert(2, ghostIcon);
+        }
+
+        void IHierarchyItemDecorator.OnBindItem(HierarchyListViewItem item, HierarchyNode.Immutable node)
+        {
+            var isNetCode = false;
+            var isReplicated = false;
+            var itemEntity = item.Entity;
+            if (itemEntity != Entity.Null)
+            {
+                var world = item.World;
+                if (world.EntityManager.HasComponent<GhostInstance>(itemEntity))
+                {
+                    // Entity view.
+                    isNetCode = true;
+                    isReplicated = !world.EntityManager.HasComponent<Prefab>(itemEntity);
+                }
+            }
+            else
+            {
+                var itemGameObject = item.GameObject;
+                if (itemGameObject)
+                {
+                    if (itemGameObject.GetComponent<GhostAuthoringComponent>())
+                    {
+                        // GameObject view.
+                        isNetCode = true;
+                        isReplicated = item.PrefabType != Unity.Entities.Editor.Hierarchy.HierarchyPrefabType.None;
+                    }
+                }
+            }
+
+            if (isNetCode)
+            {
+                item.Q<VisualElement>(k_GhostIconElement).style.display = DisplayStyle.Flex;
+                item.NameLabel.style.color = isReplicated && SetNetCodeLabelsToPink ?  LegacyHierarchyDrawer.NetcodeColor : new StyleColor(StyleKeyword.Null);
+            }
+            else
+            {
+                RevertStyleIfModified(item);
+            }
+        }
+
+        void IHierarchyItemDecorator.OnUnbindItem(HierarchyListViewItem item)
+        {
+            RevertStyleIfModified(item);
+        }
+
+        void IHierarchyItemDecorator.OnDestroyItem(HierarchyListViewItem item)
+        {
+            var element = item.Q<VisualElement>(k_GhostIconElement);
+            element.RemoveFromHierarchy();
+        }
+
+        /// <summary>Revert style back to how it was before we touched it.</summary>
+        static void RevertStyleIfModified(HierarchyListViewItem item)
+        {
+            var ghostIcon = item.Q<VisualElement>(k_GhostIconElement);
+            if (ghostIcon.style.display != DisplayStyle.None)
+            {
+                ghostIcon.style.display = DisplayStyle.None;
+
+                // Setting to null resets the style to the USS value: https://forum.unity.com/threads/resetting-c-styles-to-defaults.969942/
+                item.NameLabel.style.color = new StyleColor(StyleKeyword.Null);
+            }
+        }
+    }
+#endif
 
     /// <summary>Draws Netcode related data onto the Hierarchy Window.</summary>
     [InitializeOnLoad]

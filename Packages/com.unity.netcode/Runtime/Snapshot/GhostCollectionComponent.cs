@@ -59,7 +59,7 @@ namespace Unity.Netcode
         public bool PredictedSpawnedGhostRollbackToSpawnTick;
         public bool RollbackPredictionOnStructuralChanges;
         public bool UseSingleBaseline;
-        public SingleWorldHostInterpolationMode SingleWorldHostInterpolationSmoothing;
+        public FullTickSmoothingMode FullTickSmoothing;
         public BlobString Name;
         ///<summary>Array of components for each child in the hierarchy.</summary>
         public BlobArray<ComponentInfo> ServerComponentList;
@@ -134,7 +134,7 @@ namespace Unity.Netcode
         /// Use to determine which ghosts types the server can stream to the clients.
         /// </para>
         /// <para>
-        /// The server reports (to the client) the list of loaded prefabs (with their see <see cref="GhostTypeComponent"/> guid)
+        /// The server reports (to the client) the list of loaded prefabs (with their see <see cref="GhostType"/> guid)
         /// as part of the snapshot protocol.
         /// The list is dynamic; new prefabs can be added/loaded at runtime (on the server), and the new ones will be reported to the client.
         /// </para>
@@ -144,9 +144,18 @@ namespace Unity.Netcode
         /// is updated with any new ghost types not already present in the collection.
         /// </para>
         /// <para>
-        /// The client does not need to have loaded ALL prefab types in the <see cref="GhostCollectionPrefab"/> to initialize the world. I.e. They can
-        /// be loaded/added dynamically into the world (i.e when streaming a sub-scene), and the <see cref="GhostCollectionPrefab.Loading"/> state
-        /// should be used in that case (to inform the <see cref="GhostCollection"/> that the specified prefabs are currently being loaded into the world).
+        /// The client does not need to have loaded ALL prefab types in the <see cref="GhostCollectionPrefab"/> to initialize the world. When
+        /// <see cref="NetcodeConfig.GhostPrefabLoadingTimeout"/> is set to 0 there are strict requirements on the client having matching ghost
+        /// prefab types ready in tandem with the server. However, they can be loaded/added dynamically into the world (i.e when streaming a sub-scene),
+        /// and the <see cref="GhostCollectionPrefab.Loading"/> state should be used in that case (to inform the <see cref="GhostCollection"/>
+        /// that the specified prefabs are currently being loaded into the world). With <see cref="NetcodeConfig.GhostPrefabLoadingTimeout"/>
+        /// set to a timeout value the system allows the time to elapse before failing, and indefinitely with a -1 value. In that case
+        /// the client can load the prefabs out of order compared to the server and receive snapshot updates for the specific ghost types loaded.
+        /// </para>
+        /// <para>
+        /// With <see cref="NetcodeConfig.GhostPrefabLoadingTimeout"/> set to 0 this will reflect the number of ghost prefabs loaded
+        /// and ready for streaming. With non-zero this reflects the number of ghosts prefabs the client has seen in the snapshot
+        /// system so far, but they might not be loaded yet.
         /// </para>
         /// </summary>
         public int NumLoadedPrefabs;
@@ -182,7 +191,9 @@ namespace Unity.Netcode
     /// Added to the GhostCollection singleton entity.
     /// </summary>
     /// <remarks>
-    /// The list is sorted by the value of the <see cref="GhostType"/> guid.
+    /// The list is ordered by the server in the order the prefabs are loaded or dynamically created. The server
+    /// is authoritative on the ordering and the clients will populate this buffer exactly the same way. This is
+    /// communicated in the ghost snapshot system.
     /// </remarks>
     [InternalBufferCapacity(0)]
     [MovedFrom(true, "Unity.NetCode")]
@@ -249,6 +260,11 @@ namespace Unity.Netcode
         /// the name and the hash of all the component serializers.
         /// </summary>
         public ulong TypeHash;
+        /// <summary>
+        /// Indicates if the ghost prefab has been processed by the ghost collection system. This is false while
+        /// the ghost prefab is known (sent via snapshot) but not yet loaded/created.
+        /// </summary>
+        internal readonly bool IsProcessed => TypeHash != 0;
         /// <summary>
         /// The index of the first component serialization rule to use inside the <see cref="GhostCollectionComponentIndex"/>.
         /// </summary>

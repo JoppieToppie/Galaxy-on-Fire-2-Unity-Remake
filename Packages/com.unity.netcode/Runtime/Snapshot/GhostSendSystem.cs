@@ -21,6 +21,8 @@ using UnityEngine.Scripting.APIUpdating;
 
 namespace Unity.Netcode
 {
+    // New spawn signal is GhostInstance and no GhostCleanup
+    // Despawn signal is no GhostInstance and GhostCleanup
     internal struct GhostCleanup : ICleanupComponentData
     {
         public int ghostId;
@@ -135,10 +137,25 @@ namespace Unity.Netcode
     }
 
 #if UNITY_EDITOR
+    internal struct SpawnAnalytics
+    {
+        public int GhostObjectSpawnCount;
+        public int EcsGhostSpawnCount;
+
+        internal void CountSpawns(ArchetypeChunk chunk, ref ComponentTypeHandle<GhostGameObjectLink> ghostObjectTypeHandle, int count)
+        {
+            if (chunk.Has(ref ghostObjectTypeHandle))
+                GhostObjectSpawnCount += count;
+            else
+                EcsGhostSpawnCount += count;
+        }
+    }
+
     internal struct GhostSendSystemAnalyticsData : IComponentData
     {
         public NativeArray<uint> UpdateLenSums;
         public NativeArray<uint> NumberOfUpdates;
+        public NativeReference<SpawnAnalytics> SpawnAnalytics;
     }
 #endif
 
@@ -314,7 +331,7 @@ namespace Unity.Netcode
         }
         [Tooltip("We multiply every chunks priority by this value (default: 1k) just before passing said chunks to ghost importance scaling function pointers, to allow said scaling functions to play with -- and therefore return -- better, more fine-grained values.")]
         [Min(1)]
-        // Match Unity 7's component layout when this data is embedded in NetcodeConfig in a player build.
+        // GoF2 remake: match Unity 7's component layout when this data is embedded in NetcodeConfig in a player build.
         [SerializeField]
         internal ushort m_ImportanceScalingMultiplier;
 
@@ -514,6 +531,8 @@ namespace Unity.Netcode
 #if UNITY_EDITOR
         NativeArray<uint> m_UpdateLen;
         NativeArray<uint> m_UpdateCounts;
+        NativeReference<SpawnAnalytics> m_SpawnAnalytics;
+        ComponentTypeHandle<GhostGameObjectLink> m_GhostGameObjectLinkType;
 #endif
 
         NativeList<ConnectionStateData> m_ConnectionStates;
@@ -585,6 +604,8 @@ namespace Unity.Netcode
         BufferLookup<GhostCollectionComponentIndex> m_GhostComponentIndexFromEntity;
         BufferLookup<PrespawnSectionAck> m_PrespawnAckFromEntity;
         BufferLookup<PrespawnSceneLoaded> m_PrespawnSceneLoadedFromEntity;
+        BufferLookup<GhostTypeAck> m_GhostTypeAckFromEntity;
+        bool m_RequireGhostTypeAck;
 
         int m_CurrentCleanupConnectionState;
         uint m_SentSnapshots;
@@ -627,6 +648,8 @@ namespace Unity.Netcode
             int maxThreadCount = JobsUtility.ThreadIndexCount;
             m_UpdateLen = new NativeArray<uint>(maxThreadCount, Allocator.Persistent);
             m_UpdateCounts = new NativeArray<uint>(maxThreadCount, Allocator.Persistent);
+            m_SpawnAnalytics = new NativeReference<SpawnAnalytics>(Allocator.Persistent);
+            m_GhostGameObjectLinkType = state.GetComponentTypeHandle<GhostGameObjectLink>(true);
 #endif
 
             connectionQuery = state.GetEntityQuery(
@@ -699,6 +722,9 @@ namespace Unity.Netcode
             m_GhostComponentIndexFromEntity = state.GetBufferLookup<GhostCollectionComponentIndex>(true);
             m_PrespawnAckFromEntity = state.GetBufferLookup<PrespawnSectionAck>(true);
             m_PrespawnSceneLoadedFromEntity = state.GetBufferLookup<PrespawnSceneLoaded>(true);
+            m_GhostTypeAckFromEntity = state.GetBufferLookup<GhostTypeAck>(true);
+            var ghostPrefabLoadingTimeout = NetcodeConfig.Global ? NetcodeConfig.Global.GhostPrefabLoadingTimeout : NetcodeConfigConstants.GhostPrefabLoadingTimeout;
+            m_RequireGhostTypeAck = ghostPrefabLoadingTimeout != 0;
 
             GhostChunkSerializationState.ValidateMetaDataSize();
         }
@@ -713,6 +739,7 @@ namespace Unity.Netcode
             {
                 UpdateLenSums = m_UpdateLen,
                 NumberOfUpdates = m_UpdateCounts,
+                SpawnAnalytics = m_SpawnAnalytics,
             };
             SystemAPI.SetSingleton(analyticsData);
         }
@@ -747,6 +774,7 @@ namespace Unity.Netcode
 #if UNITY_EDITOR
             m_UpdateLen.Dispose();
             m_UpdateCounts.Dispose();
+            m_SpawnAnalytics.Dispose();
 #endif
         }
 
@@ -776,6 +804,11 @@ namespace Unity.Netcode
 
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
             [ReadOnly] public ComponentTypeHandle<GhostOwner> ghostOwnerComponentType;
+#endif
+#if UNITY_EDITOR
+            [ReadOnly] public ComponentTypeHandle<GhostGameObjectLink> ghostGameObjectLinkType;
+            public NativeReference<SpawnAnalytics> spawnAnalytics;
+            public bool isCatchUpTick;
 #endif
             public void Execute()
             {
@@ -811,8 +844,18 @@ namespace Unity.Netcode
                     if (ghostType >= GhostCollection.Length)
                         throw new InvalidOperationException($"Could not find ghost type in the collection. GhostCollection length is {GhostCollection.Length}, was trying to find ghost type index {ghostType}");
 #endif
-                    if (ghostType >= GhostTypeCollection.Length)
+                    if (ghostType >= GhostTypeCollection.Length || !GhostTypeCollection[ghostType].IsProcessed)
                         continue; // serialization data has not been loaded yet
+#if UNITY_EDITOR
+                    // The GhostCleanup component is only added at the end of the frame and the new spawn signal is GhostInstance and no GhostCleanup.
+                    // This means catch-up ticks will see the same new ghosts again. Ensure we don't double-count.
+                    if (!isCatchUpTick)
+                    {
+                        var analytics = spawnAnalytics.Value;
+                        analytics.CountSpawns(spawnChunks[chunk], ref ghostGameObjectLinkType, entities.Length);
+                        spawnAnalytics.Value = analytics;
+                    }
+#endif
                     var ghosts = spawnChunks[chunk].GetNativeArray(ref ghostComponentType);
                     for (var ent = 0; ent < entities.Length; ++ent)
                     {
@@ -823,16 +866,13 @@ namespace Unity.Netcode
                         {
                             var overrideComponent = ghostOverrideFromEntity[entities[ent]];
                             newEntityGhostId = overrideComponent.GhostId;
-                            newEntitySpawnTick = overrideComponent.SpawnTick;
+                            if (overrideComponent.SpawnTick.IsValid)
+                                newEntitySpawnTick = overrideComponent.SpawnTick;
                             commandBuffer.RemoveComponent<OverrideGhostData>(entities[ent]);
                         }
                         else
                         {
-                            if (!freeGhostIds.TryDequeue(out newEntityGhostId))
-                            {
-                                newEntityGhostId = allocatedGhostIds[0];
-                                allocatedGhostIds[0] = newEntityGhostId + 1;
-                            }
+                            newEntityGhostId = SpawnedGhostEntityMap.AllocateServerGhostId(freeGhostIds, allocatedGhostIds);
                         }
 
                         if ( newEntityGhostId == 0 )
@@ -973,6 +1013,8 @@ namespace Unity.Netcode
             public Entity prespawnSceneLoadedEntity;
             [ReadOnly] public BufferLookup<PrespawnSectionAck> prespawnAckFromEntity;
             [ReadOnly] public BufferLookup<PrespawnSceneLoaded> prespawnSceneLoadedFromEntity;
+            [ReadOnly] public BufferLookup<GhostTypeAck> ghostTypeAckFromEntity;
+            public bool requireGhostTypeAck;
 
             Entity connectionEntity;
             ConnectionStateData.GhostStateList ghostStateData;
@@ -1016,6 +1058,9 @@ namespace Unity.Netcode
                 if(netDebugPacket.IsCreated)
                     netDebugPacket.Log($"\n███ [GSS:SJ][{timestamp}] Connection {connectionId.ToFixedString()} on ServerTick:{currentTick.ToFixedString()}, {networkIdFromEntity[connectionEntity].ToFixedString()}\n");
 #endif
+
+                if (requireGhostTypeAck)
+                    UpdateAckedGhostTypeMap(in curConnectionState);
 
                 // Gather Ghost Chunks:
                 s_PrioritizeChunksMarker.Begin();
@@ -1274,6 +1319,9 @@ namespace Unity.Netcode
                     GhostComponentCollection = GhostComponentCollection,
                     GhostTypeCollection = GhostTypeCollection,
                     GhostComponentIndex = GhostComponentIndex,
+                    GhostCollection = GhostCollectionFromEntity[GhostCollectionSingleton],
+                    AckedGhostTypeMap = connectionState[connectionIdx].AckedGhostTypeMap,
+                    requireGhostTypeAck = requireGhostTypeAck,
                     PrespawnIndexType = prespawnGhostIdType,
                     childEntityLookup = childEntityLookup,
                     linkedEntityGroupType = linkedEntityGroupType,
@@ -1516,7 +1564,7 @@ namespace Unity.Netcode
                 chunkState.sequenceNumber = ghostChunk.SequenceNumber;
                 ref readonly var prefabSerializer = ref GhostTypeCollection.ElementAtRO(chunkState.ghostType);
                 int serializerDataSize = prefabSerializer.SnapshotSize;
-                chunkState.baseImportance = (ushort) math.max(1, prefabSerializer.BaseImportance);
+                chunkState.baseImportance = (ushort) math.clamp(prefabSerializer.BaseImportance, 1, ushort.MaxValue);
                 chunkState.maxSendRateAsSimTickInterval = prefabSerializer.MaxSendRateAsSimTickInterval;
                 chunkState.snapshotHistorySize = prefabSerializer.SnapshotHistorySize;
                 chunkState.AllocateSnapshotData(serializerDataSize, ghostChunk.Capacity);
@@ -1558,7 +1606,8 @@ namespace Unity.Netcode
                     }
                 }
 
-                return chunkGhostType < GhostTypeCollection.Length;
+                // The serializer for this type might be present but not yet initialized
+                return chunkGhostType < GhostTypeCollection.Length && GhostTypeCollection[chunkGhostType].IsProcessed;
             }
 
             static bool TryGetComponentPtrInChunk(EntityStorageInfo connectionChunkInfo, DynamicComponentTypeHandle typeHandle, int typeSize, out IntPtr componentPtrInChunk)
@@ -1566,6 +1615,29 @@ namespace Unity.Netcode
                 var connectionHasType = connectionChunkInfo.Chunk.Has(ref typeHandle);
                 componentPtrInChunk = connectionHasType ? GetComponentPtrInChunk(connectionChunkInfo, typeHandle, typeSize) : default;
                 return connectionHasType;
+            }
+
+            /// <summary>
+            /// Rebuild the set of ghost types the client reported as loaded (see <see cref="GhostTypeAck"/>). We'll
+            /// only update this map when a new ghost prefab has been loaded.
+            /// </summary>
+            unsafe void UpdateAckedGhostTypeMap(in ConnectionStateData connectionStateData)
+            {
+                var ackedGhostTypeMap = connectionStateData.AckedGhostTypeMap;
+                // The host fake connection doesn't have (or need) the ack buffer
+                if (!ghostTypeAckFromEntity.TryGetBuffer(connectionEntity, out var ghostTypeAcks))
+                {
+                    ackedGhostTypeMap.Clear();
+                    return;
+                }
+                // Validate against the change version per chunk so it will update for any connections ack buffer, which should be good enough
+                var lastVersion = *connectionStateData.AckedGhostTypeMapVersion;
+                if (lastVersion != 0 && !ghostTypeAckFromEntity.DidChange(connectionEntity, lastVersion))
+                    return;
+                *connectionStateData.AckedGhostTypeMapVersion = CurrentSystemVersion;
+                ackedGhostTypeMap.Clear();
+                for (int i = 0; i < ghostTypeAcks.Length; ++i)
+                    ackedGhostTypeMap.TryAdd(ghostTypeAcks[i].GhostType, 1);
             }
 
             /// <summary>
@@ -1587,6 +1659,8 @@ namespace Unity.Netcode
                 var connectionChunkInfo = childEntityLookup[connectionEntity];
                 var connectionHasConnectionData = TryGetComponentPtrInChunk(connectionChunkInfo, ghostConnectionDataTypeHandle, ghostConnectionDataTypeSize, out var connectionDataPtr);
                 var chunkStates = connectionState[connectionIdx].SerializationState;
+                var ackedGhostTypeMap = connectionState[connectionIdx].AckedGhostTypeMap;
+                var ghostCollection = GhostCollectionFromEntity[GhostCollectionSingleton];
 
                 for (int chunk = 0; chunk < ghostChunks.Length; ++chunk)
                 {
@@ -1617,6 +1691,14 @@ namespace Unity.Netcode
                             continue;
                         }
                         PacketDumpIgnoredMaxSendRateDueToStructuralChange(ghostChunk, ticksSinceLastSent, maxSendRate);
+                    }
+
+                    // Only add chunks with ghost types which the client has acknowledged as loaded
+                    if (requireGhostTypeAck && (uint)chunkState.ghostType < (uint)ghostCollection.Length &&
+                        !ackedGhostTypeMap.ContainsKey(ghostCollection[chunkState.ghostType].GhostType))
+                    {
+                        PacketDumpSkippedGhostTypeNotYetAcked(ghostChunk, chunkState.ghostType);
+                        continue;
                     }
 
                     //Prespawn ghost chunk should be considered only if the subscene wich they belong to as been loaded (acked) by the client.
@@ -1731,6 +1813,14 @@ namespace Unity.Netcode
 #if NETCODE_DEBUG
                 if(netDebugPacket.IsCreated)
                     netDebugPacket.Log($"\tSkipping {ghostChunk.SequenceNumber} as chunkPriority:{chunkPriority} < minSendImportance:{systemData.MinSendImportance}");
+#endif
+            }
+            [Conditional("NETCODE_DEBUG")]
+            private void PacketDumpSkippedGhostTypeNotYetAcked(in ArchetypeChunk ghostChunk, int ghostType)
+            {
+#if NETCODE_DEBUG
+                if(netDebugPacket.IsCreated)
+                    netDebugPacket.Log($"\tSkipping {ghostChunk.SequenceNumber} as ghost type {ghostType} is not loaded by the client");
 #endif
             }
             [Conditional("NETCODE_DEBUG")]
@@ -1922,6 +2012,9 @@ namespace Unity.Netcode
             m_GhostTypeCollectionFromEntity.Update(ref state);
             m_GhostCollectionFromEntity.Update(ref state);
             m_GhostOverrideFromEntity.Update(ref state);
+#if UNITY_EDITOR
+            m_GhostGameObjectLinkType.Update(ref state);
+#endif
             //The spawnjob assign the ghost id, tick and track the ghost with a cleanup component. If the
             //ghost chunk has a GhostType that has not been processed yet by the GhostCollectionSystem,
             //the chunk is skipped. However, this leave the entities in a limbo state where the data is not setup
@@ -1953,7 +2046,12 @@ namespace Unity.Netcode
                 prefabNames = m_PrefabDebugNameFromEntity,
 #endif
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
-                ghostOwnerComponentType = m_GhostOwnerComponentType
+                ghostOwnerComponentType = m_GhostOwnerComponentType,
+#endif
+#if UNITY_EDITOR
+                ghostGameObjectLinkType = m_GhostGameObjectLinkType,
+                spawnAnalytics = m_SpawnAnalytics,
+                isCatchUpTick = networkTime.IsCatchUpTick,
 #endif
             };
             k_Scheduling.Begin();
@@ -2018,6 +2116,8 @@ namespace Unity.Netcode
                 prespawnSceneLoadedEntity = prespawnSceneLoadedEntity,
                 prespawnAckFromEntity = m_PrespawnAckFromEntity,
                 prespawnSceneLoadedFromEntity = m_PrespawnSceneLoadedFromEntity,
+                ghostTypeAckFromEntity = m_GhostTypeAckFromEntity,
+                requireGhostTypeAck = m_RequireGhostTypeAck,
 
                 CurrentSystemVersion = state.GlobalSystemVersion,
 #if NETCODE_DEBUG
@@ -2179,6 +2279,7 @@ namespace Unity.Netcode
             m_GhostComponentIndexFromEntity.Update(ref state);
             m_PrespawnAckFromEntity.Update(ref state);
             m_PrespawnSceneLoadedFromEntity.Update(ref state);
+            m_GhostTypeAckFromEntity.Update(ref state);
         }
 
         [BurstCompile]

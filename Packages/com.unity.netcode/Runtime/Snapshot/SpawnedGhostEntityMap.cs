@@ -32,6 +32,15 @@ namespace Unity.Netcode
             m_ServerAllocatedGhostIds[1] = prespawnCount;
         }
 
+        internal static int AllocateServerGhostId(NativeQueue<int> freeGhostIds, NativeArray<int> allocatedGhostIds)
+        {
+            if (freeGhostIds.TryDequeue(out var ghostId))
+                return ghostId;
+            ghostId = allocatedGhostIds[0];
+            allocatedGhostIds[0] = ghostId + 1;
+            return ghostId;
+        }
+
         // Client data
         internal NativeParallelHashMap<int, Entity> ClientGhostEntityMap;
         /// <summary>Placeholders despawned before their promotion, mapped to the promoted entity, so the parked despawn never resolves through the <see cref="SpawnedGhost"/> key that every incarnation of a prespawn shares.</summary>

@@ -1,44 +1,51 @@
 using UnityEngine;
 using System;
 using System.Collections.Generic;
+using Unity.Assertions;
 using Unity.Collections;
 using Unity.Entities;
 
 namespace Unity.Netcode
 {
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    struct PredictionUpdateContext
+    /// <summary>
+    /// Context passed to <see cref="GhostBehaviour.PredictionUpdate"/> for each predicted tick.
+    /// </summary>
+    public struct PredictionUpdateContext
     {
+        /// <summary>
+        /// The delta time, in seconds, of the predicted tick being simulated.
+        /// </summary>
         public float TickedDeltaTime;
     }
 
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    struct PredictionGatherInputContext
+    /// <summary>
+    /// Context passed to <see cref="GhostBehaviour.PredictionGatherInput"/> when gathering inputs.
+    /// </summary>
+    public struct PredictionGatherInputContext
     {
+        /// <summary>
+        /// The delta time, in seconds, of the tick for which inputs are gathered.
+        /// </summary>
         public float TickedDeltaTime;
     }
-    
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    struct PredictionPhysicsUpdateContext
+
+    /// <summary>
+    /// Context passed to <see cref="GhostBehaviour.PredictionPhysicsUpdate"/> for each predicted physics step.
+    /// </summary>
+    public struct PredictionPhysicsUpdateContext
     {
-        public float FixedDeltaTime;
+        /// <summary>
+        /// The delta time, in seconds, of the predicted physics step being simulated.
+        /// </summary>
+        public float TickedDeltaTime;
     }
     /// <summary>
     /// The base class for all Monobehaviours in need to access Ghost features.
     /// </summary>
-    /// TODO-release@CodeUXOptim We could potentially have code analyzers warning about missing partial on a GhostBehaviour, similar to partial on systems in entities. If we don't it might not be too bad, since users would still get compile errors telling them they need to add the partial keyword
+    // TODO-release@CodeUXOptim We could potentially have code analyzers warning about missing partial on a GhostBehaviour, similar to partial on systems in entities. If we don't it might not be too bad, since users would still get compile errors telling them they need to add the partial keyword
     // TODO-release come back to this, we might not need this
     // [MultiplayerRoleRestricted]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    abstract class GhostBehaviour : MonoBehaviour
+    public abstract class GhostBehaviour : MonoBehaviour
     {
         /// <summary>
         /// Per ghost component, tracking all GhostBehaviours attached to this ghost
@@ -47,7 +54,10 @@ namespace Unity.Netcode
         internal struct GhostBehaviourTracking : IComponentData // using an IComponentData so we can do a batch get on all GhostBehaviourTracking (there's no query.ToBufferArray :( )
         {
             public NativeArray<GhostBehaviourTypeInfo> allBehaviourTypeInfo;
-            public bool AnyHasUpdate;
+        }
+
+        internal struct GhostBehaviourHasUpdate : IComponentData
+        {
         }
 
         /*
@@ -85,10 +95,20 @@ namespace Unity.Netcode
 
         /// <summary>
         /// Override this to implement your own prediction logic.
-        /// To access current predicted deltaTime, use <see cref="context"/>.
+        /// To access current predicted deltaTime, use <paramref name="context"/>.
         /// To access other time related information, use <see cref="Netcode.Time"/>.
         /// See "Introduction to Prediction" and other various articles in the manual for more details on prediction.
         /// </summary>
+        /// <param name="context">Context for the predicted tick being simulated.</param>
+        /// <remarks>
+        /// With <see cref="NetcodeConfig.PartialTickMode.FullTicksOnly"/> this is only called on full ticks, like the rest of the <see cref="PredictedSimulationSystemGroup"/>.
+        /// Visual smoothness between ticks is then handled by <see cref="BaseGhostSettings.FullTickSmoothing"/>, the same smoothing a single-world host uses.
+        /// Enabling partial ticks project wide (<see cref="NetcodeConfig.PartialTickModeSelection"/>) also calls this on partial ticks (<see cref="NetworkTime.IsPartialTick"/>),
+        /// with a <see cref="PredictionUpdateContext.TickedDeltaTime"/> that is a fraction of the tick.
+        /// Full ticks only does not mean <see cref="PredictionUpdateContext.TickedDeltaTime"/> is constant: with prediction step batching
+        /// (<see cref="ClientTickRate.MaxPredictionStepBatchSizeRepeatedTick"/>), rollback resimulation can batch multiple ticks
+        /// into a single call, with a delta time that is a multiple of the simulation tick delta time.
+        /// </remarks>
         // Internal Note: if we change the signature of this method, don't forget to update GhostBehaviourSortOrder, it has reflection logic that includes number of parameters and their types
         public virtual void PredictionUpdate(PredictionUpdateContext context) { } // TODO-next@domino after backport PRs: name could be TickedUpdate --> not consistent with PredictionSystemGroup for users that want to switch to ECS flows? Also not great for physics. TickedFixedUpdate? TickedPhysicsUpdate?
 
@@ -102,10 +122,12 @@ namespace Unity.Netcode
 
         /// <summary>
         /// Override this method to gather your inputs for prediction.
-        /// Only gather inputs outside this method if you know what you're doing.
         /// </summary>
         /// <remarks>
         /// This runs in your frame from the <see cref="GhostInputSystemGroup"/> group.
+        ///
+        /// Declare your input as a <see cref="GhostInput{TInput}"/> field and follow its <see cref="GhostInput{TInput}.PrepareToCapture"/> /
+        /// <see cref="GhostInput{TInput}.Capture"/> flow. See <see cref="GhostInput{TInput}"/> for the details.
         ///
         /// Here are some reasons why gathering inputs from this method is recommended:
         /// - This method will only get called on clients and on the ghosts the client owns, before the prediction loop. This ensures there's minimal latency between
@@ -114,11 +136,10 @@ namespace Unity.Netcode
         /// - If your owner switches, that owner switch gets applied in a system executing before input gathering. If you try to update your inputs from Update()
         /// (which executes before all SimulationGroup systems), you'd get a value for GhostOwnerIsLocal that's not updated yet,
         /// but will be for prediction when it runs. Same for new spawns.
-        /// - Your inputs' data is reset automatically for InputEvents right before GatherInput is called TODO-release@doc validate this doc is accurate
-        /// - If you use forced input latency (see <see cref="ClientTickRate.ForcedInputLatencyTicks"/>) you MUST use <see cref="PredictionGatherInput"/> since Netcode will manipulate
-        /// your input's values outside the scope of this method.
+        /// - With forced input latency (<see cref="ClientTickRate.ForcedInputLatencyTicks"/>) or without partial ticks (<see cref="NetcodeConfig.PartialTickMode.FullTicksOnly"/>, the default),
+        /// Netcode writes the latest input stored in the command buffer back into your input struct right before this method, so changes made outside of this method are overwritten.
         /// </remarks>
-        /// <param name="context"></param>
+        /// <param name="context">Context for the input gathering of the current frame.</param>
         public virtual void PredictionGatherInput(PredictionGatherInputContext context) { }
 
         /// <summary>
@@ -134,6 +155,9 @@ namespace Unity.Netcode
 
         private bool m_IsPrefab;
 
+        /// <summary>
+        /// Unity message that registers this behaviour with its <see cref="GhostObject"/>. Overrides must call the base implementation.
+        /// </summary>
         public virtual void Awake()
         {
             // Components added by script will have Awake called before the prefab has a chance to register
@@ -201,7 +225,14 @@ namespace Unity.Netcode
             m_EntityLinkInitialized = false;
         }
 
+        /// <summary>
+        /// Whether this ghost lives in a server world.
+        /// </summary>
         public bool IsServer => Ghost.IsServer;
+
+        /// <summary>
+        /// Whether this ghost lives in a client world.
+        /// </summary>
         public bool IsClient => Ghost.IsClient;
 
         // /// <summary>
@@ -254,12 +285,24 @@ namespace Unity.Netcode
 
         #region source generated
 
+        /// <summary>
+        /// Returns the ECS component types backing this behaviour's ghost data. Overridden by source generators.
+        /// </summary>
+        /// <returns>The component types to add to the ghost entity.</returns>
         protected virtual IEnumerable<ComponentType> GetComponentTypes()
         {
             return Array.Empty<ComponentType>();
         }
+
+        /// <summary>
+        /// Links this behaviour's ghost data to the runtime entity. Overridden by source generators.
+        /// </summary>
+        /// <param name="withInitialValue">Whether to apply the serialized initial values to the entity components.</param>
         protected virtual void InitializeRuntimeGameObject(bool withInitialValue) { }
 
+        /// <summary>
+        /// Unlinks this behaviour's ghost data from the runtime entity. Overridden by source generators.
+        /// </summary>
         protected virtual void TearDownRuntimeGameObject() { }
 
         #endregion // source generated
@@ -267,63 +310,6 @@ namespace Unity.Netcode
         internal void InitializeRuntime(bool withInitialValue) // needed since "protected internal" is weird with source gen and InternalVisibleTo
         {
             InitializeRuntimeGameObject(withInitialValue);
-        }
-
-        /// <summary>
-        /// Retrieve the input set at the previous <see cref="NetworkTick"/>. Can be used inside the prediction
-        /// loop, to calculate deltas or detect changes (i.e triggers up/down).
-        /// </summary>
-        /// <param name="input">The value of the input at that tick or default if the input data is not present.</param>
-        /// <returns>True if a input for the previous tick is present. False, otherwise. </returns>
-        public bool TryGetPreviousInputData<T>(out T input) where T : unmanaged, IInputComponentData
-        {
-            var networkTime = Ghost.NetworkTime;
-            if (!networkTime.ServerTick.IsValid)
-            {
-                input = default;
-                return false;
-            }
-
-            var currentTick = networkTime.ServerTick;
-            currentTick.Subtract((uint)networkTime.SimulationStepBatchSize);
-            return GetInputDataAtTick(currentTick, out input);
-        }
-
-        /// <summary>
-        /// Retrieve the input set at the given <see cref="NetworkTick"/>.
-        /// </summary>
-        /// <param name="tick"></param>
-        /// <param name="input">The value of the input at that tick or default if the input data is not present.</param>
-        /// <returns>True if a input for the previous tick is present. False, otherwise. </returns>
-        public bool TryGetInputDataAtTick<T>(in NetworkTick tick, out T input) where T : unmanaged, IInputComponentData
-        {
-            if (!tick.IsValid)
-            {
-                input = default;
-                return false;
-            }
-            return GetInputDataAtTick(tick, out input);
-        }
-
-        /// <summary>
-        /// Retrieve the <see cref="IInputComponentData"/> for the target tick <param name="targetTick"></param>
-        /// from the input command buffer.
-        /// </summary>
-        /// <param name="targetTick"></param>
-        /// <param name="input"></param>
-        /// <returns>False, if the buffer is empty and no input can be found for the requested tick.
-        /// Otherwise, it will return either the input that correspond to the requested tick or input data before the request tick.
-        /// </returns>
-        private bool GetInputDataAtTick<T>(in NetworkTick targetTick, out T input) where T : unmanaged, IInputComponentData
-        {
-            var inputBuffer = Ghost.World.EntityManager.GetBuffer<InputBufferData<T>>(Ghost.Entity, true);
-            if (!inputBuffer.GetDataAtTick(targetTick, out var inputBufferData))
-            {
-                input = default;
-                return false;
-            }
-            input = inputBufferData.InternalInput;
-            return true;
         }
 
         internal IEnumerable<ComponentType> GetComponentTypesInternal()
@@ -336,8 +322,9 @@ namespace Unity.Netcode
         /// Invoked when the <see cref="GhostObject"/> gets spawned, the related <see cref="Entity"/> is linked, and the Network has finished being set-up.
         /// </summary>
         /// <remarks>
-        /// Invoked before <see cref="Awake"/>.
+        /// Invoked before this <see cref="GhostBehaviour"/>'s <see cref="Awake"/>: the <see cref="GhostObject"/> spawns the ghost from its own Awake, which runs first.
         /// When <see cref="GhostObject.DelaySpawning"/> is set to true, <see cref="OnGhostSpawn"/> will be invoked when <see cref="GhostObject.Spawn"/> is called.
+        /// <see cref="GhostObject.GhostId"/> is already assigned here, except for client predicted spawns.
         /// </remarks>
         public virtual void OnGhostSpawn() { }
 
@@ -410,30 +397,49 @@ namespace Unity.Netcode
         /// <summary>
         /// Initializes the given GhostField. This is called by source generators and shouldn't be called manually
         /// </summary>
-        /// <param name="field"></param>
-        /// <param name="type"></param>
+        /// <typeparam name="T">The unmanaged value type of the field.</typeparam>
+        /// <param name="field">The field to initialize.</param>
+        /// <param name="type">The generated component type backing the field.</param>
         /// <param name="withInitialValue">determines if Initialization should use the serialized InitialValue</param>
         protected void InitializeGhostField<T>(ref GhostField<T> field, ComponentType type, bool withInitialValue)
             where T : unmanaged => field.Initialize(Ghost.World, Ghost.Entity, type, withInitialValue);
         /// <summary>
         /// Initializes the given GhostComponentRef. This is called by source generators and shouldn't be called manually
         /// </summary>
-        /// <param name="field"></param>
+        /// <typeparam name="T">The component type referenced.</typeparam>
+        /// <param name="field">The component reference to initialize.</param>
         /// <param name="withInitialValue">determines if Initialization should use the serialized InitialValue</param>
         protected void InitializeComponentRef<T>(ref GhostComponentRef<T> field, bool withInitialValue)
             where T : unmanaged, IComponentData => field.Initialize(Ghost.World, Ghost.Entity, withInitialValue);
         /// <summary>
+        /// Initializes the given GhostInput. This is called by source generators and shouldn't be called manually
+        /// </summary>
+        /// <typeparam name="T">The input component type.</typeparam>
+        /// <param name="field">The input to initialize.</param>
+        /// <param name="withInitialValue">determines if Initialization should use the serialized InitialValue</param>
+        protected void InitializeGhostInput<T>(ref GhostInput<T> field, bool withInitialValue)
+            where T : unmanaged, IInputComponentData => field.Initialize(Ghost.World, Ghost.Entity, withInitialValue);
+        /// <summary>
         /// Tears down the given GhostField. This is called by source generators and shouldn't be called manually
         /// </summary>
-        /// <param name="field"></param>
+        /// <typeparam name="T">The unmanaged value type of the field.</typeparam>
+        /// <param name="field">The field to tear down.</param>
         protected void TearDownGhostField<T>(ref GhostField<T> field)
             where T : unmanaged => field.TearDown();
         /// <summary>
         /// Tears down the given GhostComponentRef. This is called by source generators and shouldn't be called manually
         /// </summary>
-        /// <param name="field"></param>
+        /// <typeparam name="T">The component type referenced.</typeparam>
+        /// <param name="field">The component reference to tear down.</param>
         protected void TearDownComponentRef<T>(ref GhostComponentRef<T> field)
             where T : unmanaged, IComponentData => field.TearDown();
+        /// <summary>
+        /// Tears down the given GhostInput. This is called by source generators and shouldn't be called manually
+        /// </summary>
+        /// <typeparam name="T">The input component type.</typeparam>
+        /// <param name="field">The input to tear down.</param>
+        protected void TearDownGhostInput<T>(ref GhostInput<T> field)
+            where T : unmanaged, IInputComponentData => field.TearDown();
         #endregion // source generator call-through functions
     }
 }

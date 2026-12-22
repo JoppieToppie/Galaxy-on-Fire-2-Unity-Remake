@@ -519,10 +519,9 @@ namespace Unity.Netcode.HostMigration
                 }
             }
             // Only do updates when no host migration is taking place
-            else if (m_LastServerUpdate + config.ServerUpdateInterval < state.WorldUnmanaged.Time.ElapsedTime)
+            else if (m_LastServerUpdate + config.ServerUpdateInterval < state.WorldUnmanaged.Time.ElapsedTime
+                     && SystemAPI.GetSingleton<GhostCollection>().NumLoadedPrefabs != 0)
             {
-                if (SystemAPI.GetSingleton<GhostCollection>().NumLoadedPrefabs == 0)
-                    return;
                 m_LastServerUpdate = state.WorldUnmanaged.Time.ElapsedTime;
                 var networkTime = SystemAPI.GetSingleton<NetworkTime>();
                 state.EntityManager.CompleteAllTrackedJobs();
@@ -1082,9 +1081,11 @@ namespace Unity.Netcode.HostMigration
                 var prevConnectionData = hostMigrationConnections[j];
                 if (prevConnectionData.UniqueId == uniqueId.Value)
                 {
-                    Debug.Log($"[HostMigration] Setting connection back to in game uniqueId:{uniqueId.Value}");
+                    Debug.Log($"[HostMigration] Restoring previous in-game config on connection uniqueId:{uniqueId.Value} in-game:{prevConnectionData.NetworkStreamInGame}");
                     if (prevConnectionData.NetworkStreamInGame)
                         commandBuffer.AddComponent(connectionEntity, ComponentType.ReadOnly<NetworkStreamInGame>());
+                    else
+                        commandBuffer.RemoveComponent(connectionEntity, ComponentType.ReadOnly<NetworkStreamInGame>());
                     return;
                 }
             }

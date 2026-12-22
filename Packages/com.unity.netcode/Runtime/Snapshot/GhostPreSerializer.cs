@@ -171,7 +171,7 @@ namespace Unity.Netcode
                     //The prefab has been detected but the GhostCollectionPrefabSerializer entry has not been setup. The only conditions for this are
                     //-an error during the initialization of another prefab
                     //-the server has reset the collection (i.e no more connection in game),
-                    if (ghostType >= GhostTypeCollection.Length)
+                    if (ghostType >= GhostTypeCollection.Length || !GhostTypeCollection[ghostType].IsProcessed)
                     {
                         netDebug.LogError($"Could not find ghost type {(Hash128)ghostTypeComponent} in the GhostCollectionPrefabSerializer list. The ghost prefab has been detected by the GhostCollectionSystem but the serialization data has not being initialized. That usually indicates some error during the initialization of the serialization data for some other prefab type. Please check for error log in relation to the GhostCollectionSystem.");
                         return;
@@ -183,7 +183,7 @@ namespace Unity.Netcode
                     return;
 
                 //The type is not present in the collection. While an edge case this is still possible in certain scenario
-                if(ghostType >= GhostTypeCollection.Length)
+                if(ghostType >= GhostTypeCollection.Length || !GhostTypeCollection[ghostType].IsProcessed)
                     return;
 
                 //what if there are entities that are not valid (like spawn tick == 0)

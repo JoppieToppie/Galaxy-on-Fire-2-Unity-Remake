@@ -21,10 +21,7 @@ namespace Unity.Netcode
     /// For an unmanaged version that Burst compatible, please use <see cref="Netcode.Unmanaged"/>.
     /// </summary>
     // Design note: Similar with Physics.Raycast() and other such APIs.
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    class Netcode : IDisposable
+    public class Netcode
     {
         // todo-release bunch of dereferencing here, should investigate later with perf tests
         /// <summary>
@@ -94,6 +91,9 @@ namespace Unity.Netcode
 
         internal NetcodeWorld m_ActiveWorld;
 
+        /// <summary>
+        /// The <see cref="NetworkTime"/> of the active netcode world. Only valid once netcode is initialized.
+        /// </summary>
         public static NetworkTime Time
         {
             get
@@ -132,7 +132,7 @@ namespace Unity.Netcode
                 return Instance.m_ActiveWorld.ClientTickRate;
             }
         }
-        
+
         /// <inheritdoc cref="Unity.Netcode.ClientServerTickRate" path="/summary"/>
         public static ClientServerTickRate ClientServerTickRate
         {
@@ -143,6 +143,9 @@ namespace Unity.Netcode
             }
         }
 
+        /// <summary>
+        /// The delta time in seconds of the active netcode world. Only valid once netcode is initialized.
+        /// </summary>
         public static float DeltaTime
         {
             get
@@ -155,7 +158,10 @@ namespace Unity.Netcode
         #region singleton
 
         // The only static state in Netcode should be instance
-        protected internal static Netcode Instance
+        /// <summary>
+        /// The global Netcode instance, lazily created on first access. Cannot be accessed from a job.
+        /// </summary>
+        internal static Netcode Instance
         {
             get
             {
@@ -176,7 +182,7 @@ namespace Unity.Netcode
             }
         }
 
-        protected internal static Netcode s_Instance;
+        internal static Netcode s_Instance;
 
         /// <summary>
         /// Gives access to parts of the APIs that are unmanaged. This is useful when your code needs to run
@@ -215,20 +221,27 @@ namespace Unity.Netcode
 
         // entities bootstrapping happens in BeforeSceneLoad, we need Netcode to be initialized before that.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void SendGameObjectBridgeAnalytics()
+        private static void RuntimeSetupStaticCallbacks()
         {
             SetupStaticCallbacks();
-            if (EditorAnalytics.enabled)
+            // Statics survive entering play mode with domain reload disabled, so the analytic is re-armed per play session.
+            s_GameObjectBridgeAnalyticsSent = false;
+        }
+
+        static bool s_GameObjectBridgeAnalyticsSent;
+
+        // Sent on the first GhostObject prefab registration in play mode, so pure ECS users and edit-mode inspector previews don't show up as GameObject layer use.
+        internal static void SendGameObjectBridgeAnalytics()
+        {
+            if (s_GameObjectBridgeAnalyticsSent || !EditorAnalytics.enabled || !Application.isPlaying)
+                return;
+            s_GameObjectBridgeAnalyticsSent = true;
+            var analytics = new Analytics.GameObjectBridgeData
             {
-                var analytics = new Analytics.GameObjectBridgeData
-                {
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-                    GameObjectsUsed = true,
-#endif
-                    SingleWorldHostUsed = NetcodeConfig.Global.HostWorldModeSelection == NetcodeConfig.HostWorldMode.SingleWorld,
-                };
-                Analytics.NetCodeAnalytics.SendAnalytic(new Analytics.GameObjectBridgeAnalytic(analytics));
-            }
+                GameObjectsUsed = true,
+                SingleWorldHostUsed = NetcodeConfig.Global.HostWorldModeSelection == NetcodeConfig.HostWorldMode.SingleWorld,
+            };
+            Analytics.NetCodeAnalytics.SendAnalytic(new Analytics.GameObjectBridgeAnalytic(analytics));
         }
 
         static void EditorApplicationOnPlayModeStateChanged(PlayModeStateChange obj)
@@ -257,7 +270,7 @@ namespace Unity.Netcode
         /// <summary>
         /// Recreate the Netcode class instance. Callbacks, prefabs and so on will be cleared.
         /// </summary>
-        public static void Reset()
+        internal static void Reset()
         {
             if (s_Instance != null)
                 s_Instance.Dispose();
@@ -265,7 +278,10 @@ namespace Unity.Netcode
             s_Instance.Initialize();
         }
 
-        protected internal Netcode()
+        /// <summary>
+        /// Creates a Netcode instance. Users can't instantiate this directly, use the static <see cref="Netcode"/> APIs instead.
+        /// </summary>
+        internal Netcode()
         {
             // Users can't instantiate this. Needs to be there for TestNetcode override in our tests (need a default constructor)
         }
@@ -303,7 +319,7 @@ namespace Unity.Netcode
 
         internal static bool IsInitialized => s_Instance != null && s_Instance.m_Initialized;
 
-        public void Dispose()
+        internal void Dispose()
         {
             m_Initialized = false;
             s_UnmanagedInstance.Data.Dispose();
@@ -413,6 +429,27 @@ namespace Unity.Netcode
                 return;
             Instance.m_OfflineCache.m_PrefabPlaceholder.Add(prefab);
         }
+
+        /// <summary>
+        /// Finds the <see cref="GhostObject"/> instance of a spawned ghost in a world.
+        /// </summary>
+        /// <param name="ghost">The ghost to find, for example built from <see cref="GhostObject.GhostInfo"/>.</param>
+        /// <param name="forWorld">The world to search. Uses the active world when null.</param>
+        /// <returns>The <see cref="GhostObject"/>, or null if it isn't found.</returns>
+        /// <example><code>
+        /// var ghost = new SpawnedGhost(serverGhostObject.GhostInfo);
+        /// var clientGhostObject = Netcode.ResolveGhostObject(ghost, ClientServerBootstrap.ClientWorld);
+        /// if (clientGhostObject != null)
+        ///     Debug.DrawLine(serverGhostObject.Position, clientGhostObject.Position);
+        /// </code></example>
+        public static GhostObject ResolveGhostObject(SpawnedGhost ghost, NetcodeWorld forWorld = null)
+        {
+            forWorld ??= Instance.m_ActiveWorld;
+            Assert.IsTrue(forWorld.ExistsAndIsCreated(), "Should only be called when netcode is initialized.");
+            if (!forWorld.SpawnedGhostEntityMap.Value.TryGetValue(ghost, out var ghostEntity) || !forWorld.EntityManager.HasComponent<GhostGameObjectLink>(ghostEntity))
+                return null;
+            return Resources.EntityIdToObject(forWorld.EntityManager.GetComponentData<GhostGameObjectLink>(ghostEntity).GhostObjectId) as GhostObject;
+        }
         #endregion
 
         #region connectivity
@@ -421,6 +458,9 @@ namespace Unity.Netcode
 
         // Design note: If we see the "cache and apply" pattern is adding boilerplate, we could create ourselves an internal interface for both the cache and NetcodeWorld and just iterate over all (both cache and netcode world) in the same way.
 
+        /// <summary>
+        /// Event called for any connection event in any netcode world, including worlds created later. See <see cref="NetcodeWorld.OnConnectionEvent"/>.
+        /// </summary>
         public static event OnConnectionEventDelegate OnConnectionEvent
         {
             add
@@ -449,6 +489,9 @@ namespace Unity.Netcode
 
         #endregion
 
+        /// <summary>
+        /// The local connection of the client world, or a default invalid connection if there is no client world.
+        /// </summary>
         public static Connection LocalConnection
         {
             get
@@ -461,6 +504,9 @@ namespace Unity.Netcode
         }
 
         static readonly List<Connection> m_EmptyList = new(); // instead of reallocating an empty list all the time, allocating once
+        /// <summary>
+        /// All connections of the active world. Empty if there is no active world. See <see cref="NetcodeWorld.AllConnections"/>.
+        /// </summary>
         public static List<Connection> AllConnections
         {
             get
@@ -490,19 +536,23 @@ namespace Unity.Netcode
         }
 
         /// <summary>
+        /// <para>
         /// Connect to specified server/host endpoint. Will create appropriate client <see cref="NetcodeWorld"/>.
         /// You can specify the endpoint like this
+        /// </para>
         /// <code>
         /// NetworkEndpoint.LoopbackIpv4.WithPort(8888); // will connect to 127.0.0.1:8888 (local connection)
         /// NetworkEndpoint.Parse("123.123.123.123", 1234); // will connect to 123.123.123.123:1234
         /// </code>
+        /// <para>
         /// To specify connection timeouts, see <see cref="NetcodeConfig.MaxConnectAttempts"/> and <see cref="NetcodeConfig.ConnectTimeoutMS"/>
+        /// </para>
         /// </summary>
         /// <remarks>
         /// You can override driver creation using <see cref="INetworkStreamDriverConstructor"/> and assign it to <see cref="NetworkStreamReceiveSystem.DriverConstructor"/>.
         /// </remarks>
-        /// <param name="endpoint"></param>
-        /// <returns></returns>
+        /// <param name="endpoint">The server or host endpoint to connect to.</param>
+        /// <returns>The local connection of the client world.</returns>
         public static Connection Connect(NetworkEndpoint endpoint)
         {
             // We don't override the driver constructor to let users override that themselves. We just use whatever is there.
@@ -516,8 +566,10 @@ namespace Unity.Netcode
         }
 
         /// <summary>
+        /// <para>
         /// Starts listening for connections. Will create the appropriate <see cref="NetcodeWorld"/> in the background.
         /// Accepts a <see cref="NetworkEndpoint"/> which can be created like this
+        /// </para>
         /// <code>
         /// NetworkEndpoint.AnyIpv4.WithPort(8888); // will listen on 0.0.0.0:8888
         /// NetworkEndpoint.Parse("123.123.123.123", 1234); // will listen on 123.123.123.123:1234
@@ -526,7 +578,7 @@ namespace Unity.Netcode
         /// <remarks>
         /// You can override driver creation using <see cref="INetworkStreamDriverConstructor"/> and assign it to <see cref="NetworkStreamReceiveSystem.DriverConstructor"/>.
         /// </remarks>
-        /// <param name="endpoint"></param>
+        /// <param name="endpoint">The endpoint to listen on.</param>
         /// <returns>true if successfully listen on specified endpoint. Failure can happen if the port is already used for example.</returns>
         public static bool Listen(NetworkEndpoint endpoint)
         {
@@ -540,9 +592,11 @@ namespace Unity.Netcode
         }
 
         /// <summary>
+        /// <para>
         /// Starts a server for client hosting. This will start listening for connections while also having a local client.
         /// The default is a single world, but this can be configured to use a <see cref="NetcodeConfig.HostWorldMode.BinaryWorlds"/> setup.
         /// Accepts a <see cref="NetworkEndpoint"/> which can be created like this
+        /// </para>
         /// <code>
         /// NetworkEndpoint.AnyIpv4.WithPort(8888); // will listen on 0.0.0.0:8888
         /// NetworkEndpoint.Parse("123.123.123.123", 1234); // will listen on 123.123.123.123:1234
@@ -598,8 +652,12 @@ namespace Unity.Netcode
         /// This is because this world contains filtered client systems only and would need to be recreated with additional server systems to work as expected.
         /// </summary>
         /// <param name="disposeWorld">By default, will dispose all the worlds, destroying the associated ghosts with them.</param>
-        public static void Shutdown(bool disposeWorld = true)
+        /// <param name="reset">Also clears registered prefabs and <see cref="OnConnectionEvent"/> callbacks, as if Netcode was never used. Requires <paramref name="disposeWorld"/> to be true.</param>
+        public static void Shutdown(bool disposeWorld = true, bool reset = false)
         {
+            if (reset && !disposeWorld)
+                throw new ArgumentException($"{nameof(reset)} requires {nameof(disposeWorld)}, kept worlds still depend on Netcode's internal state.");
+
             for (int i = World.All.Count - 1; i >= 0; i--)
             {
                 if (World.All[i] is not NetcodeWorld world) continue; // World.All contains a bunch of non netcode worlds, like baking worlds and default world
@@ -613,12 +671,15 @@ namespace Unity.Netcode
                     world.Shutdown();
                 }
             }
+
+            if (reset)
+                Reset();
         }
 
         /// <summary>
         /// Checks if this server is listening for connections.
         /// </summary>
-        /// <returns></returns>
+        /// <returns>True if the server world exists and is listening for connections.</returns>
         public static bool Listening()
         {
             var netWorld = ClientServerBootstrap.ServerWorld;
@@ -653,10 +714,7 @@ namespace Unity.Netcode
     /// <summary>
     /// Unmanaged version of the Netcode API. Similar to World.Unmanaged, in that it offers a subset of the features in <see cref="Netcode"/> that's burst compatible
     /// </summary>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    struct NetcodeUnmanaged
+    public struct NetcodeUnmanaged
     {
         internal bool Initialized;
 

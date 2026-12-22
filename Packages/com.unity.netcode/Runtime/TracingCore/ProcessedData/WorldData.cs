@@ -67,6 +67,7 @@ namespace Unity.Netcode.Tracing
         public NativeHashMap<TickID, TickData> PerTickData;
         public NativeHashMap<SavedEntityID, FixedString64Bytes> GhostNames;
         public DiffInfo DiffInfo;
+        public bool FullTicksOnly;
         public bool IsCreated;
 
         public void Dispose()
@@ -110,6 +111,7 @@ namespace Unity.Netcode.Tracing
 
             GhostNames = default;
             DiffInfo = default;
+            FullTicksOnly = false;
             IsCreated = true;
         }
 
@@ -123,6 +125,7 @@ namespace Unity.Netcode.Tracing
             GhostNames = ghostNames;
 
             DiffInfo = default;
+            FullTicksOnly = false;
             IsCreated = true;
         }
 
@@ -151,7 +154,7 @@ namespace Unity.Netcode.Tracing
 
                     foundTick = true;
                     var tickToTest = frameToTest.PerTickData[authoritativeTickKvp.Key];
-                    if (tickToTest.ProcessDiff(authoritativeTickKvp.Value))
+                    if (tickToTest.ProcessDiff(authoritativeTickKvp.Value, processedWorldsData.ClientWorldData.FullTicksOnly))
                     {
                         frameToTest.PerTickData[authoritativeTickKvp.Key] = tickToTest;
                         // Bubble the tick's aggregates up so frames and worlds can be filtered without re-walking children.

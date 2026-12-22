@@ -57,12 +57,12 @@ namespace Unity.Netcode.Analytics
             }
 
             int from = current.IndexOf(jsonId, StringComparison.Ordinal);
-            var length = current.IndexOf(Separator, from);
-            if (length == -1)
+            var to = current.IndexOf(Separator, from);
+            if (to == -1)
             {
-                length = current.Length - from;
+                to = current.Length;
             }
-            existing = current.Substring(from, length);
+            existing = current.Substring(from, to - from);
             return true;
         }
 

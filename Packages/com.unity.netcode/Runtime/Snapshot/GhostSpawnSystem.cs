@@ -7,12 +7,19 @@ using Unity.Collections.LowLevel.Unsafe;
 using Unity.Netcode.EntitiesInternalAccess;
 using Unity.Netcode.NetcodeTime;
 using UnityEngine;
-using UnityEngine.Assertions;
 using UnityEngine.Scripting.APIUpdating;
 using Object = UnityEngine.Object;
 
 namespace Unity.Netcode
 {
+#if UNITY_EDITOR
+    internal struct GhostSpawnSystemAnalytics : IComponentData
+    {
+        public int TotalSpawnCount;
+        public int GhostObjectSpawnCount;
+    }
+#endif
+
     /// <summary>
     /// <para>
     /// System responsible for spawning all the ghost entities for the client world.
@@ -60,8 +67,15 @@ namespace Unity.Netcode
         NativeQueue<DelayedSpawnGhost> m_DelayedPredictedGhostSpawnQueue;
 
         EntityQuery m_InGameGroup;
-        EntityQuery m_NetworkIdQuery;
         EntityQuery m_InstanceCount;
+#if UNITY_EDITOR
+        /// <summary>
+        /// Analytics counter for the number of GhostObject spawns that have already been predicted by the client.
+        /// If a GhostObject wasn't already predicted to be spawned, they will be counted by the <see cref="GhostGameObjectSpawnSystem"/>
+        /// Client-side predicted spawns are missed by that system and so need to be counted separately.
+        /// </summary>
+        int m_PredictedGhostObjectSpawnCount;
+#endif
 
         /// <inheritdoc/>
         public void OnCreate(ref SystemState state)
@@ -74,7 +88,6 @@ namespace Unity.Netcode
             m_DelayedInterpolatedGhostSpawnQueue = new NativeQueue<DelayedSpawnGhost>(Allocator.Persistent);
             m_DelayedPredictedGhostSpawnQueue = new NativeQueue<DelayedSpawnGhost>(Allocator.Persistent);
             m_InGameGroup = state.GetEntityQuery(ComponentType.ReadOnly<NetworkStreamInGame>());
-            m_NetworkIdQuery = state.GetEntityQuery(ComponentType.ReadOnly<NetworkId>(), ComponentType.Exclude<NetworkStreamRequestDisconnect>());
             m_InstanceCount = state.GetEntityQuery(ComponentType.ReadOnly<GhostInstance>(), ComponentType.ReadWrite<Simulate>(), ComponentType.Exclude<PendingSpawnPlaceholder>());
 
             var ent = state.EntityManager.CreateEntity();
@@ -83,6 +96,10 @@ namespace Unity.Netcode
             state.EntityManager.AddComponentData(ent, default(GhostSpawnQueue));
             state.EntityManager.AddBuffer<GhostSpawnBuffer>(ent);
             state.EntityManager.AddBuffer<SnapshotDataBuffer>(ent);
+#if UNITY_EDITOR
+            var analyticsEntity = state.EntityManager.CreateSingleton<GhostSpawnSystemAnalytics>();
+            EntitiesStaticInternalAccessBursted.SetHideInHierarchy(state.EntityManager, analyticsEntity);
+#endif
             state.RequireForUpdate<GhostCollection>();
             state.RequireForUpdate<GhostSpawnQueue>();
         }
@@ -99,10 +116,18 @@ namespace Unity.Netcode
         Entity SpawnGhost(ref SystemState state, Entity predictedEntity, int type, NativeArray<GhostCollectionPrefab> prefabs)
         {
             if (predictedEntity != Entity.Null && state.EntityManager.Exists(predictedEntity))
+            {
+#if UNITY_EDITOR
+                // Predicted spawns don't go through GhostGameObjectSpawnSystem
+                if (state.EntityManager.HasComponent<GhostGameObjectLink>(prefabs[type].GhostPrefab))
+                    m_PredictedGhostObjectSpawnCount++;
+#endif
                 return predictedEntity;
+            }
             var spawnedEntity = state.EntityManager.Instantiate(prefabs[type].GhostPrefab);
             return spawnedEntity;
         }
+
         /// <inheritdoc/>
         [BurstCompile]
         public unsafe void OnUpdate(ref SystemState state)
@@ -141,6 +166,9 @@ namespace Unity.Netcode
 
             var spawnedGhosts = new NativeList<SpawnedGhostMapping>(16, Allocator.Temp);
             var nonSpawnedGhosts = new NativeList<NonSpawnedGhostMapping>(16, Allocator.Temp);
+#if UNITY_EDITOR
+            var spawnedGhostCount = 0;
+#endif
             var ghostCollectionSingleton = SystemAPI.GetSingletonEntity<GhostCollection>();
             for (int i = 0; i < ghostSpawnBuffer.Length; ++i)
             {
@@ -226,6 +254,9 @@ namespace Unity.Netcode
             ghostEntityMap.AddClientNonSpawnedGhosts(nonSpawnedGhosts.AsArray(), netDebug);
             ghostEntityMap.AddClientSpawnedGhosts(spawnedGhosts.AsArray(), netDebug);
 
+#if UNITY_EDITOR
+            spawnedGhostCount += spawnedGhosts.Length;
+#endif
             spawnedGhosts.Clear();
             var reQueueSpawns = new NativeQueue<DelayedSpawnGhost>(Allocator.Temp);
             while (m_DelayedInterpolatedGhostSpawnQueue.Count > 0 &&
@@ -265,6 +296,16 @@ namespace Unity.Netcode
             ghostEntityMap.UpdateClientSpawnedGhosts(spawnedGhosts.AsArray());
 
             ghostCount.m_GhostCompletionCount[2] = m_InstanceCount.CalculateEntityCountWithoutFiltering();
+
+#if UNITY_EDITOR
+            if (SystemAPI.TryGetSingletonRW<GhostSpawnSystemAnalytics>(out var analytics))
+            {
+                spawnedGhostCount += spawnedGhosts.Length;
+                analytics.ValueRW.TotalSpawnCount += spawnedGhostCount;
+                analytics.ValueRW.GhostObjectSpawnCount += m_PredictedGhostObjectSpawnCount;
+            }
+            m_PredictedGhostObjectSpawnCount = 0;
+#endif
         }
 
         void ConfigurePrespawnGhost(ref EntityManager entityManager, Entity entity, in GhostSpawnBuffer ghost)
@@ -440,6 +481,13 @@ namespace Unity.Netcode
             using var instances = new NativeArray<EntityId>(1, Allocator.Temp);
             using var transformInstances = new NativeArray<EntityId>(1, Allocator.Temp);
             using var prefabInstancesDisposable = new NativeArray<EntityId>(1, Allocator.Temp);
+
+#if UNITY_EDITOR
+            if (SystemAPI.TryGetSingletonRW<GhostSpawnSystemAnalytics>(out var analytics))
+            {
+                analytics.ValueRW.GhostObjectSpawnCount += pendingEntities.Length;
+            }
+#endif
 
             for (int i = 0; i < pendingEntities.Length; i++)
             {

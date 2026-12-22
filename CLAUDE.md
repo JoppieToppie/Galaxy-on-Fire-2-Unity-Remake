@@ -63,10 +63,12 @@ This file holds only what every task needs. Everything about one area of the gam
 ## Environment
 
 - Unity **7000.0** (beta 7000.0.0b2, from 6000.7.0b3 on 2026-10-06, a8 on 2026-10-10, a9 on 2026-10-14, a10 on 2026-10-16, a12 on 2026-10-23, a16 on 2026-11-06, a20 on 2026-11-20, a22 on 2026-11-28, a23 on 2026-12-02, b2 on 2026-12-21; .NET CoreCLR instead of Mono), **URP 17.7**, Windows.
-- **Embedded `Packages/com.unity.netcode`** (Netcode for Entities 7.1.0, which Netcode for GameObjects 3.1 pulls in; copied
-  without its docs and tests): a9's built-in Entities 6.7 dropped the DOTS Hierarchy window, so the registry package's
-  `Editor/Authoring/HierarchyDrawers.cs` didn't compile; its `DotsHierarchyItemDecorator` is removed there. Delete the folder
-  once a newer Netcode for Entities compiles on the Editor in use.
+- **Embedded `Packages/com.unity.netcode`** (Netcode for Entities 7.2.0 since 2026-12-22, the version b2 bundles and Netcode
+  for GameObjects 3.2.1 asks for; copied without its docs, tests and agent files). First embedded with a9, whose Entities
+  dropped the DOTS Hierarchy window that 7.1.0 still used; 7.2.0 guards that itself, so the one local change left is
+  `[SerializeField]` on `GhostSendSystemData.m_ImportanceScalingMultiplier` (`Runtime/Snapshot/GhostSendSystem.cs`: the
+  component's layout in a player build). An embedded copy overrides the version a package asks for without a warning:
+  update it together with Netcode for GameObjects, and delete the folder once a release has that attribute.
 - **After a Unity update** (a20, 2026-11-20): URP comes with the Editor, and `GoF2/Hull` is a marked-up copy of URP's
   Lit shader (`Assets/Shaders/Hull.shader`, `HullLitForwardPass.hlsl`, `HullInput.hlsl`): when URP changes under it the
   hulls stop compiling (a20: `UniversalFragmentPBR` lost its last argument, the geometric normal moved into
@@ -83,7 +85,7 @@ This file holds only what every task needs. Everything about one area of the gam
   build folder made with Mono needs clearing before an IL2CPP build. Never ship the `*_BackUpThisFolder_ButDontShipItWithYourGame`
   folder (IL2CPP's debug data) in a release.
 - **Input System package only.** Active Input Handling is set to the new system. Never use `UnityEngine.Input` or the legacy Input Manager.
-- Packages include `com.unity.pipeline` (Unity CLI bridge; 1.0.1 with a23. Its commands are grouped from 1.0 on,
+- Packages include `com.unity.pipeline` (Unity CLI bridge; 1.2.0 with b2, 1.0.1 with a23. Its commands are grouped from 1.0 on,
   `unity command` lists the groups: `editor status`, `editor.playmode start` / `stop`, `script eval --code "..."` /
   `--file <path>`, `script recompile`, `console get --level error --tail N`, `test run --mode editor|playmode` /
   `test status`, `capture game_view --output-path <path outside Assets>`; the old `editor_play`, `eval_file`,

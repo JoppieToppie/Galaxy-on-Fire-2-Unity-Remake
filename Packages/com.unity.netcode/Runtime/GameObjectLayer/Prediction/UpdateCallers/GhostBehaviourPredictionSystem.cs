@@ -12,15 +12,12 @@ namespace Unity.Netcode
     /// <see cref="GhostBehaviour.PredictionUpdate"/> method inside the <see cref="PredictedSimulationSystemGroup"/>.
     /// </summary>
     [UpdateInGroup(typeof(PredictedSimulationSystemGroup))]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    internal
-#endif
-    partial class GhostBehaviourPredictionSystem : BaseNetcodeUpdateCaller
+    internal partial class GhostBehaviourPredictionSystem : BaseNetcodeUpdateCaller
     {
 
         protected override void InitQueryForGhosts()
         {
-            var builder = new EntityQueryBuilder(Allocator.Temp).WithAll<PredictedGhost, GhostGameObjectLink, GhostBehaviour.GhostBehaviourTracking>();
+            var builder = new EntityQueryBuilder(Allocator.Temp).WithAll<PredictedGhost, GhostGameObjectLink, GhostBehaviour.GhostBehaviourTracking, GhostBehaviour.GhostBehaviourHasUpdate>();
             if (this.World.IsClient())
                 //Server can use a faster query (no checks for simulate)
                 builder = builder.WithAll<Simulate>();

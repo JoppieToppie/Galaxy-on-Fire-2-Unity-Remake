@@ -16,12 +16,7 @@ namespace Unity.Netcode
         WorldSystemFilterFlags.ServerSimulation | WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ThinClientSimulation)]
     [CreateAfter(typeof(GhostComponentSerializerCollectionSystemGroup))]
     [UpdateInGroup(typeof(InitializationSystemGroup), OrderLast = true)]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#else
-    internal
-#endif // NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    partial class Internal_RPCAutoInvokeSystemGroup : ComponentSystemGroup
+    public partial class Internal_RPCAutoInvokeSystemGroup : ComponentSystemGroup
     {
     }
 }

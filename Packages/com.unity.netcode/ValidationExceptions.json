@@ -1,15 +1,20 @@
 {
-    "ErrorExceptions": [
-        {
-            "ValidationTest": "API Validation",
-            "ExceptionMessage": "Breaking changes require a new major version.",
-            "PackageVersion": "7.1.0"
-        },
-        {
-            "ValidationTest": "API Validation",
-            "ExceptionMessage": "Assembly \"Unity.NetCode.Remotes.CodeGen\" no longer exists or is no longer included in build. This change requires a new major version.",
-            "PackageVersion": "7.1.0"
-        }
-    ],
-    "WarningExceptions": []
+  "ErrorExceptions": [
+    {
+      "ValidationTest": "API Validation",
+      "ExceptionMessage": "Breaking changes require a new major version.",
+      "PackageVersion": "7.2.0"
+    },
+    {
+      "ValidationTest": "NDA Keyword Validation",
+      "ExceptionMessage": "File 'Editor/Authoring/HierarchyDrawers.cs' contains deny-listed keyword pattern '(?<!BestPracticeUnderstandingPerformanceIn)unity[ _]*7' It must not be published",
+      "PackageVersion": "7.2.0"
+    },
+    {
+      "ValidationTest": "NDA Keyword Validation",
+      "ExceptionMessage": "#if !UNITY_7000_0_OR_NEWER",
+      "PackageVersion": "7.2.0"
+    }
+  ],
+  "WarningExceptions": []
 }

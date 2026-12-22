@@ -113,6 +113,7 @@ namespace Unity.Netcode
         NativeQueue<ConvertPredictionEntry> m_ConvertToPredictedQueue;
         NativeQueue<OwnerSwithchingEntry> m_OwnerPredictedQueue;
         ComponentLookup<PredictionSwitchingSmoothing> m_PredictionSwitchingSmoothingLookup;
+        ComponentTypeSet m_ClientRuntimeStripList;
 
         /// <inheritdoc/>
         public void OnCreate(ref SystemState state)
@@ -129,6 +130,7 @@ namespace Unity.Netcode
             m_ConvertToPredictedQueue = new NativeQueue<ConvertPredictionEntry>(Allocator.Persistent);
             m_PredictionSwitchingSmoothingLookup = state.GetComponentLookup<PredictionSwitchingSmoothing>(true);
             m_OwnerPredictedQueue = new NativeQueue<OwnerSwithchingEntry>(Allocator.Persistent);
+            m_ClientRuntimeStripList = GhostPrefabCreation.RemoveOnClientWorldsRuntimeList(state.WorldUnmanaged);
             var singletonEntity = state.EntityManager.CreateEntity(
                 ComponentType.ReadOnly<GhostPredictionSwitchingQueues>(),
                 ComponentType.ReadOnly<GhostOwnerPredictedSwitchingQueue>());
@@ -201,16 +203,16 @@ namespace Unity.Netcode
                     m_PredictionSwitchingSmoothingLookup.TryGetComponent(ownerSwitching.TargetEntity, out var smoothing);
                     PredictionSwitchingUtilities.ConvertOwnerPredictedGhost(state.EntityManager,
                         ownerSwitching.TargetEntity, ownerSwitching.NewOwner, networkId.Value,
-                        ghostUpdateVersion, netDebug, prefabs,
+                        ghostUpdateVersion, netDebug, prefabs, m_ClientRuntimeStripList,
                         smoothing.TransitionDurationSeconds, ref batchedDeletedWarnings, ref batchedDeletedCount);
                 }
                 while (m_ConvertToPredictedQueue.TryDequeue(out var conversion))
                 {
-                    PredictionSwitchingUtilities.ConvertGhostToPredicted(state.EntityManager, networkTime, ghostUpdateVersion, netDebug, prefabs, conversion.TargetEntity, conversion.TransitionDurationSeconds, ref batchedDeletedWarnings, ref batchedDeletedCount);
+                    PredictionSwitchingUtilities.ConvertGhostToPredicted(state.EntityManager, networkTime, ghostUpdateVersion, netDebug, prefabs, m_ClientRuntimeStripList, conversion.TargetEntity, conversion.TransitionDurationSeconds, ref batchedDeletedWarnings, ref batchedDeletedCount);
                 }
                 while (m_ConvertToInterpolatedQueue.TryDequeue(out var conversion))
                 {
-                    PredictionSwitchingUtilities.ConvertGhostToInterpolated(state.EntityManager, networkTime, ghostUpdateVersion, netDebug, prefabs, conversion.TargetEntity, conversion.TransitionDurationSeconds, ref batchedDeletedWarnings, ref batchedDeletedCount);
+                    PredictionSwitchingUtilities.ConvertGhostToInterpolated(state.EntityManager, networkTime, ghostUpdateVersion, netDebug, prefabs, m_ClientRuntimeStripList, conversion.TargetEntity, conversion.TransitionDurationSeconds, ref batchedDeletedWarnings, ref batchedDeletedCount);
                 }
 
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
@@ -251,7 +253,7 @@ namespace Unity.Netcode
         /// </summary>
         static public void ConvertOwnerPredictedGhost(EntityManager entityManager,
             Entity entity, int newOwner, int localNetworkId,
-            GhostUpdateVersion ghostUpdateVersion, NetDebug netDbg, NativeArray<GhostCollectionPrefab> ghostCollectionPrefabs,
+            GhostUpdateVersion ghostUpdateVersion, NetDebug netDbg, NativeArray<GhostCollectionPrefab> ghostCollectionPrefabs, in ComponentTypeSet clientRuntimeStripList,
             float transitionDuration,
             ref FixedList64Bytes<Entity> destroyedEntities, ref uint batchedDeletedCount)
         {
@@ -298,13 +300,13 @@ namespace Unity.Netcode
             {
                 ref var toAdd = ref ghostMetaData.DisableOnInterpolatedClient;
                 ref var toRemove = ref ghostMetaData.DisableOnPredictedClient;
-                AddRemoveComponents(entityManager, ref ghostUpdateVersion, entity, prefab, ref toAdd, ref toRemove, transitionDuration);
+                AddRemoveComponents(entityManager, ref ghostUpdateVersion, entity, prefab, ref toAdd, ref toRemove, clientRuntimeStripList, transitionDuration);
             }
             else if(localNetworkId != newOwner && isPredicted)
             {
                 ref var toAdd = ref ghostMetaData.DisableOnPredictedClient;
                 ref var toRemove = ref ghostMetaData.DisableOnInterpolatedClient;
-                AddRemoveComponents(entityManager, ref ghostUpdateVersion, entity, prefab, ref toAdd, ref toRemove, transitionDuration);
+                AddRemoveComponents(entityManager, ref ghostUpdateVersion, entity, prefab, ref toAdd, ref toRemove, clientRuntimeStripList, transitionDuration);
             }
         }
 
@@ -314,7 +316,7 @@ namespace Unity.Netcode
         /// values from the ghost prefab.
         /// </summary>
         static public void ConvertGhostToPredicted(EntityManager entityManager, in NetworkTime networkTime, GhostUpdateVersion ghostUpdateVersion,
-            NetDebug netDbg, NativeArray<GhostCollectionPrefab> ghostCollectionPrefabs, Entity entity, float transitionDuration,
+            NetDebug netDbg, NativeArray<GhostCollectionPrefab> ghostCollectionPrefabs, in ComponentTypeSet clientRuntimeStripList, Entity entity, float transitionDuration,
             ref FixedList64Bytes<Entity> destroyedEntities, ref uint batchedDeletedCount)
         {
             if (!entityManager.Exists(entity))
@@ -362,7 +364,7 @@ namespace Unity.Netcode
 
             ref var toAdd = ref ghostMetaData.DisableOnInterpolatedClient;
             ref var toRemove = ref ghostMetaData.DisableOnPredictedClient;
-            AddRemoveComponents(entityManager, ref ghostUpdateVersion, entity, prefab, ref toAdd, ref toRemove, transitionDuration);
+            AddRemoveComponents(entityManager, ref ghostUpdateVersion, entity, prefab, ref toAdd, ref toRemove, clientRuntimeStripList, transitionDuration);
 
             // When a ghost gets converted to predicted, we should pretend its last applied tick was the interpolationTick,
             // as we essentially need to begin predicting this ghost from there.
@@ -380,7 +382,7 @@ namespace Unity.Netcode
         /// and it cannot be owner predicted. The new components added as a result of this operation will have the inital
         /// values from the ghost prefab.
         /// </summary>
-        static public void ConvertGhostToInterpolated(EntityManager entityManager, in NetworkTime networkTime, GhostUpdateVersion ghostUpdateVersion, NetDebug netDbg, NativeArray<GhostCollectionPrefab> ghostCollectionPrefabs, Entity entity, float transitionDuration, ref FixedList64Bytes<Entity> destroyedEntities, ref uint batchedDeletedCount)
+        static public void ConvertGhostToInterpolated(EntityManager entityManager, in NetworkTime networkTime, GhostUpdateVersion ghostUpdateVersion, NetDebug netDbg, NativeArray<GhostCollectionPrefab> ghostCollectionPrefabs, in ComponentTypeSet clientRuntimeStripList, Entity entity, float transitionDuration, ref FixedList64Bytes<Entity> destroyedEntities, ref uint batchedDeletedCount)
         {
             if (!entityManager.Exists(entity))
             {
@@ -429,10 +431,10 @@ namespace Unity.Netcode
 
             ref var toAdd = ref ghostMetaData.DisableOnPredictedClient;
             ref var toRemove = ref ghostMetaData.DisableOnInterpolatedClient;
-            AddRemoveComponents(entityManager, ref ghostUpdateVersion, entity, prefab, ref toAdd, ref toRemove, transitionDuration);
+            AddRemoveComponents(entityManager, ref ghostUpdateVersion, entity, prefab, ref toAdd, ref toRemove, clientRuntimeStripList, transitionDuration);
         }
 
-        static unsafe void AddRemoveComponents(EntityManager entityManager, ref GhostUpdateVersion ghostUpdateVersion, Entity entity, Entity prefab, ref BlobArray<GhostPrefabBlobMetaData.ComponentReference> toAdd, ref BlobArray<GhostPrefabBlobMetaData.ComponentReference> toRemove, float duration)
+        static unsafe void AddRemoveComponents(EntityManager entityManager, ref GhostUpdateVersion ghostUpdateVersion, Entity entity, Entity prefab, ref BlobArray<GhostPrefabBlobMetaData.ComponentReference> toAdd, ref BlobArray<GhostPrefabBlobMetaData.ComponentReference> toRemove, in ComponentTypeSet clientRuntimeStripList, float duration)
         {
             var linkedEntityGroup = entityManager.GetBuffer<LinkedEntityGroup>(entity).ToNativeArray(Allocator.Temp);
             var prefabLinkedEntityGroup = entityManager.GetBuffer<LinkedEntityGroup>(prefab).ToNativeArray(Allocator.Temp);
@@ -440,6 +442,11 @@ namespace Unity.Netcode
             for (int add = 0; add < toAdd.Length; ++add)
             {
                 var compType = ComponentType.ReadWrite(TypeManager.GetTypeIndexFromStableTypeHash(toAdd[add].StableHash));
+                var strippedAtRuntime = false;
+                for (int i = 0; i < clientRuntimeStripList.Length; ++i)
+                    strippedAtRuntime |= clientRuntimeStripList.GetTypeIndex(i) == compType.TypeIndex;
+                if (strippedAtRuntime)
+                    continue;
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
                 if (compType.IsChunkComponent || compType.IsSharedComponent)
                 {
@@ -483,11 +490,15 @@ namespace Unity.Netcode
                 entityManager.HasComponent<LocalTransform>(entity))
             {
                 entityManager.AddComponent(entity, new ComponentTypeSet(ComponentType.ReadWrite<SwitchPredictionSmoothing>()));
+                // Start from what was rendered last frame, not from LocalTransform: another LocalToWorld smoother (NetcodeFullTickSmoothLocalToWorld,
+                // physics graphical smoothing) may have displayed the ghost away from it, and the transition must start where the eye left it.
+                var localToWorld = entityManager.GetComponentData<LocalToWorld>(entity);
                 var localTransform = entityManager.GetComponentData<LocalTransform>(entity);
+                var hasRenderedOnce = localToWorld.Value.c3.w != 0f;
                 entityManager.SetComponentData(entity, new SwitchPredictionSmoothing
                 {
-                    InitialPosition = localTransform.Position,
-                    InitialRotation = localTransform.Rotation,
+                    InitialPosition = hasRenderedOnce ? localToWorld.Position : localTransform.Position,
+                    InitialRotation = hasRenderedOnce ? localToWorld.Rotation : localTransform.Rotation,
                     CurrentFactor = 0,
                     Duration = duration,
                     SkipVersion = ghostUpdateVersion.LastSystemVersion

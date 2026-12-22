@@ -7,3 +7,4 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Unity.NetCode.UI.Editor.Tests")]
 [assembly: InternalsVisibleTo("Unity.Netcode.GameObjects.Editor")]
 [assembly: InternalsVisibleTo("Unity.NetCode.GhostAdapterRuntime.Tests")]
+[assembly: InternalsVisibleTo("Unity.NetCode.Editor.CLI")]

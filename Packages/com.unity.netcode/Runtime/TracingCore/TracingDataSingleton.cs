@@ -19,13 +19,15 @@ namespace Unity.Netcode.Tracing
         public bool IsCreated;
         internal readonly WorldID.WorldType m_WorldType;
         internal readonly WorldID m_WorldID;
+        internal readonly bool m_FullTicksOnly; // NetcodeConfig.PartialTickModeSelection at capture time, the diff needs it to tell unsimulated partial ticks apart
 
-        public TracingDataSingleton(WorldUnmanaged world, Allocator allocator)
+        public TracingDataSingleton(WorldUnmanaged world, Allocator allocator, bool fullTicksOnly)
         {
             ProcessedWorldData = default;
             UnprocessedTraces = new UnprocessedTraces(allocator);
             m_WorldType = world.IsClient() ? WorldID.WorldType.Client : WorldID.WorldType.Server;
             m_WorldID = new WorldID(world);
+            m_FullTicksOnly = fullTicksOnly;
             GhostNames = new NativeHashMap<SavedEntityID, FixedString64Bytes>(0, allocator);
             IsCreated = true;
         }
@@ -73,6 +75,7 @@ namespace Unity.Netcode.Tracing
                 yield break;
 
             var processedWorldData = new WorldData(10, GhostNames, Allocator.Persistent);
+            processedWorldData.FullTicksOnly = m_FullTicksOnly;
             if(m_WorldType == WorldID.WorldType.Client)
                 processedWorldsData.ClientWorldData = processedWorldData;
             else

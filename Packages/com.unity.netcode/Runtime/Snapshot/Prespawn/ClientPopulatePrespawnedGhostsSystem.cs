@@ -7,10 +7,17 @@ using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.Burst;
+using Unity.Netcode.EntitiesInternalAccess;
 using UnityEngine.Scripting.APIUpdating;
 
 namespace Unity.Netcode
 {
+#if UNITY_EDITOR
+    internal struct ClientPreSpawnAnalytics : IComponentData
+    {
+        public int PreSpawnCount;
+    }
+#endif
     /// <summary>
     /// Responsible for assigning a unique <see cref="GhostInstance.ghostId"/> to each pre-spawned ghost,
     /// and adding the ghost to the spawned ghosts maps.
@@ -82,6 +89,11 @@ namespace Unity.Netcode
             state.RequireForUpdate<NetworkStreamInGame>();
             state.RequireForUpdate<GhostCollection>();
             state.RequireForUpdate<PrespawnSceneLoaded>();
+
+#if UNITY_EDITOR
+            var analyticsEntity = state.EntityManager.CreateSingleton<ClientPreSpawnAnalytics>();
+            EntitiesStaticInternalAccessBursted.SetHideInHierarchy(state.EntityManager, analyticsEntity);
+#endif
         }
 
         /// <inheritdoc/>
@@ -136,6 +148,10 @@ namespace Unity.Netcode
                 state.EntityManager.AddComponent<NetworkStreamRequestDisconnect>(SystemAPI.GetSingletonEntity<NetworkId>());
                 return;
             }
+#if UNITY_EDITOR
+            if (SystemAPI.TryGetSingletonRW<ClientPreSpawnAnalytics>(out var analytics))
+                analytics.ValueRW.PreSpawnCount += totalValidPrespawns;
+#endif
             //Kick a job for each sub-scene that assign the ghost id to all scene prespawn ghosts.
             var subscenes = m_UninitializedScenes.ToEntityArray(Allocator.Temp);
             var entityCommandBuffer = SystemAPI.GetSingleton<BeginSimulationEntityCommandBufferSystem.Singleton>().CreateCommandBuffer(state.WorldUnmanaged);

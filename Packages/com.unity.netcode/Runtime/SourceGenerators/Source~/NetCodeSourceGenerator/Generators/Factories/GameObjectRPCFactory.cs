@@ -74,7 +74,7 @@ namespace Unity.Netcode.Generators
                 codeGenContext.types.Add(typeInfo);
                 codeGenContext.diagnostic.LogInfo($"Generating RPC for ${typeInfo.TypeFullName}");
                 NameUtils.UpdateNameAndNamespace(ref typeInfo, ref codeGenContext, candidateTypeSymbol, candidateMethodSymbol);
-                
+
                 CodeGenerator.GenerateRPC(codeGenContext, typeInfo);
             }
 

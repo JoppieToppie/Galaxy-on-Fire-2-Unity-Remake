@@ -1,3 +1,7 @@
+#if UNITY_EDITOR && !NETCODE_NDEBUG
+#define NETCODE_DEBUG
+#endif
+
 using System.IO;
 using Unity.Collections;
 using Unity.Entities;
@@ -14,11 +18,142 @@ using UnityEngine;
 namespace Unity.Netcode
 {
     /// <summary>
+    /// Decides each frame whether netcode steps GameObject physics, per <see cref="PhysicGroupRunMode"/>, and holds <see cref="Physics.simulationMode"/> while it does.
+    /// Updates outside the prediction loop, so that the mode is handed back even when the prediction loop stops running.
+    /// </summary>
+    [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ServerSimulation)]
+    [UpdateInGroup(typeof(GhostSimulationSystemGroup), OrderLast = true)]
+    [UpdateAfter(typeof(GhostGameObjectSystemGroup))]
+    [CreateAfter(typeof(NetDebugSystem))]
+    internal partial class GameObjectPhysicsRunModeSystem : SystemBase
+    {
+        /// <summary>Number of worlds holding the project-wide <see cref="Physics.simulationMode"/> override.</summary>
+        [NoAutoStaticsCleanup]
+        static int s_SimulationModeOwnerCount;
+        /// <summary>The <see cref="Physics.simulationMode"/> to hand back once the last owning world releases it.</summary>
+        [NoAutoStaticsCleanup]
+        static SimulationMode s_SimulationModeBeforeTakeover;
+
+        /// <summary>Whether netcode steps GameObject physics this frame.</summary>
+        internal bool ShouldRun { get; private set; }
+
+        bool m_OwnsSimulationMode;
+#if NETCODE_DEBUG
+        bool m_DidValidateNonGhostRigidbodies;
+        /// <summary>Whether the <see cref="PhysicGroupRunMode.UserControlled"/> check below already fired for this world.</summary>
+        bool m_DidValidateUserControlledRigidbodies;
+        /// <summary>A query for the <c>GhostRigidbody</c> ghosts in this world.</summary>
+        EntityQuery m_RigidbodyQuery;
+#endif
+        EntityQuery m_PhysicsGroupConfigQuery;
+
+        protected override void OnCreate()
+        {
+            m_PhysicsGroupConfigQuery = World.EntityManager.CreateEntityQuery(typeof(PhysicsGroupConfig));
+#if NETCODE_DEBUG
+            m_RigidbodyQuery = World.EntityManager.CreateEntityQuery(typeof(GhostRigidbodyGameObjectTracker));
+#endif
+        }
+
+        protected override void OnUpdate()
+        {
+            ShouldRun = PhysicsGroupConfig.ResolveRunMode(m_PhysicsGroupConfigQuery) != PhysicGroupRunMode.UserControlled;
+
+            if (ShouldRun && GameObjectPhysicsSimulateSystem.GetPhysicsSceneCallback == null)
+                AcquireSimulationMode();
+            else
+                ReleaseSimulationMode();
+
+#if NETCODE_DEBUG
+            // Once the first GhostRigidbody ghost exists: at world creation the scenes it shares the default physics scene with usually haven't loaded yet.
+            if (ShouldRun && !m_DidValidateNonGhostRigidbodies && World.IsClient() && !World.IsHost() && !m_RigidbodyQuery.IsEmptyIgnoreFilter)
+            {
+                m_DidValidateNonGhostRigidbodies = true;
+                ValidateNoNonGhostDynamicRigidbodies();
+            }
+
+            // Mirror of the above for UserControlled: a GhostRigidbody only predicts if physics steps inside the prediction loop, which the engine's auto-simulation never does.
+            if (!ShouldRun && !m_DidValidateUserControlledRigidbodies && !m_RigidbodyQuery.IsEmptyIgnoreFilter && Physics.simulationMode != SimulationMode.Script)
+            {
+                m_DidValidateUserControlledRigidbodies = true;
+                SystemAPI.GetSingleton<NetDebug>().LogError($"[{World.Name}] [Predicted GameObject Physics] PhysicGroupRunMode.UserControlled is set, but GhostRigidbody ghosts exist and Physics.simulationMode is {Physics.simulationMode}. Nothing steps physics inside the prediction loop, so they're stepped out of sync with the ticks and never re-simulated on rollback. Set NetcodeConfig.PhysicsRunMode to AlwaysRun, or set Physics.simulationMode to Script and step the physics scene yourself from GhostBehaviour.PredictionUpdate.");
+            }
+#endif
+        }
+
+        protected override void OnDestroy()
+        {
+            ReleaseSimulationMode();
+        }
+
+        /// <summary>
+        /// Switches <see cref="Physics.simulationMode"/> to <see cref="SimulationMode.Script"/>, as Unity can't manually step a physics scene that it also auto-simulates.
+        /// </summary>
+        void AcquireSimulationMode()
+        {
+            if (m_OwnsSimulationMode)
+                return;
+            m_OwnsSimulationMode = true;
+            if (s_SimulationModeOwnerCount++ > 0)
+                return;
+
+            s_SimulationModeBeforeTakeover = Physics.simulationMode;
+            Physics.simulationMode = SimulationMode.Script;
+        }
+
+        /// <summary>
+        /// Hands <see cref="Physics.simulationMode"/> back once no world runs GameObject physics anymore.
+        /// </summary>
+        void ReleaseSimulationMode()
+        {
+            if (!m_OwnsSimulationMode)
+                return;
+            m_OwnsSimulationMode = false;
+            Debug.Assert(s_SimulationModeOwnerCount > 0, "Physics.simulationMode released by more worlds than acquired it");
+            if (--s_SimulationModeOwnerCount > 0)
+                return;
+            // Leave it alone if user code changed it while we owned it.
+            if (Physics.simulationMode == SimulationMode.Script)
+                Physics.simulationMode = s_SimulationModeBeforeTakeover;
+        }
+
+#if NETCODE_DEBUG
+        /// <summary>
+        /// Clients re-simulate the default physics scene on every prediction rollback, which non-ghost dynamic rigidbodies can't be rolled back for.
+        /// GameObject equivalent of the Unity Physics PredictedPhysicsValidationSystem.
+        /// </summary>
+        void ValidateNoNonGhostDynamicRigidbodies()
+        {
+            var offenders = new System.Collections.Generic.List<string>();
+            foreach (var rigidbody in Object.FindObjectsByType<Rigidbody>())
+            {
+                if (!rigidbody.isKinematic && rigidbody.gameObject.scene.GetPhysicsScene() == Physics.defaultPhysicsScene && !rigidbody.TryGetComponent<GhostRigidbody>(out _))
+                    offenders.Add(rigidbody.name);
+            }
+
+            if (offenders.Count == 0)
+                return;
+
+            FixedString4096Bytes error = $"[{World.Name}] [Predicted GameObject Physics] The default physics scene contains {offenders.Count} dynamic Rigidbodies without a GhostRigidbody, which is not supported: prediction rollback re-simulates them multiple times per tick. Move client-only physics to a scene created with LocalPhysicsMode.Physics3D:";
+            foreach (var offender in offenders)
+            {
+                var line = new FixedString512Bytes();
+                FixedStringMethods.CopyFromTruncated(ref line, $"\n- {offender}");
+                if (error.Append(line) == FormatError.Overflow)
+                    break;
+            }
+            SystemAPI.GetSingleton<NetDebug>().LogError(error);
+        }
+#endif
+    }
+
+    /// <summary>
     /// System in charge of doing the main netcode tick driven physics step.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(PredictedFixedStepSimulationSystemGroup))]
     [CreateAfter(typeof(NetDebugSystem))]
+    [CreateAfter(typeof(GameObjectPhysicsRunModeSystem))]
     internal partial class GameObjectPhysicsSimulateSystem : SystemBase
     {
         ProfilerMarker m_PredictMarker = new ProfilerMarker($"{nameof(GameObjectPhysicsSimulateSystem)}.Predict");
@@ -27,18 +162,15 @@ namespace Unity.Netcode
         [AutoStaticsCleanup]
         internal static GetPhysicsSceneToSimulateDelegate GetPhysicsSceneCallback;
 
-        SimulationMode m_OldMode = SimulationMode.FixedUpdate;
+        GameObjectPhysicsRunModeSystem m_RunModeSystem;
         EntityQuery m_RigidbodyQuery;
 
         protected override void OnCreate()
         {
             base.OnCreate();
 
+            m_RunModeSystem = World.GetExistingSystemManaged<GameObjectPhysicsRunModeSystem>();
             m_RigidbodyQuery = World.EntityManager.CreateEntityQuery(typeof(GhostRigidbodyData), typeof(GhostRigidbodyGameObjectTracker));
-
-            m_OldMode = Physics.simulationMode;
-            Physics.simulationMode = SimulationMode.Script; // This means if users want an offline scene, they'll need to call Simulate on it manually. Unity doesn't allow Physics.Simulate + normal FixedUpdate simulation.
-            RequireForUpdate<GhostRigidbodyData>();
 #if UNITY_EDITOR
             var netDebug = SystemAPI.GetSingleton<NetDebug>();
             // Those logs should only appear if log level is set to max noise level (debug). These are useful warnings/guidance when debugging issues with netcode.
@@ -51,9 +183,12 @@ namespace Unity.Netcode
 
         protected override void OnUpdate()
         {
-            using var _ = m_PredictMarker.Auto();
+            if (!m_RunModeSystem.ShouldRun)
+                return;
             var time = SystemAPI.GetSingleton<NetworkTime>();
             if (time.IsPartialTick) return;
+
+            using var _ = m_PredictMarker.Auto();
 
             var deltaTime = SystemAPI.Time.DeltaTime;
 
@@ -96,6 +231,16 @@ namespace Unity.Netcode
                 rigidbody.SetAutoWakeInternal(true);
             }
 
+            StepScene(World, deltaTime);
+        }
+
+        /// <summary>
+        /// Steps the physics scene of <paramref name="world"/> once.
+        /// </summary>
+        /// <param name="world">The world to step the physics scene for.</param>
+        /// <param name="deltaTime">The step duration, in seconds.</param>
+        internal static void StepScene(World world, float deltaTime)
+        {
             PhysicsScene currentScene;
             if (GetPhysicsSceneCallback == null)
             {
@@ -104,27 +249,12 @@ namespace Unity.Netcode
             else
             {
                 // useful for tests when running with binary world (so one scene per world). Internal right now, but could be useful for binary world setup for users in the future as well
-                currentScene = GetPhysicsSceneCallback(World);
+                currentScene = GetPhysicsSceneCallback(world);
             }
 
             currentScene.RunSimulationStages(deltaTime, SimulationStage.PrepareSimulation, SimulationOption.None); // TODO-release@physics this could be skipped if users can tell us "I'm not touching anything this tick"
             currentScene.RunSimulationStages(deltaTime, SimulationStage.RunSimulation, SimulationOption.None);
             currentScene.RunSimulationStages(deltaTime, SimulationStage.PublishSimulationResults, SimulationOption.None); // TODO-release@physics can skip this? or at least the publishing of contact events? If we make this optional, this could help skip some of the sim cost.
-        }
-
-        protected override void OnDestroy()
-        {
-            int netcodeWorldCount = 0;
-            foreach (var netWorld in Netcode.GetNetcodeWorlds())
-            {
-                netcodeWorldCount++;
-            }
-
-            if (netcodeWorldCount == 1)
-            {
-                // Only set this when this is the last world remaining
-                Physics.simulationMode = m_OldMode;
-            }
         }
 
 #if UNITY_EDITOR
@@ -189,5 +319,48 @@ namespace Unity.Netcode
             serializedObject.ApplyModifiedProperties();
         }
 #endif
+    }
+
+    /// <summary>
+    /// Steps GameObject physics at the simulation tick rate on frames where the client prediction loop doesn't (for example, while connecting), so that PhysX keeps ticking while netcode controls it.
+    /// </summary>
+    [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
+    [UpdateInGroup(typeof(SimulationSystemGroup))]
+    [UpdateAfter(typeof(PredictedSimulationSystemGroup))]
+    [CreateAfter(typeof(GameObjectPhysicsRunModeSystem))]
+    internal partial class GameObjectPhysicsOutsidePredictionStepSystem : SystemBase
+    {
+        /// <summary>The system deciding whether netcode steps GameObject physics.</summary>
+        GameObjectPhysicsRunModeSystem m_RunModeSystem;
+        /// <summary>Time not yet stepped, in seconds.</summary>
+        float m_AccumulatedTime;
+
+        /// <inheritdoc/>
+        protected override void OnCreate()
+        {
+            m_RunModeSystem = World.GetExistingSystemManaged<GameObjectPhysicsRunModeSystem>();
+        }
+
+        /// <inheritdoc/>
+        protected override void OnUpdate()
+        {
+            // PredictedTickIndex is zeroed when the prediction loop is evaluated and counts its iterations, so it's non-zero exactly on frames where the loop ran.
+            var predictionLoopRan = SystemAPI.GetSingleton<NetworkTime>().PredictedTickIndex > 0;
+            if (!m_RunModeSystem.ShouldRun || predictionLoopRan)
+            {
+                m_AccumulatedTime = 0;
+                return;
+            }
+
+            SystemAPI.TryGetSingleton<ClientServerTickRate>(out var tickRate);
+            tickRate.ResolveDefaults();
+            var timeStep = tickRate.SimulationFixedTimeStep;
+            m_AccumulatedTime += SystemAPI.Time.DeltaTime;
+            while (m_AccumulatedTime >= timeStep)
+            {
+                GameObjectPhysicsSimulateSystem.StepScene(World, timeStep);
+                m_AccumulatedTime -= timeStep;
+            }
+        }
     }
 }

@@ -52,6 +52,39 @@ namespace Unity.Netcode
                 UnscaleElapsedTime = group.World.Time.ElapsedTime,
             });
         }
+
+        /// <summary>
+        /// The ServerTick and interpolation tick (with fractions) the frame runs with, from the time system's targets.
+        /// Shared with <see cref="NetcodeClientPredictionRateManager.WillPredictInternal"/> so both agree on the frame's tick.
+        /// </summary>
+        internal static void ResolveFrameTicks(in ClientServerTickRate tickRate, in NetworkTimeSystemData timeData,
+            out NetworkTick serverTick, out float serverTickFraction, out NetworkTick interpolationTick, out float interpolationTickFraction)
+        {
+            serverTick = timeData.predictTargetTick;
+            interpolationTick = timeData.interpolateTargetTick;
+            serverTickFraction = timeData.subPredictTargetTick;
+            interpolationTickFraction = timeData.subInterpolateTargetTick;
+
+            // If the tick is within ±5% of a frame from matching a tick - just use the actual tick instead
+            if (serverTick.IsValid && tickRate.ClampPartialTicksThreshold > 0)
+            {
+                var fClamp = tickRate.ClampPartialTicksThreshold * 0.01f;
+                var oneOverFClamp = 1 - fClamp;
+                if (serverTickFraction < fClamp)
+                    serverTickFraction = 1;
+                else
+                    serverTick.Increment();
+                if (serverTickFraction > oneOverFClamp)
+                    serverTickFraction = 1;
+                if (interpolationTickFraction < fClamp)
+                    interpolationTickFraction = 1;
+                else
+                    interpolationTick.Increment();
+                if (interpolationTickFraction > oneOverFClamp)
+                    interpolationTickFraction = 1;
+            }
+        }
+
         public bool ShouldGroupUpdate(ComponentSystemGroup group)
         {
             if (m_DidPushTime)
@@ -72,34 +105,12 @@ namespace Unity.Netcode
 
             var networkTimeSystemData = m_NetworkTimeSystemDataQuery.GetSingleton<NetworkTimeSystemData>();
             // Calculate update time based on values received from the network time system
-            var curServerTick = networkTimeSystemData.predictTargetTick;
-            var curInterpoationTick = networkTimeSystemData.interpolateTargetTick;
-            var serverTickFraction = networkTimeSystemData.subPredictTargetTick;
-            var interpolationTickFraction = networkTimeSystemData.subInterpolateTargetTick;
+            ResolveFrameTicks(tickRate, networkTimeSystemData, out var curServerTick, out var serverTickFraction, out var curInterpoationTick, out var interpolationTickFraction);
 
             ref var networkTime = ref m_NetworkTimeQuery.GetSingletonRW<NetworkTime>().ValueRW;
             ref var unscaledTime = ref m_UnscaledTimeQuery.GetSingletonRW<UnscaledClientTime>().ValueRW;
             ref var previousServerTick = ref m_PreviousServerTickQuery.GetSingletonRW<PreviousServerTick>().ValueRW;
             var currentTime = group.World.Time;
-
-            // If the tick is within ±5% of a frame from matching a tick - just use the actual tick instead
-            if (curServerTick.IsValid && tickRate.ClampPartialTicksThreshold > 0)
-            {
-                var fClamp = tickRate.ClampPartialTicksThreshold * 0.01f;
-                var oneOverFClamp = 1 - fClamp;
-                if (serverTickFraction < fClamp)
-                    serverTickFraction = 1;
-                else
-                    curServerTick.Increment();
-                if (serverTickFraction > oneOverFClamp)
-                    serverTickFraction = 1;
-                if (interpolationTickFraction < fClamp)
-                    interpolationTickFraction = 1;
-                else
-                    curInterpoationTick.Increment();
-                if (interpolationTickFraction > oneOverFClamp)
-                    interpolationTickFraction = 1;
-            }
 
             networkTime.SimulationStepBatchSize = 1;
             float networkDeltaTime = currentTime.DeltaTime;

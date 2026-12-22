@@ -81,7 +81,10 @@ namespace Unity.Netcode
 
     /// <summary>
     /// A component used to signal that a connection should send and receive snapshots and commands.
-    /// Before adding this component the connection only processes RPCs. Must be Added by game logic to start sending snapshots and commands.
+    /// Without this component, the connection only processes RPCs. It's added automatically on both the client and the server
+    /// as soon as the connection is fully connected (when the <see cref="NetworkId"/> has been assigned), unless
+    /// <see cref="NetcodeConfig.AutomaticStateReplication"/> is disabled, in which case game logic must add it
+    /// manually (for example, with the help of RPCs to facilitate an agreement that both parties are ready).
     /// </summary>
     [MovedFrom(true, "Unity.NetCode")]
     public struct NetworkStreamInGame : IComponentData

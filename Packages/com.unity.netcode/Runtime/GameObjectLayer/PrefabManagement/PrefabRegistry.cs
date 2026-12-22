@@ -104,7 +104,7 @@ namespace Unity.Netcode
             foreach (var prefab in prefabs)
                 RegisterPrefab(prefab, forWorld, autoStrip: false);
             var stripQuery = GhostCollectionSystem.GetRuntimeStripQuery(forWorld.EntityManager);
-            GhostCollectionSystem.RuntimeStripPrefabs(forWorld.EntityManager, NetDebugSystem.GetDefaultNetDebug(), stripQuery); // make sure all prefabs are stripped as soon as possible, so that
+            GhostCollectionSystem.RuntimeStripPrefabs(forWorld.EntityManager, NetDebugSystem.GetDefaultNetDebug(), stripQuery, GhostPrefabCreation.RemoveOnClientWorldsRuntimeList(forWorld.Unmanaged)); // make sure all prefabs are stripped as soon as possible, so that
             // GameObjects can use them as soon as possible without waiting for a frame (normally called from GhostCollectionSystem.
         }
 
@@ -134,6 +134,9 @@ namespace Unity.Netcode
                 Debug.LogError($"Cannot register prefab! No {nameof(GhostObject)} was found on {prefab.name}!");
                 return;
             }
+#if UNITY_EDITOR
+            Netcode.SendGameObjectBridgeAnalytics();
+#endif
 
             var prefabLink = GhostEntityMapping.AcquireEntityReferencePrefab(prefab.GetEntityId(), prefab.transform.GetEntityId(), forWorld: forWorld.Unmanaged);
             var prefabEntity = prefabLink.Entity;
@@ -151,15 +154,15 @@ namespace Unity.Netcode
             //TODO-release This will go away with transform ref
             entityManager.AddComponentData(prefabEntity, LocalTransform.FromPositionRotationScale(prefab.transform.localPosition, prefab.transform.localRotation, 1f));
             componentsWithDefaultValuesToAdd.Add(ComponentType.ReadOnly<LocalToWorld>());
-            if ((forWorld.IsHost() && ghostObject.SingleWorldHostInterpolationSmoothing != SingleWorldHostInterpolationMode.Disabled) ||
+            if ((forWorld.IsHost() && ghostObject.FullTickSmoothing != FullTickSmoothingMode.Disabled) ||
                 !forWorld.IsServer()
                )
             {
-                // only smooth if necessary. SmoothingEnabled is used as a signal to the various transform syncing systems that smoothing occured and that
+                // only smooth if necessary. SmoothingPossible is used as a signal to the various transform syncing systems that smoothing occurred and that
                 // we should set the authoritative value back on transform when going into prediction
-                // smoothing can happen with host interpolation, client side prediction switching or client side prediction error smoothing
-                // so we're enabling smoothing on standalone clients or if the host ghost has interpolation enabled
-                componentsWithDefaultValuesToAdd.Add(ComponentType.ReadOnly<SmoothingEnabled>());
+                // smoothing can happen with host authority smoothing, client side full tick smoothing, prediction switching or prediction error smoothing
+                // so we're enabling smoothing on standalone clients or if the host ghost has smoothing enabled
+                componentsWithDefaultValuesToAdd.Add(ComponentType.ReadOnly<SmoothingPossible>());
             }
 
             if (!ghostObject.UseUniformScale)
@@ -272,7 +275,7 @@ namespace Unity.Netcode
                 // Netcode.RegisterPrefab(myAddressable); // at anytime in the frame
                 // GameObject.Instantiate(myAddressable); // prefab is already stripped, so instantiating is valid nowThis way we're sure we can call those two right one after the other and not have to wait for the next ECS update to Instantiate.
                 // And this way we're sure we have all the appropriate stripping no matter the world
-                GhostCollectionSystem.RuntimeStripPrefabs(entityManager, NetDebugSystem.GetDefaultNetDebug(), forWorld.RuntimeStripQuery);
+                GhostCollectionSystem.RuntimeStripPrefabs(entityManager, NetDebugSystem.GetDefaultNetDebug(), forWorld.RuntimeStripQuery, GhostPrefabCreation.RemoveOnClientWorldsRuntimeList(forWorld.Unmanaged));
             }
 
             // TODO-release the below was what we used with entities integration, since then we use baking/persistent worlds to generate GO prefabs. We'll need to come back to this once we have something concrete

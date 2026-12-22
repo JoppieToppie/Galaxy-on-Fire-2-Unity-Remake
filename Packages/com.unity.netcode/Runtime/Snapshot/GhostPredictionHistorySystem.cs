@@ -359,6 +359,9 @@ namespace Unity.Netcode
                 : networkTime.IsFinalFullPredictionTick;
             if (!shouldBackup)
                 return;
+            // Ghosts outlive an emptied collection for a frame (disconnect, host migration), and the prediction loop no longer skips that frame.
+            if (state.EntityManager.GetBuffer<GhostCollectionPrefab>(SystemAPI.GetSingletonEntity<GhostCollection>(), true).Length == 0)
+                return;
 
             // Determine the desired ring capacity:
             int desiredRingCapacity = 1;
@@ -555,18 +558,20 @@ namespace Unity.Netcode
                 {
                     //We iterate over the GhostTypeCollection instead of the GhostPrefabCollection as counter because it is guarateed
                     //that the GhostPrefabCollection length is always less or equal the GhostPrefabCollection size. But we assert this here.
-                    UnityEngine.Assertions.Assert.IsTrue(GhostTypeCollection.Length <= GhostPrefabCollection.Length);
+                    Assert.IsTrue(GhostTypeCollection.Length <= GhostPrefabCollection.Length);
                     for (ghostTypeId = 0; ghostTypeId < GhostTypeCollection.Length; ++ghostTypeId)
                     {
                         if (GhostPrefabCollection[ghostTypeId].GhostType == ghostTypes[0])
                             break;
                     }
                     //This is a valid condition in case the ghost collection prefab serializers hasn't been completely initialized
-                    if (ghostTypeId >= GhostTypeCollection.Length)
+                    if (ghostTypeId >= GhostTypeCollection.Length || !GhostTypeCollection[ghostTypeId].IsProcessed)
                         return;
                 }
                 if(ghostTypeId >= GhostTypeCollection.Length)
-                    throw new InvalidOperationException($"Cannot find ghostTypeId in GhostPrefabCollection as expected to match {ghostTypes[0]} but didn't. (GhostPrefabCollection.Length: {GhostPrefabCollection.Length}).");
+                    throw new InvalidOperationException($"Cannot find GhostType index in the GhostCollectionPrefab buffer as expected to match {ghostTypes[0]} type. (GhostPrefabCollection.Length: {GhostPrefabCollection.Length}). This prefab should be loaded or created now but hasn't yet.");
+                if (!GhostTypeCollection[ghostTypeId].IsProcessed)
+                    throw new InvalidOperationException($"Ghost type {ghostTypes[0]} (index {ghostTypeId}) has not been processed by the GhostCollectionSystem as expected. It's been sent by the server and registered but no loaded/created prefab data was found to match it. If it should be ready it might have failed with an error during processing.");
 
                 var typeData = GhostTypeCollection[ghostTypeId];
                 var singleEntitySize = UnsafeUtility.SizeOf<Entity>();

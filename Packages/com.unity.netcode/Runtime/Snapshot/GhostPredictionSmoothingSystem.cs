@@ -322,8 +322,8 @@ namespace Unity.Netcode
                 int ghostTypeId = ghostComponents.GetFirstGhostTypeId();
                 if (ghostTypeId < 0)
                     return;
-                if (ghostTypeId >= GhostTypeCollection.Length)
-                    return; // serialization data has not been loaded yet. This can only happen for prespawn objects
+                if (ghostTypeId >= GhostTypeCollection.Length || !GhostTypeCollection[ghostTypeId].IsProcessed)
+                    return; // serialization data has not been loaded yet
 
                 var typeData = GhostTypeCollection[ghostTypeId];
                 Entity* backupEntities = PredictionBackupState.GetEntities(state);

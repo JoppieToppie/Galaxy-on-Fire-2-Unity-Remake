@@ -1,5 +1,5 @@
+using System;
 using UnityEditor;
-using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.Assertions;
 using UnityEngine.UIElements;
@@ -18,13 +18,13 @@ namespace Unity.Netcode.Editor
     [CanEditMultipleObjects]
     internal class GhostObjectEditor : BaseGhostAuthoringComponentEditor<GhostObjectEditor, GhostObject>
     {
+        internal const string k_ReplicateRigidbodyToggleName = "Rigidbody Replication";
+        internal const string k_ReplicateRigidbodyToggleTooltip = "Adds Rigidbody replication/prediction support to this component.";
         [InitializeOnLoadMethod]
         private static void Init()
         {
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
             UnityEditor.Editor.finishedDefaultHeaderGUI -= OnGameObjectHeader;
             UnityEditor.Editor.finishedDefaultHeaderGUI += OnGameObjectHeader;
-#endif
         }
 
         internal delegate void OnGhostObjectPreRemovalDelegateHandler(GameObject gameObject);
@@ -63,7 +63,7 @@ namespace Unity.Netcode.Editor
 
         // With UseUniformScale there is no PostTransformMatrix on the entity anymore, so a saved override targeting it
         // can no longer map to a baked component and would surface as an invalid-override error in the inspection UI.
-        static void RemovePostTransformMatrixOverrides(GameObject go)
+        internal static void RemovePostTransformMatrixOverrides(GameObject go)
         {
             var inspection = go.GetComponent<GhostAuthoringInspectionComponent>();
             if (inspection == null)
@@ -80,12 +80,13 @@ namespace Unity.Netcode.Editor
             if (removedAny)
             {
                 GhostAuthoringInspectionComponent.forceSave = true;
-                Debug.Log($"Removed the 'PostTransformMatrix' component override(s) on '{go.name}' because 'Use Uniform Scale' was enabled and the component no longer exists on this ghost. Disabling 'Use Uniform Scale' restores the default (3D scale replication); re-add an override if you had customized it.");
+                Debug.Log($"Removed the 'PostTransformMatrix' component override(s) on '{go.name}' because 'Uniform Scale' was enabled and the component no longer exists on this ghost. Disabling 'Uniform Scale' restores the default (3D scale replication); re-add an override if you had customized it.");
             }
         }
 
         static void OnGameObjectHeader(UnityEditor.Editor editor)
         {
+#if EXPERIMENTAL_GHOST_WORKFLOW
             if (!(editor.target is GameObject target))
                 return;
 
@@ -113,112 +114,140 @@ namespace Unity.Netcode.Editor
             }
 
             // TODO-release, move GhostObject's configuration UI out of the per monobehaviour logic and into the header, as a dropdown
+#endif
+        }
+
+        protected override void OnInit()
+        {
+            Undo.undoRedoEvent += OnUndoRedoEvent;
+            foreach (var t in targets)
+            {
+                var go = (GhostObject)t;
+                if (!go.HadRigidbodyInitialized)
+                {
+                    go.HadRigidbody = go.GetComponent<Rigidbody>();
+                    go.HadRigidbodyInitialized = true;
+                }
+            }
+        }
+
+        void OnDisable()
+        {
+            Undo.undoRedoEvent -= OnUndoRedoEvent;
+        }
+
+        /// <summary>
+        /// Watch for an undo event that was made by <see cref="TrackAsUndoGroup"/>.
+        /// If we see one, force a rebuild of the editor.
+        /// </summary>
+        private void OnUndoRedoEvent(in UndoRedoInfo info)
+        {
+            if (info.undoName == k_ToggleUndoName)
+            {
+                ActiveEditorTracker.sharedTracker.ForceRebuild();
+            }
         }
 
         public override VisualElement CreateInspectorGUI()
         {
-            var ghost = ((GhostObject)target);
-            var go = ghost.gameObject;
-            IMGUIContainer oldContainer = new IMGUIContainer(() =>
+            SyncGhostRigidbodies();
+            return GhostObjectInspector.Create(this);
+        }
+
+        void SyncGhostRigidbodies()
+        {
+            foreach (var t in targets)
             {
-                base.OnInspectorGUI();
-            });
+                var monoBehaviourTarget = (GhostObject)t;
+                var existingMonoBehaviour = monoBehaviourTarget.GetComponent<GhostRigidbody>();
+                var hasExisting = existingMonoBehaviour != null;
+                if (monoBehaviourTarget.GetComponent<Rigidbody>())
+                {
+                    if (!monoBehaviourTarget.HadRigidbody && !hasExisting &&
+                        IsPrefabEditable(monoBehaviourTarget.gameObject))
+                    {
+                        monoBehaviourTarget.HadRigidbody = true;
+                        TrackAsUndoGroup(() =>
+                        {
+                            var created = Undo.AddComponent<GhostRigidbody>(monoBehaviourTarget.gameObject);
+                            created.hideFlags = HideFlags.HideInInspector;
+                        });
+                    }
 
-            var baseInspector = new VisualElement();
-            baseInspector.Add(oldContainer);
+                    // Ensure that any manually added component is hidden.
+                    if (hasExisting && existingMonoBehaviour.hideFlags != HideFlags.HideInInspector)
+                    {
+                        existingMonoBehaviour.hideFlags = HideFlags.HideInInspector;
+                    }
+                }
+                else
+                {
+                    if (hasExisting && IsPrefabEditable(monoBehaviourTarget.gameObject))
+                    {
+                        TrackAsUndoGroup(() =>
+                        {
+                            Undo.DestroyObjectImmediate(existingMonoBehaviour);
+                        });
+                    }
+                    monoBehaviourTarget.HadRigidbody = false;
+                }
+            }
+        }
 
-            // Whether the fields in the oldContainer are enabled.
-            var isEditable = IsPrefabEditable(go) && !GhostObject.IsUnsupportedSceneAuthoredGhost(go, ghost);
-
-            // GhostObject-specific settings: the base editor only draws the shared BaseGhostSettings fields.
-            // The returned root is auto-bound to serializedObject, so the PropertyField handles apply/undo/multi-edit.
-            var useUniformScaleProperty = serializedObject.FindProperty(nameof(GhostObject.UseUniformScale));
-            var useUniformScale = new PropertyField(useUniformScaleProperty);
-            var lastUseUniformScale = useUniformScaleProperty.boolValue;
-            useUniformScale.RegisterValueChangeCallback(evt =>
+        internal void SetRigidbodyReplication(bool isEnabling)
+        {
+            Undo.IncrementCurrentGroup();
+            Undo.SetCurrentGroupName(k_ToggleUndoName);
+            var group = Undo.GetCurrentGroup();
+            foreach (var t in targets)
             {
-                // The change event also fires on (re)bind: only react to actual value changes.
-                var newValue = evt.changedProperty.boolValue;
-                if (newValue == lastUseUniformScale)
+                var monoBehaviourTarget = t as GhostObject;
+                // Safety check, this shouldn't be possible
+                if (monoBehaviourTarget == null)
+                {
                     return;
-                lastUseUniformScale = newValue;
-
-                // Changes the entity archetype (PostTransformMatrix presence), so the inspection preview must rebake.
-                GhostAuthoringInspectionComponent.forceBake = true;
-                foreach (var t in targets)
-                {
-                    var ghostObject = (GhostObject)t;
-                    if (ghostObject.UseUniformScale)
-                        RemovePostTransformMatrixOverrides(ghostObject.gameObject);
                 }
-            });
-            useUniformScale.SetEnabled(isEditable);
-            baseInspector.Add(useUniformScale);
 
-            var delaySpawningField = new PropertyField(serializedObject.FindProperty($"<{nameof(GhostObject.DelaySpawning)}>k__BackingField"));
-            delaySpawningField.SetEnabled(isEditable);
-            baseInspector.Add(delaySpawningField);
+                var existing = monoBehaviourTarget.GetComponent<GhostRigidbody>();
+                var hasExisting = existing != null;
 
-            var parentReplicationField = new PropertyField(serializedObject.FindProperty($"<{nameof(GhostObject.ParentReplication)}>k__BackingField"));
-            parentReplicationField.SetEnabled(isEditable);
-            baseInspector.Add(parentReplicationField);
-
-            VisualElement addRemoveInspectionComponent = new VisualElement();
-            Toggle checkbox = new Toggle();
-            checkbox.label = "Customize Send/Serialization Rules";
-            checkbox.AddToClassList(Toggle.alignedFieldUssClassName);
-            addRemoveInspectionComponent.Add(checkbox);
-            checkbox.RegisterCallback<ChangeEvent<bool>>(evt =>
-            {
-                TryAddRemoveTargetMonoBehaviour<GhostAuthoringInspectionComponent>(evt.newValue, go, ghost.GetComponentIndex());
-            });
-            bool firstValue = ((GhostObject)target).GetComponent<GhostAuthoringInspectionComponent>() != null;
-            bool mixedValues = false;
-            foreach (var t in targets)
-            {
-                var targetGo = ((GhostObject)t).gameObject;
-                if (targetGo.GetComponent<GhostAuthoringInspectionComponent>() != firstValue)
+                if (isEnabling && !hasExisting)
                 {
-                    mixedValues = true;
-                    break;
+                    monoBehaviourTarget.HadRigidbody = true;
+                    var created = Undo.AddComponent<GhostRigidbody>(monoBehaviourTarget.gameObject);
+                    created.hideFlags = HideFlags.HideInInspector;
                 }
+                else if (!isEnabling && hasExisting)
+                {
+                    Undo.DestroyObjectImmediate(existing);
+                }
+
+                // The UI of the inspector is automatically rebuilt whenever adding or removing components.
+                // However, because we're removing a hidden component, this rebuild isn't triggered.
+                // The GhostAuthoringInspectionComponentEditor relies on that rebuild whenever the components list changes.
+                // Therefore, we need to force rebuild the editor.
+                ActiveEditorTracker.sharedTracker.ForceRebuild();
             }
-            checkbox.value = firstValue;
-            checkbox.showMixedValue = mixedValues;
-            addRemoveInspectionComponent.SetEnabled(isEditable);
-            baseInspector.Add(addRemoveInspectionComponent);
+            Undo.CollapseUndoOperations(group);
+        }
 
-            VisualElement skipAutoRegElement = new VisualElement();
-            Toggle skipAutoRegCheckbox = new Toggle();
-            skipAutoRegCheckbox.label = "Skip Automatic Prefab Registration";
-            skipAutoRegElement.Add(skipAutoRegCheckbox);
-            skipAutoRegCheckbox.RegisterCallback<ChangeEvent<bool>>(evt =>
-            {
-                foreach (var t in targets)
-                {
-                    var targetGhost = (GhostObject)t;
-                    targetGhost.SkipAutomaticPrefabRegistration = evt.newValue;
-                    EditorUtility.SetDirty(targetGhost);
-                }
-                skipAutoRegCheckbox.showMixedValue = false;
-            });
-            firstValue = ((GhostObject)target).SkipAutomaticPrefabRegistration;
-            mixedValues = false;
-            foreach (var t in targets)
-            {
-                var adapter = (GhostObject)t;
-                if (adapter.SkipAutomaticPrefabRegistration != firstValue)
-                {
-                    mixedValues = true;
-                    break;
-                }
-            }
-            skipAutoRegCheckbox.value = firstValue;
-            skipAutoRegCheckbox.showMixedValue = mixedValues;
-            skipAutoRegElement.SetEnabled(isEditable);
-            baseInspector.Add(skipAutoRegElement);
+        /// <summary>
+        /// The name to track if an undo or redo action came from this inspector.
+        /// Allows us to correctly force rebuild the editor due to the hidden component.
+        /// </summary>
+        private const string k_ToggleUndoName = "Toggle Rigidbody Replication";
 
-            return baseInspector;
+        /// <summary>
+        /// Wrap the given action into a named undo group.
+        /// This lets us watch for only this toggle and force rebuild the inspector on undo/redo.
+        /// </summary>
+        private void TrackAsUndoGroup(Action undoAction)
+        {
+            Undo.IncrementCurrentGroup();
+            Undo.SetCurrentGroupName(k_ToggleUndoName);
+            var group = Undo.GetCurrentGroup();
+            undoAction();
+            Undo.CollapseUndoOperations(group);
         }
     }
 }

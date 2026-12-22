@@ -21,62 +21,49 @@ using UnityEngine.Scripting.APIUpdating;
 namespace Unity.Netcode
 {
     /// <summary>
-    /// Rate manager that control when the physics simulation will run.
-    /// The use cases we have:
+    /// Rate manager that controls when the physics simulation runs: once per prediction tick, unless the run mode became
+    /// <see cref="PhysicGroupRunMode.UserControlled"/> after the group was moved. Physics runs whether or not physics entities exist,
+    /// because of the use cases we have:
     /// <para>
     /// On the server
-    /// <list>
-    /// <li>Does require physics objects exist? No, physics should run all the time to rebuild the world (empty) if all the physics stuff are gone.</li>
-    /// <li>Static physics: yes, may need to raycast</li>
-    /// <li>Dynamic physics: yes, even if not replicated.</li>
-    /// <li>Triggers (static or dynamic): yes</li>
-    /// <li>Kinematics, non ghost with physics: yes</li>
-    /// <li>Predicted ghost with physics: yes</li>
-    /// <li>Interpolated ghost with physics: yes (kinematics)</li>
-    /// <li>Lag Compensation On: yes, we require the collision history to be rebuilt.</li>
+    /// <list type="bullet">
+    /// <item>Does it require physics objects to exist? No, physics should run all the time to rebuild the world (empty) if all the physics stuff is gone.</item>
+    /// <item>Static physics: yes, may need to raycast.</item>
+    /// <item>Dynamic physics: yes, even if not replicated.</item>
+    /// <item>Triggers (static or dynamic): yes.</item>
+    /// <item>Kinematics, non ghost with physics: yes.</item>
+    /// <item>Predicted ghost with physics: yes.</item>
+    /// <item>Interpolated ghost with physics: yes (kinematics).</item>
+    /// <item>Lag Compensation on: yes, we require the collision history to be rebuilt.</item>
     /// </list>
     /// </para>
     /// <para>
-    /// On the client:
-    /// <list type="">
-    /// <li>Does require physics objects exist? Ideally yse, in practice no: physics should run all the time to rebuild the world (empty) if all the physics stuff are gone.</li>
-    /// <li>Static physics: yes, may need to raycast. Ideally, this should use client-only physics if there are no ghost. It is up to the users</li>
-    /// <li>Dynamic physics: yes, even if not replicated. Not ideal keep them in world 0 in that case, but necessary. It is up to the users</li>
-    /// <li>Kinematics, non ghost with physics: yes. Not ideal keep them in world 0 in that case, but necessary. It is up to the users</li>
-    /// <li>Predicted ghost with physics: yes</li>
-    /// <li>Interpolated ghost with physics: yes (kinematics). In this case prediction should run only once. Should be up to the user though (not an hidden, opinionated default)</li>
-    /// <li>Lag Compensation On: yes</li>
-    ///</list>
-    /// Overall, the group should always run all the time by default. However, because this would be a breaking change, we allow to opt-in for this behaviour via
-    /// <see cref="PhysicGroupRunMode"/> enum.
+    /// On the client
+    /// <list type="bullet">
+    /// <item>Does it require physics objects to exist? Ideally yes, in practice no: physics should run all the time to rebuild the world (empty) if all the physics stuff is gone.</item>
+    /// <item>Static physics: yes, may need to raycast. Ideally, this should use client-only physics if there are no ghosts. It is up to the users.</item>
+    /// <item>Dynamic physics: yes, even if not replicated. Not ideal to keep them in world 0 in that case, but necessary. It is up to the users.</item>
+    /// <item>Kinematics, non ghost with physics: yes. Not ideal to keep them in world 0 in that case, but necessary. It is up to the users.</item>
+    /// <item>Predicted ghost with physics: yes.</item>
+    /// <item>Interpolated ghost with physics: yes (kinematics). In this case prediction should run only once. Should be up to the user though (not a hidden, opinionated default).</item>
+    /// <item>Lag Compensation on: yes.</item>
+    /// </list>
+    /// </para>
+    /// Historically the group only ran while predicted ghosts with a <c>PhysicsVelocity</c> existed (or lag compensation was enabled), as always running was
+    /// considered a breaking change. Those modes are now obsolete aliases of <see cref="PhysicGroupRunMode.AlwaysRun"/>.
     /// </summary>
     class NetcodePhysicsRateManager : IRateManager
     {
         private bool m_DidUpdate;
-        private EntityQuery m_LagCompensationQuery;
-        private EntityQuery m_predictedPhysicsQuery;
-        private EntityQuery m_relaxedPhysicsQuery;
         private EntityQuery m_PhysicsGroupConfigQuery;
-        private EntityQuery m_NetworkTimeQuery;
+        /// <summary>A query for the <see cref="NetDebug"/> singleton.</summary>
+        private EntityQuery m_NetDebugQuery;
+        /// <summary>Whether the <see cref="PhysicGroupRunMode.UserControlled"/> switch error was logged, so that it's logged once.</summary>
+        private bool m_DidLogUserControlledError;
         public NetcodePhysicsRateManager(ComponentSystemGroup group)
         {
-            var queryBuilder = new EntityQueryBuilder(Allocator.Temp);
-            //The default current behaviour: allow physics to run as long as entities with physics velocity exists, either kinematic or dynamic.
-            //This is by far a very restrictive scenario, on client especially. For the server, this can be also
-            //be not what you want. You may need to raycast against some geometry for example.
-            queryBuilder.WithAll<PredictedGhost>().WithAny<PhysicsVelocity>();
-            m_predictedPhysicsQuery = queryBuilder.Build(group.EntityManager);
-            //this is a more relaxed condition, that allow physics to run as long there are some ghost physics entities. This is more
-            //correct in my opinion, but break some "assumptions" and behavior in respect to the original default, so I left that
-            //only as an options.
-            //It is again not working correctly in case all physics entities get destroyed. The physics collision world is stale in that case.
-            //However, if lag compensation is turned on, everything work fine.
-            queryBuilder.Reset();
-            queryBuilder.WithAny<PhysicsVelocity, PhysicsCollider>();
-            m_relaxedPhysicsQuery = queryBuilder.Build(group.EntityManager);
-            m_LagCompensationQuery = group.World.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<LagCompensationConfig>());
             m_PhysicsGroupConfigQuery = group.World.EntityManager.CreateEntityQuery(typeof(PhysicsGroupConfig));
-            m_NetworkTimeQuery = group.World.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<NetworkTime>());
+            m_NetDebugQuery = group.World.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<NetDebug>());
         }
         public bool ShouldGroupUpdate(ComponentSystemGroup group)
         {
@@ -85,30 +72,15 @@ namespace Unity.Netcode
                 m_DidUpdate = false;
                 return false;
             }
-            m_PhysicsGroupConfigQuery.TryGetSingleton(out PhysicsGroupConfig groupConfig);
-            if (groupConfig.PhysicsRunMode != PhysicGroupRunMode.AlwaysRun)
+            var runMode = PhysicsGroupConfig.ResolveRunMode(m_PhysicsGroupConfigQuery);
+            if (runMode == PhysicGroupRunMode.UserControlled)
             {
-                bool noEntitiesMatchingQuery;
-                if (groupConfig.PhysicsRunMode == PhysicGroupRunMode.LagCompensationEnabledOrKinematicGhosts)
-                    noEntitiesMatchingQuery = m_predictedPhysicsQuery.IsEmptyIgnoreFilter;
-                else
-                    noEntitiesMatchingQuery = m_relaxedPhysicsQuery.IsEmptyIgnoreFilter;
-
-                //if query is emtpy and no lag compesation, there is nothing to run
-                if (noEntitiesMatchingQuery)
+                if (!m_DidLogUserControlledError)
                 {
-                    // On the client, if users set this to 0, it's the same as disabling the history backup.
-                    if (m_LagCompensationQuery.IsEmptyIgnoreFilter ||
-                        (!group.World.IsServer() &&
-                         m_LagCompensationQuery.GetSingleton<LagCompensationConfig>().ClientHistorySize == 0))
-                    {
-                        return false;
-                    }
-                    //if lag compensation is enabled, run only for new full ticks,
-                    var netTime = m_NetworkTimeQuery.GetSingleton<NetworkTime>();
-                    if (!netTime.IsFirstTimeFullyPredictingTick)
-                        return false;
+                    m_DidLogUserControlledError = true;
+                    m_NetDebugQuery.GetSingleton<NetDebug>().LogError($"[{group.World.Name}] PhysicGroupRunMode.UserControlled was set after netcode moved the Unity Physics systems into the PredictedFixedStepSimulationSystemGroup, which isn't supported. Netcode no longer updates the PhysicsSystemGroup. Set UserControlled in NetcodeConfig.PhysicsRunMode, or in a NetcodePhysicsConfig loaded before the first world update.");
                 }
+                return false;
             }
             m_DidUpdate = true;
             return true;
@@ -174,15 +146,27 @@ namespace Unity.Netcode
 
     /// <summary>
     /// A system which setup physics for prediction. It will move the PhysicsSystemGroup
-    /// to the PredictedFixedStepSimulationSystemGroup.
+    /// to the PredictedFixedStepSimulationSystemGroup, unless the run mode is <see cref="PhysicGroupRunMode.UserControlled"/>.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(InitializationSystemGroup))]
     [MovedFrom(true, "Unity.NetCode")]
     public partial class PredictedPhysicsConfigSystem : SystemBase
     {
+        /// <summary>A query for the <see cref="PhysicsGroupConfig"/> singleton.</summary>
+        EntityQuery m_PhysicsGroupConfigQuery;
+
+        /// <inheritdoc/>
+        protected override void OnCreate()
+        {
+            m_PhysicsGroupConfigQuery = GetEntityQuery(typeof(PhysicsGroupConfig));
+        }
+
+        /// <inheritdoc/>
         protected override void OnUpdate()
         {
+            if (PhysicsGroupConfig.ResolveRunMode(m_PhysicsGroupConfigQuery) == PhysicGroupRunMode.UserControlled)
+                return;
             MovePhysicsSystems();
             var physGrp = World.GetExistingSystemManaged<PhysicsSystemGroup>();
             physGrp.RateManager = new NetcodePhysicsRateManager(physGrp);

@@ -7,7 +7,7 @@
       "dependencies": {}
     },
     "com.unity.cloud.gltfast": {
-      "version": "6.21.0",
+      "version": "6.22.0",
       "depth": 0,
       "source": "registry",
       "dependencies": {
@@ -60,7 +60,7 @@
       "dependencies": {}
     },
     "com.unity.ide.visualstudio": {
-      "version": "2.0.30",
+      "version": "2.0.31",
       "depth": 0,
       "source": "registry",
       "dependencies": {},
@@ -116,11 +116,11 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.pipeline": {
-      "version": "1.0.1",
+      "version": "1.2.0",
       "depth": 0,
       "source": "registry",
       "dependencies": {
-        "com.unity.test-framework": "1.1.33",
+        "com.unity.modules.imgui": "1.0.0",
         "com.unity.nuget.mono-cecil": "1.11.6",
         "com.unity.modules.uielements": "1.0.0",
         "com.unity.modules.jsonserialize": "1.0.0",
@@ -241,19 +241,19 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.services.multiplayer": {
-      "version": "2.4.1",
+      "version": "2.6.0",
       "depth": 0,
       "source": "registry",
       "dependencies": {
         "com.unity.transport": "2.7.4",
         "com.unity.collections": "2.6.8",
         "com.unity.services.qos": "1.5.1",
-        "com.unity.services.core": "1.18.0",
-        "com.unity.services.wire": "1.5.1",
-        "com.unity.services.deployment": "1.7.2",
+        "com.unity.services.core": "1.19.1",
+        "com.unity.services.wire": "1.7.0",
+        "com.unity.services.deployment": "1.8.1",
         "com.unity.nuget.newtonsoft-json": "3.2.2",
         "com.unity.modules.unitywebrequest": "1.0.0",
-        "com.unity.services.authentication": "3.8.0"
+        "com.unity.services.authentication": "3.9.1"
       },
       "url": "https://packages.unity.com"
     },

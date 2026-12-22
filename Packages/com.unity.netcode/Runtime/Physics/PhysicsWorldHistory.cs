@@ -13,6 +13,9 @@ using Unity.Netcode.NetcodeTime;
 using UnityEngine.Scripting.APIUpdating;
 
 [assembly: InternalsVisibleTo("Unity.NetCode.Physics.Editor.Tests")]
+[assembly: InternalsVisibleTo("Unity.NetCode.Physics.Hybrid")]
+// PhysicGroupRunMode moved to Unity.NetCode so NetcodeConfig can expose it; forwarded for precompiled assemblies built against this one.
+[assembly: TypeForwardedTo(typeof(Unity.Netcode.PhysicGroupRunMode))]
 namespace Unity.Netcode
 {
 

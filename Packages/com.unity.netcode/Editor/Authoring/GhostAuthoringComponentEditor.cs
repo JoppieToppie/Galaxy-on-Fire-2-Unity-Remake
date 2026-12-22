@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode.Hybrid;
 using Unity.Netcode.NetcodeTime;
 using UnityEditor;
@@ -35,10 +36,13 @@ namespace Unity.Netcode.Editor
         SerializedProperty Importance;
         SerializedProperty MaxSendRate;
         SerializedProperty SnapshotHistorySize;
-        SerializedProperty SingleWorldHostInterpolationSmoothing;
+        SerializedProperty FullTickSmoothing;
         SerializedProperty PredictedSpawnedGhostRollbackToSpawnTick;
         SerializedProperty RollbackPredictionOnStructuralChanges;
         SerializedProperty UseSingleBaseline;
+
+        internal const string k_GhostGroupForcesDynamicMessage = "Ghost Group is enabled, so this ghost can't use Static optimization. Optimization Mode is treated as Dynamic.";
+        internal const string k_StaticForcesSingleBaselineMessage = "Static optimization always serializes with a single baseline, so Use Single Baseline is treated as enabled.";
 
         internal static Color brokenColor = new Color(1f, 0.56f, 0.54f);
         internal static Color brokenColorUIToolkit = new Color(0.35f, 0.19f, 0.19f);
@@ -71,6 +75,11 @@ namespace Unity.Netcode.Editor
         /// </summary>
         private GhostObject m_GhostObject;
 
+        protected virtual void OnInit()
+        {
+            
+        }
+
         void OnEnable()
         {
             var targetAsSetting = target as TGhostSetting;
@@ -89,10 +98,11 @@ namespace Unity.Netcode.Editor
             Importance = serializedObject.FindProperty(nameof(BaseGhostSettings.Importance));
             MaxSendRate = serializedObject.FindProperty(nameof(BaseGhostSettings.MaxSendRate));
             SnapshotHistorySize = serializedObject.FindProperty(nameof(BaseGhostSettings.SnapshotHistorySize));
-            SingleWorldHostInterpolationSmoothing = serializedObject.FindProperty(nameof(BaseGhostSettings.SingleWorldHostInterpolationSmoothing));
+            FullTickSmoothing = serializedObject.FindProperty(nameof(BaseGhostSettings.FullTickSmoothing));
             PredictedSpawnedGhostRollbackToSpawnTick = serializedObject.FindProperty(nameof(BaseGhostSettings.RollbackPredictedSpawnedGhostState));
             RollbackPredictionOnStructuralChanges = serializedObject.FindProperty(nameof(BaseGhostSettings.RollbackPredictionOnStructuralChanges));
             UseSingleBaseline = serializedObject.FindProperty(nameof(BaseGhostSettings.UseSingleBaseline));
+            OnInit();
         }
 
         public override void OnInspectorGUI()
@@ -111,15 +121,9 @@ namespace Unity.Netcode.Editor
             var isViewingPrefab = PrefabUtility.IsPartOfPrefabAsset(go) || PrefabUtility.IsPartOfPrefabInstance(go) || (currentPrefabStage != null && currentPrefabStage.IsPartOfPrefabContents(go));
             if (isPrefabEditable)
             {
-                if (self.transform != self.transform.root)
+                foreach (var authoringError in GetAuthoringErrors(self, m_GhostObject))
                 {
-                    EditorGUILayout.HelpBox($"The `{target.GetType()}` must only be added to the root GameObject of a prefab. This is invalid, please remove or correct this authoring.", MessageType.Error);
-                    GUI.enabled = false;
-                }
-
-                if (GhostObject.IsUnsupportedSceneAuthoredGhost(go, m_GhostObject))
-                {
-                    EditorGUILayout.HelpBox($"'{go.name}' is not a recognised Prefab, so the `{target.GetType()}` is not valid. Ghosts must be prefabs. Please ensure that this GameObject is a Prefab instance mapped to a known project asset.", MessageType.Error);
+                    EditorGUILayout.HelpBox(authoringError, MessageType.Error);
                     GUI.enabled = false;
                 }
             }
@@ -136,27 +140,12 @@ namespace Unity.Netcode.Editor
                 GUILayout.Box(importanceContent, HelperBoxStyle, s_HelperWidth);
                 EditorGUILayout.EndHorizontal();
             }
-            var tickRate = globalConfig != null ? globalConfig.ClientServerTickRate : new ClientServerTickRate();
-            tickRate.ResolveDefaults();
-            var sendInterval = tickRate.CalculateNetworkSendIntervalOfGhostInTicks(self.MaxSendRate);
-            GUIContent sendRateLabel;
+            var tickRate = ResolveTickRate(globalConfig);
             // MaxSendRate:
             {
-                var hasMaxSendRate = self.MaxSendRate != 0;
                 EditorGUILayout.BeginHorizontal();
                 EditorGUILayout.PropertyField(MaxSendRate);
-                sendRateLabel = new GUIContent(SendRateInlineTooltip(), MaxSendRate.tooltip);
-                GUILayout.Box(sendRateLabel, HelperBoxStyle, s_HelperWidth);
-
-                string SendRateInlineTooltip() =>
-                    (sendInterval, hasMaxSendRate) switch
-                    {
-                        (_, false) => "OFF | Every Snapshot",
-                        (1, true) => "Every Snapshot",
-                        (2, true) => "Every Other Snapshot",
-                        (_, true) => $"Every {WithOrdinalSuffix(sendInterval)} Snapshot",
-                    } + $" @ {tickRate.NetworkTickRate}Hz";
-
+                GUILayout.Box(new GUIContent(GetSendRateText(self.MaxSendRate, tickRate), MaxSendRate.tooltip), HelperBoxStyle, s_HelperWidth);
                 EditorGUILayout.EndHorizontal();
             }
 
@@ -164,25 +153,13 @@ namespace Unity.Netcode.Editor
             {
                 EditorGUILayout.BeginHorizontal();
                 EditorGUILayout.PropertyField(SnapshotHistorySize);
-                var resolvedHistorySize = GhostSystemConstants.ResolveSnapshotHistorySize(self.SnapshotHistorySize);
-                var recommendedHistorySize = GhostSystemConstants.CalculateRecommendedSnapshotHistorySize(self.MaxSendRate, tickRate);
-                var resolvedLabel = $"Slots: {resolvedHistorySize}, Rec: {recommendedHistorySize}";
-                var recommendationTooltip = $"Minimum recommended: {recommendedHistorySize}, derived from your NetCodeConfig send/tick rates and a 350ms worst-case client RTT.\n\nNote: Aggressive — under packet loss, expect occasional packet saturation that may affect gameplay.";
-                GUILayout.Box(new GUIContent(resolvedLabel, recommendationTooltip), HelperBoxStyle, s_HelperWidth);
+                GUILayout.Box(new GUIContent(GetSnapshotHistoryText(self, tickRate), GetSnapshotHistoryTooltip(self, tickRate)), HelperBoxStyle, s_HelperWidth);
                 EditorGUILayout.EndHorizontal();
             }
 
-            // MaxSendRate warning:
-            if (self.SupportedGhostModes != GhostModeMask.Predicted)
-            {
-                var clientTickRate = globalConfig != null ? globalConfig.ClientTickRate : NetworkTimeSystem.DefaultClientTickRate;
-                var interpolationBufferWindowInTicks = clientTickRate.CalculateInterpolationBufferTimeInTicks(in tickRate);
-                var delta = sendInterval - interpolationBufferWindowInTicks;
-                if (delta > 0)
-                {
-                    EditorGUILayout.HelpBox($"This ghost prefab is using a MaxSendRate value of {self.MaxSendRate}, which leads to a maximum send interval of '{sendRateLabel.text}' i.e. every {sendInterval}ms, which is {delta} ticks longer than your maximum interpolation buffer window of {interpolationBufferWindowInTicks} ticks. You are therefore not replicating this ghost often enough to allow it to smoothly interpolate. To fix; either increase MaxSendRate, or increase the size of the interpolation buffer window globally.", MessageType.Warning);
-                }
-            }
+            var sendRateWarning = GetSendRateWarning(self, globalConfig);
+            if (sendRateWarning != null)
+                EditorGUILayout.HelpBox(sendRateWarning, MessageType.Warning);
 
             EditorGUILayout.PropertyField(SupportedGhostModes);
 
@@ -211,7 +188,7 @@ namespace Unity.Netcode.Editor
             }
             else
             {
-                EditorGUILayout.HelpBox("This ghost prefab has enabled GhostGroup usage, therefore it cannot be static-optimized. Forcing `OptimizationMode.Dynamic` - the user-specified value will be ignored.", MessageType.Info);
+                EditorGUILayout.HelpBox(k_GhostGroupForcesDynamicMessage, MessageType.Info);
                 var wasEnabled = GUI.enabled;
                 GUI.enabled = false;
                 EditorGUILayout.PropertyField(OptimizationMode);
@@ -220,7 +197,7 @@ namespace Unity.Netcode.Editor
 
             if (self.OptimizationMode == GhostOptimizationMode.Static)
             {
-                EditorGUILayout.HelpBox("The ghost prefab is using `Static` optimization mode, therefore forcibly serialized by server using a single baseline. Forcing `UseSingleBaseline:true` - the user-specified value will be ignored.", MessageType.Info);
+                EditorGUILayout.HelpBox(k_StaticForcesSingleBaselineMessage, MessageType.Info);
                 var wasEnabled = GUI.enabled;
                 GUI.enabled = false;
                 EditorGUILayout.Toggle(new GUIContent("Use Single Baseline", UseSingleBaseline.tooltip), true);
@@ -247,9 +224,13 @@ namespace Unity.Netcode.Editor
                 EditorGUILayout.PropertyField(RollbackPredictionOnStructuralChanges);
             }
 
-            if (globalConfig?.HostWorldModeSelection == NetcodeConfig.HostWorldMode.SingleWorld)
+            var smoothingDisabledReason = GetFullTickSmoothingDisabledReason(self, globalConfig);
+            if (smoothingDisabledReason == null)
+                EditorGUILayout.PropertyField(FullTickSmoothing);
+            else
             {
-                EditorGUILayout.PropertyField(SingleWorldHostInterpolationSmoothing);
+                using (new EditorGUI.DisabledScope(true))
+                    EditorGUILayout.PropertyField(FullTickSmoothing, new GUIContent(FullTickSmoothing.displayName, smoothingDisabledReason));
             }
 
             // Only re-bake when a setting's value actually changed (as it could be clamped).
@@ -269,9 +250,7 @@ namespace Unity.Netcode.Editor
                     if (changedSelf.GetHashCode() == settingsHashBefore[i])
                         continue;
 
-                    GhostAuthoringInspectionComponent.forceBake = true;
-                    var allComponentOverridesForGhost = GhostAuthoringInspectionComponent.CollectAllComponentOverridesInInspectionComponents(changedSelf, false);
-                    GhostComponentAnalytics.BufferConfigurationData(changedSelf, allComponentOverridesForGhost.Count);
+                    OnSettingsChanged(changedSelf);
                 }
             }
 
@@ -279,6 +258,22 @@ namespace Unity.Netcode.Editor
             {
                 EditorGUILayout.HelpBox("To modify this ghost's per-entity component meta-data, add a `Ghost Authoring Inspection Component` (a MonoBehaviour) to the relevant authoring GameObject. Inspecting children is supported by adding the Inspection component to the relevant child.", MessageType.Info);
             }
+        }
+
+        /// <summary>
+        /// Whether an interpolated ghost is sent less often than the client's interpolation buffer covers, so it can't
+        /// interpolate smoothly. <paramref name="delta"/> is the number of ticks by which the send interval is longer.
+        /// </summary>
+        /// <param name="tickRate">The config's tick rate with defaults resolved.</param>
+        internal static bool SendIntervalExceedsInterpolationBuffer(BaseGhostSettings settings, NetcodeConfig config, in ClientServerTickRate tickRate, out int interpolationWindow, out int delta)
+        {
+            interpolationWindow = delta = 0;
+            if (settings.SupportedGhostModes == GhostModeMask.Predicted)
+                return false;
+            var clientTickRate = config != null ? config.ClientTickRate : NetworkTimeSystem.DefaultClientTickRate;
+            interpolationWindow = clientTickRate.CalculateInterpolationBufferTimeInTicks(in tickRate);
+            delta = tickRate.CalculateNetworkSendIntervalOfGhostInTicks(settings.MaxSendRate) - interpolationWindow;
+            return delta > 0;
         }
 
         // TODO - Add guard against nested Ghost prefabs as they're invalid (although a non-ghost prefab containing ghost nested prefabs is valid AFAIK).
@@ -296,6 +291,83 @@ namespace Unity.Netcode.Editor
             if (PrefabUtility.IsPartOfPrefabAsset(go))
                 return true;
             return !PrefabUtility.IsPartOfPrefabInstance(go);
+        }
+
+        /// <summary>Returns every authoring problem of the ghost, or an empty list when there is none.</summary>
+        internal static List<string> GetAuthoringErrors(TGhostSetting self, GhostObject ghostObject)
+        {
+            var errors = new List<string>();
+            var componentName = ObjectNames.NicifyVariableName(self.GetType().Name);
+            if (self.transform != self.transform.root)
+                errors.Add($"The {componentName} must be on the root GameObject of a prefab. Move it to the root, or remove it.");
+            if (GhostObject.IsUnsupportedSceneAuthoredGhost(self.gameObject, ghostObject))
+                errors.Add($"'{self.gameObject.name}' isn't a recognized prefab, so its {componentName} isn't valid. Ghosts must be prefabs: make this GameObject an instance of a prefab asset.");
+            return errors;
+        }
+
+        /// <summary>Re-bakes the inspection preview and records analytics after a ghost setting value changed.</summary>
+        internal static void OnSettingsChanged(TGhostSetting changed)
+        {
+            GhostAuthoringInspectionComponent.forceBake = true;
+            if (GhostComponentAnalytics.isBufferingEnabled)
+                GhostComponentAnalytics.BufferConfigurationData(changed);
+        }
+
+        internal static ClientServerTickRate ResolveTickRate(NetcodeConfig globalConfig)
+        {
+            var tickRate = globalConfig != null ? globalConfig.ClientServerTickRate : new ClientServerTickRate();
+            tickRate.ResolveDefaults();
+            return tickRate;
+        }
+
+        internal static string GetSendRateText(byte maxSendRate, in ClientServerTickRate tickRate)
+        {
+            var sendInterval = tickRate.CalculateNetworkSendIntervalOfGhostInTicks(maxSendRate);
+            return (sendInterval, maxSendRate != 0) switch
+            {
+                (_, false) => "Every Snapshot",
+                (1, true) => "Every Snapshot",
+                (2, true) => "Every Other Snapshot",
+                (_, true) => $"Every {WithOrdinalSuffix(sendInterval)} Snapshot",
+            } + $" @ {tickRate.NetworkTickRate}Hz";
+        }
+
+        internal static string GetSnapshotHistoryText(TGhostSetting self, in ClientServerTickRate tickRate)
+        {
+            var resolvedHistorySize = GhostSystemConstants.ResolveSnapshotHistorySize(self.SnapshotHistorySize);
+            var recommendedHistorySize = GhostSystemConstants.CalculateRecommendedSnapshotHistorySize(self.MaxSendRate, tickRate);
+            return $"Slots: {resolvedHistorySize}, Rec: {recommendedHistorySize}";
+        }
+
+        internal static string GetSnapshotHistoryTooltip(TGhostSetting self, in ClientServerTickRate tickRate)
+        {
+            var recommendedHistorySize = GhostSystemConstants.CalculateRecommendedSnapshotHistorySize(self.MaxSendRate, tickRate);
+            return $"Minimum recommended: {recommendedHistorySize}, derived from your NetCodeConfig send/tick rates and a 350ms worst-case client RTT.\n\nNote: Aggressive — under packet loss, expect occasional packet saturation that may affect gameplay.";
+        }
+
+        /// <summary>Returns a warning when the ghost is sent less often than the interpolation buffer window, otherwise null.</summary>
+        internal static string GetSendRateWarning(TGhostSetting self, NetcodeConfig globalConfig)
+        {
+            var tickRate = ResolveTickRate(globalConfig);
+            if (!SendIntervalExceedsInterpolationBuffer(self, globalConfig, in tickRate, out var interpolationBufferWindowInTicks, out var delta))
+                return null;
+            var sendInterval = tickRate.CalculateNetworkSendIntervalOfGhostInTicks(self.MaxSendRate);
+            var sendIntervalMs = Mathf.RoundToInt(sendInterval * 1000f / tickRate.NetworkTickRate);
+            return $"With a Max Send Rate of {self.MaxSendRate}, this ghost is sent at most '{GetSendRateText(self.MaxSendRate, tickRate)}', i.e. every {sendIntervalMs}ms ({sendInterval} ticks). That's {delta} ticks longer than your interpolation buffer window of {interpolationBufferWindowInTicks} ticks, so the ghost can't interpolate smoothly. To fix: increase Max Send Rate, or increase the interpolation buffer window in your NetcodeConfig.";
+        }
+
+        /// <summary>Returns why FullTickSmoothing has no effect with the current project settings, or null when it applies.</summary>
+        internal static string GetFullTickSmoothingDisabledReason(TGhostSetting self, NetcodeConfig globalConfig)
+        {
+            // single world hosts smooth every ghost, clients only smooth predicted ghosts when partial ticks are off. Disabled rather than hidden elsewhere, so the option doesn't come and go.
+            var smoothsOnHost = globalConfig?.HostWorldModeSelection == NetcodeConfig.HostWorldMode.SingleWorld;
+            var partialTickMode = globalConfig != null ? globalConfig.PartialTickModeSelection : NetcodeConfig.PartialTickMode.FullTicksOnly;
+            var smoothsOnClient = self.SupportedGhostModes != GhostModeMask.Interpolated && partialTickMode == NetcodeConfig.PartialTickMode.FullTicksOnly;
+            if (smoothsOnHost || smoothsOnClient)
+                return null;
+            return self.SupportedGhostModes == GhostModeMask.Interpolated
+                ? "No effect: interpolated ghosts aren't smoothed by this, and the project doesn't use a single world host."
+                : "No effect: partial ticks are enabled (NetcodeConfig > Partial Tick Mode Selection) and the project doesn't use a single world host.";
         }
 
         internal string GetImportanceFieldTooltip()

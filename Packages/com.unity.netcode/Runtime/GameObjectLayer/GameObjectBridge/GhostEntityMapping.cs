@@ -195,10 +195,8 @@ namespace Unity.Netcode
                     int transformIndex = -1;
                     if (!isPrefabGameObject)
                     {
-                        // TODO-release cache query
                         // we only track runtime GameObject's transforms, we don't want to do useless iterations over prefab transforms
-                        using var builder = new EntityQueryBuilder(Allocator.Temp).WithAll<PerWorldIndexedTransformTrackingSingleton>();
-                        var trackingSingleton = forWorld.EntityManager.CreateEntityQuery(builder).GetSingleton<PerWorldIndexedTransformTrackingSingleton>();
+                        var trackingSingleton = ((NetcodeWorld)forWorld.EntityManager.World).TransformTracking;
                         transformIndex = trackingSingleton.AddGameObjectToTrack(gameObjectId, entity, transformId);
                     }
 
@@ -273,8 +271,7 @@ namespace Unity.Netcode
                             em.RemoveComponent<GhostGameObjectLink>(mappedEntity.Entity); // This is the right way to destroy a ghost, so we remove the component directly here
                             em.DestroyEntity(mappedEntity.Entity);
                         }
-                        // TODO-release cache query
-                        var trackingSingleton = em.CreateEntityQuery(typeof(PerWorldIndexedTransformTrackingSingleton)).GetSingleton<PerWorldIndexedTransformTrackingSingleton>();
+                        var trackingSingleton = ((NetcodeWorld)em.World).TransformTracking;
                         trackingSingleton.RemoveGameObjectToTrack(mappedEntity);
                     }
                     self.m_MappedEntities.Remove(gameObjectKey); // needs to happen after, some remove methods in the if above require that mapping

@@ -562,7 +562,10 @@ namespace Unity.Netcode.Editor.Tracing.UI
         }
 
 
-        async void OnClearButtonClicked()
+        async void OnClearButtonClicked() => await ClearAsync();
+
+        /// <summary>Clears the views and all trace data, as the Clear button does. Used by the CLI before a new recording.</summary>
+        internal async Task ClearAsync()
         {
             m_SelectedFrameID = default;
             m_SelectedTickID = default;

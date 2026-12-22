@@ -663,7 +663,7 @@ namespace Unity.Netcode
                     data.BaseSpawnTick = serverTick;
                     data.BaseSpawnTick.Decrement();
 
-                    if (data.TargetArch >= m_GhostTypeCollection.Length)
+                    if (data.TargetArch >= m_GhostTypeCollection.Length || !m_GhostTypeCollection[(int)data.TargetArch].IsProcessed)
                     {
                         LogDeserializeFailure(LogType.Error, FixedString.Format("Received invalid GhostType from the server:{0}/{1} RelevantGhostCount:{2}!", data.TargetArch, m_GhostTypeCollection.Length, data.TargetArchLen));
                         return false;

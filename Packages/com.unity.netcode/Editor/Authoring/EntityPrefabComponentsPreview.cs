@@ -21,13 +21,14 @@ namespace Unity.Netcode.Editor
         }
 
         /// <summary>Triggers the baking conversion process on the 'authoringComponent' and appends all resulting baked entities and components to the 'bakedDataMap'.</summary>
-        public void BakeEntireNetcodePrefab(BaseGhostSettings ghostAuthoring, GhostAuthoringInspectionComponent inspectionComponent)
+        /// <returns>The bake result, also cached for each inspection component found; null when there is no ghost authoring.</returns>
+        public BakedResult BakeEntireNetcodePrefab(BaseGhostSettings ghostAuthoring, GhostAuthoringInspectionComponent inspectionComponent)
         {
             GhostAuthoringInspectionComponent.forceBake = false;
             if (ghostAuthoring == null)
             {
                 Debug.LogError($"Attempting to bake `GhostAuthoringInspectionComponent` '{inspectionComponent.name}', but no root `GhostAuthoringComponent` found!");
-                return;
+                return null;
             }
 
             try
@@ -93,6 +94,7 @@ namespace Unity.Netcode.Editor
 
                 CreatedBakedResultForPrimaryEntities(bakeResult, world, primaryEntitiesMap, ghostBlobAsset, isGhostObject, bakerOverrides, primaryEntity);
                 CreatedBakedResultForAdditionalEntities(bakeResult, world, primaryEntitiesMap, ghostBlobAsset, bakerOverrides);
+                return bakeResult;
             }
             finally
             {

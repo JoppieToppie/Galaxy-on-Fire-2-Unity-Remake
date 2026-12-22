@@ -200,7 +200,6 @@ namespace Unity.Netcode.Editor
         private static readonly GUIContent s_TransportSettings = new GUIContent("NetworkConfigParameter (Unity Transport)", "Configures various UTP <b>NetworkConfigParameter</b> configuration values, but only when user-code uses one of the built-in <b>INetworkStreamDriverConstructor</b>'s.\n\nTo read this config in your own driver constructors, call <b>DefaultDriverBuilder.AddNetcodePackageDefaultNetworkConfigParameters</b>.");
         private static bool s_TransportSettingsFoldedOut = true;
         const int k_SpaceBetweenConfigs = 15;
-
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
@@ -217,6 +216,9 @@ namespace Unity.Netcode.Editor
             GUI.enabled = !Application.isPlaying;
             EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(NetcodeConfig.EnableClientServerBootstrap)));
             EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(NetcodeConfig.HostWorldModeSelection)));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(NetcodeConfig.PartialTickModeSelection)));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(NetcodeConfig.PhysicsRunMode)));
+			EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(NetcodeConfig.AutomaticStateReplication)));
             EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(NetcodeConfig.GhostPrefabLoadingTimeout)));
             //.
             EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(NetcodeConfig.ClientServerTickRate)), s_ClientServerTickRate);
@@ -402,6 +404,9 @@ namespace Unity.Netcode.Editor
                     MessageAndResolveMultipleConfigs();
                     DuplicateConfigMessageDone = true;
                 }
+
+                // Set the protocol version (calculated from package version) so it can be accessed at runtime
+                SavedConfig.m_NetcodeVersion = NetworkProtocolVersion.GetNetcodeVersionFromPackage();
 
                 // Add the NETCODE settings to the preloaded assets.
                 var preloadedAssets = PlayerSettings.GetPreloadedAssets();

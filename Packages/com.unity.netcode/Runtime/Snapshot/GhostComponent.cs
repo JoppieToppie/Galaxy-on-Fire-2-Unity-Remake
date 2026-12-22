@@ -435,7 +435,7 @@ namespace Unity.Netcode
     /// <summary>
     /// When this component is set on a ghost at instantiation time on the server, the ghost ID and spawn tick
     /// will be used when initializing the GhostInstance component instead of the normal method (using current server
-    /// tick and highest ghost ID available).
+    /// tick and highest ghost ID available). An invalid <see cref="SpawnTick"/> keeps the normal method for the tick.
     /// </summary>
     internal struct OverrideGhostData : IComponentData
     {

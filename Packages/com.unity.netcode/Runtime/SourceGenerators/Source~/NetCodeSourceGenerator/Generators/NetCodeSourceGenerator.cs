@@ -244,7 +244,7 @@ namespace Unity.Netcode.Generators
                 CodeGenerator.GhostFixedListCommandHelper,
                 CodeGenerator.GhostFixedListSnapshotHelpers,
                 CodeGenerator.RPCSynchronization,
-                CodeGenerator.RPCRegistrationSystem, 
+                CodeGenerator.RPCRegistrationSystem,
             };
 
             List<TypeRegistryEntry> allFieldTemplates = new List<TypeRegistryEntry>(DefaultTypes.Registry);
@@ -304,7 +304,7 @@ namespace Unity.Netcode.Generators
                     {
                         candidates.GameObjectRPCs.RemoveAt(i);
                     }
-                }                
+                }
             }
 
             // all GameObject RPCs are also RPCs

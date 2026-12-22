@@ -1,7 +1,9 @@
 using System;
+using System.ComponentModel;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Scripting.APIUpdating;
+using UnityEngine.Serialization;
 
 namespace Unity.Netcode
 {
@@ -85,7 +87,7 @@ namespace Unity.Netcode
 
 
         /// <summary>
-        /// Force the ghost baker to treat this GameObject as if it was a prefab. This is used if you want to programmatically create
+        /// Force the ECS ghost baker to treat this GameObject as if it was a prefab. This is used if you want to programmatically create
         /// a ghost prefab as a GameObject and convert it to an Entity prefab with ConvertGameObjectHierarchy.
         /// </summary>
         [NonSerialized] public bool ForcePrefabConversion;
@@ -110,6 +112,7 @@ namespace Unity.Netcode
         public GhostOptimizationMode OptimizationMode = GhostOptimizationMode.Dynamic;
         /// <summary>
         /// If not all ghosts can fit in a snapshot only the most important ghosts will be sent. Higher importance means the ghost is more likely to be sent.
+        /// Values above 65535 are treated as 65535.
         /// </summary>
         [Tooltip(@"<b>Importance</b> determines how ghost chunks are prioritized against each other when working out what to send in the upcoming snapshot. Higher values are sent more frequently. Applied at the chunk level.
 <i>Simplified example: When comparing a gameplay-critical <b>Player</b> ghost with an <b>Importance</b> of 100 to a cosmetic <b>Cone</b> ghost with an <b>Importance</b> of 1, the <b>Player</b> ghost will likely be sent 100 times for every 1 time the <b>Cone</b> will be.</i>")]
@@ -176,19 +179,38 @@ namespace Unity.Netcode
         public byte SnapshotHistorySize;
 
         /// <summary>
-        /// When hosting a game via the <b>Single World</b> option, partial ticks cannot be performed.
-        /// Therefore, when there is a mismatch between the <see cref="ClientServerTickRate.SimulationTickRate"/> and the render rate,
-        /// jittery movement will be visible.
-        /// To solve that, you can enable this option, which adds the <see cref="NetcodeSmoothHostLocalToWorld"/>
-        /// component to this ghost prefab, causing interpolation-based smoothing to be applied to the ghost's LocalToWorld.
-        /// When not hosting, this component will not be added, and this option has no effect.
+        /// Ghosts that only move on full ticks don't move on frames that fall between two ticks, which shows as jitter when the render rate is above the
+        /// <see cref="ClientServerTickRate.SimulationTickRate"/>. Enabling this interpolates the ghost's rendered transform (<see cref="Unity.Transforms.LocalToWorld"/>)
+        /// between the last two full ticks, while the simulated transform (<see cref="Unity.Transforms.LocalTransform"/>, <see cref="GhostObject.Position"/>, what your
+        /// GhostBehaviours see) stays tick accurate. Disabled by default. Applies to:
+        /// <list type="bullet">
+        /// <item><description>Every instance of this ghost on a single-world host (hosts never run partial ticks).</description></item>
+        /// <item><description>Predicted instances on clients when <see cref="NetcodeConfig.PartialTickModeSelection"/> is <see cref="NetcodeConfig.PartialTickMode.FullTicksOnly"/>.
+        /// With partial ticks enabled, prediction already moves the ghost every frame and this has no effect.</description></item>
+        /// </list>
+        /// Both go through the <see cref="NetcodeFullTickSmoothLocalToWorld"/> component.
         /// </summary>
         /// <remarks>
-        /// Note: Interpolation smoothing introduces roughly half a ticks worth of render latency to the ghost, in a mechanism
-        /// that is similar to the interpolation window in binary worlds.
+        /// Interpolating introduces roughly half a tick of render latency on average, in a mechanism similar to the interpolation window in binary worlds.
+        /// On clients, server corrections are blended in over the following tick like any other movement (teleports further than the smoothing distance snap),
+        /// and this stacks with prediction error smoothing (<see cref="GhostPredictionSmoothing"/>): that one spreads a correction across ticks, this one smooths the frames in between ticks.
         /// </remarks>
-        [Tooltip("When interpolation is enabled, adds the <b>NetcodeSmoothHostLocalToWorld</b> component to this ghost prefab when playing in single world host mode, causing interpolation-based smoothing to be applied to the ghost's <b>LocalToWorld</b>. Otherwise, has no impact.\n\n<i>Note: Interpolation smoothing introduces roughly half a ticks worth of render latency, on average.</i>")]
-        public SingleWorldHostInterpolationMode SingleWorldHostInterpolationSmoothing = SingleWorldHostInterpolationMode.Disabled;
+        // Dev note: disabled by default for perf. Smoothing costs a cache + lerp per ghost per frame, which is wasted on ghosts that barely move (e.g. a pile of sleeping physics cubes).
+        // Users opt in per prefab for the ghosts where the jitter is actually visible.
+        [Tooltip("Interpolates this ghost's rendered transform between the last two full ticks on frames that fall between ticks, on single world hosts and on client predicted instances when partial ticks are disabled.")]
+        [FormerlySerializedAs("SingleWorldHostInterpolationSmoothing")]
+        public FullTickSmoothingMode FullTickSmoothing = FullTickSmoothingMode.Disabled;
+
+#if !NETCODE_NO_OBSOLETE_HELPER
+        /// <summary>Deprecated. Use <see cref="FullTickSmoothing"/> instead.</summary>
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        [Obsolete("Renamed to FullTickSmoothing, the same setting now also smooths client predicted ghosts when partial ticks are disabled. (RemovedAfter 7.2) (UnityUpgradable) -> FullTickSmoothing", false)]
+        public SingleWorldHostInterpolationMode SingleWorldHostInterpolationSmoothing
+        {
+            get => (SingleWorldHostInterpolationMode)FullTickSmoothing;
+            set => FullTickSmoothing = (FullTickSmoothingMode)value;
+        }
+#endif
 
         internal bool SupportsSendTypeOptimization => SupportedGhostModes != GhostModeMask.All || DefaultGhostMode == GhostMode.OwnerPredicted;
 
@@ -214,7 +236,8 @@ namespace Unity.Netcode
             hash.Add(OptimizationMode);
             hash.Add(Importance);
             hash.Add(MaxSendRate);
-            hash.Add(SingleWorldHostInterpolationSmoothing);
+            hash.Add(SnapshotHistorySize);
+            hash.Add(FullTickSmoothing);
             return hash.ToHashCode();
         }
 
@@ -274,7 +297,7 @@ namespace Unity.Netcode
                 UsePreSerialization = UsePreSerialization,
                 PredictedSpawnedGhostRollbackToSpawnTick = RollbackPredictedSpawnedGhostState,
                 RollbackPredictionOnStructuralChanges = RollbackPredictionOnStructuralChanges,
-                SingleWorldHostInterpolationSmoothing = SingleWorldHostInterpolationSmoothing,
+                FullTickSmoothing = FullTickSmoothing,
             };
         }
 

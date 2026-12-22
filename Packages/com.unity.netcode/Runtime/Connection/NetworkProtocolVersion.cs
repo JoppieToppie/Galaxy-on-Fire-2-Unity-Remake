@@ -34,9 +34,9 @@ namespace Unity.Netcode
         public const int k_NetCodeVersion = -1;
 
         /// <summary>
-        /// This will be used in cases there is some issue generating the netcode version from the unity version
+        /// This will be used in cases there is some issue generating the netcode version from the package version
         /// </summary>
-        const int k_FallbackNetCodeVersion = -1;
+        internal const int k_FallbackNetCodeVersion = -1;
 
         /// <summary>
         /// Get the integer used to determine a compatible version of the Netcode package.
@@ -53,8 +53,8 @@ namespace Unity.Netcode
         {
             get
             {
-                if (NetCodeVersionFromUnityVersion.Value.Data != 0)
-                    return NetCodeVersionFromUnityVersion.Value.Data;
+                if (NetCodeVersionFromPackageVersion.Value.Data != 0)
+                    return NetCodeVersionFromPackageVersion.Value.Data;
                 return k_FallbackNetCodeVersion;
             }
         }
@@ -79,37 +79,56 @@ namespace Unity.Netcode
         /// </summary>
         public ulong ComponentCollectionVersion;
 
-        abstract class NetCodeVersionFromUnityVersion
+        abstract class NetCodeVersionFromPackageVersion
         {
-            public static readonly SharedStatic<int> Value = SharedStatic<int>.GetOrCreate<NetCodeVersionFromUnityVersion, ValueKey>();
+            public static readonly SharedStatic<int> Value = SharedStatic<int>.GetOrCreate<NetCodeVersionFromPackageVersion, ValueKey>();
             class ValueKey {}
         }
 
         /// <summary>
-        /// Set the netcode version converted from the unity version for later use in <see cref="GetNetcodeVersion"/>.
+        /// Set the netcode version converted from the com.unity.netcode package version for later use in <see cref="DefaultNetCodeVersion"/>.
         /// Can be set from a place which is not burst compiled and then read back in burst code.
         /// </summary>
+        /// <remarks>
+        /// The package version can only be queried in the editor, so in players it is read from the
+        /// <see cref="NetcodeConfig.m_NetcodeVersion"/>, where it was written while building the player.
+        /// </remarks>
         internal static void SetNetcodeVersion()
         {
-            // This only needs to be set once
-            if (NetCodeVersionFromUnityVersion.Value.Data != 0)
-                return;
-            var fixedVersionString = new FixedString512Bytes(Application.unityVersion);
+#if UNITY_EDITOR
+            var version = GetNetcodeVersionFromPackage();
+#else
+            var version = NetcodeConfig.Global != null ? NetcodeConfig.Global.m_NetcodeVersion : k_FallbackNetCodeVersion;
+#endif
+            NetCodeVersionFromPackageVersion.Value.Data = version;
+        }
+
+#if UNITY_EDITOR
+        internal static int GetNetcodeVersionFromPackage()
+        {
+            var packageInfo = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(NetcodeConfig).Assembly);
+            return ParseNetcodeVersion(packageInfo?.version);
+        }
+#endif
+
+        internal static int ParseNetcodeVersion(string version)
+        {
+            if (string.IsNullOrEmpty(version))
+                return k_FallbackNetCodeVersion;
+            var fixedVersionString = new FixedString512Bytes(version);
             int majorVersion = 0;
             int minorVersion = 0;
             int patchVersion = 0;
             int index = 0;
-            NetCodeVersionFromUnityVersion.Value.Data = k_FallbackNetCodeVersion;
-            if (fixedVersionString.Parse(ref index, ref majorVersion) != ParseError.None || majorVersion > ushort.MaxValue)
-                return;
+            if (fixedVersionString.Parse(ref index, ref majorVersion) != ParseError.None || majorVersion < 0 || majorVersion > short.MaxValue)
+                return k_FallbackNetCodeVersion;
             index++; // increment the offset to start at the next decimal after first integer
-            if (fixedVersionString.Parse(ref index, ref minorVersion) != ParseError.None ||  minorVersion > byte.MaxValue)
-                return;
+            if (fixedVersionString.Parse(ref index, ref minorVersion) != ParseError.None || minorVersion < 0 || minorVersion > byte.MaxValue)
+                return k_FallbackNetCodeVersion;
             index++;
-            if (fixedVersionString.Parse(ref index, ref patchVersion) != ParseError.None ||  patchVersion > byte.MaxValue)
-                return;
-            // Convert the 6000.0.0 string format into a 4 byte integer with a maximum possible version of 65535.255.255
-            NetCodeVersionFromUnityVersion.Value.Data = (majorVersion << 16) + (minorVersion << 8) + patchVersion;
+            if (fixedVersionString.Parse(ref index, ref patchVersion) != ParseError.None || patchVersion < 0 || patchVersion > byte.MaxValue)
+                return k_FallbackNetCodeVersion;
+            return (majorVersion << 16) + (minorVersion << 8) + patchVersion;
         }
 
         /// <summary>

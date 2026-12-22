@@ -29,14 +29,11 @@ namespace Unity.Netcode
     /// You can specify various serialization options using the <see cref="FieldConfig"/> parameter in the <see cref="GhostField{InternalTypeT}"/> constructor.
     /// Please refer to RPCs for volatile networked events. TODO-next@RPCs link to RPC doc
     /// </summary>
-    /// <typeparam name="InternalTypeT"></typeparam>
+    /// <typeparam name="InternalTypeT">The unmanaged type of the replicated value.</typeparam>
     // TODO-release@potentialOptim test with a big project, make sure sourcegen doesn't take too much time. So test with non-GhostBehaviours classes, with hundreds of GhostBehaviours classes
     [Serializable]
     [DebuggerDisplay("{GetDebugName()}")] // to avoid having Rider complete job dependencies with the Value property
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    unsafe struct GhostField<InternalTypeT> : IGhostFieldInspectorDrawerUtilities
+    public unsafe struct GhostField<InternalTypeT> : IGhostFieldInspectorDrawerUtilities
         where InternalTypeT : unmanaged
     {
         // design notes
@@ -76,8 +73,8 @@ namespace Unity.Netcode
         /// <summary>
         /// <see cref="GhostFieldAttribute"/>
         /// </summary>
-        /// <param name="initialValue"></param>
-        /// <param name="fieldConfig"></param>
+        /// <param name="initialValue">The value the field holds until it is linked to its ghost entity.</param>
+        /// <param name="fieldConfig">Serialization options used by source generators.</param>
         // fieldConfig is a single param that inherits from GhostFieldAttribute allows for better maintainability, no need to remember to add more to the list of params here
         public GhostField(InternalTypeT initialValue = default, FieldConfig fieldConfig = default)
         {
@@ -214,8 +211,6 @@ namespace Unity.Netcode
                 {
                     m_CachedPtr = (IntPtr)EntitiesStaticInternalAccessBursted.GetComponentDataRawRO(ref m_World, m_Entity, m_GeneratedWrapperComponentType.TypeIndex);
                 }
-
-                Assert.IsTrue(m_CachedPtr == (IntPtr)EntitiesStaticInternalAccessBursted.GetComponentDataRawRO(ref m_World, m_Entity, m_GeneratedWrapperComponentType.TypeIndex), "sanity check failed, cached pointer is not up to date, please raise a bug"); // TODO-release@potentialOptim remove this once we're sure this hasn't been triggered for a while, this way editor side perf will be better.
 
                 return *(InternalTypeT*)m_CachedPtr; // cast works because we're assuming the generated component's value field is at 0 offset. We're enforcing this in sourcegen with a field offset so hopefully this shouldn't be too evil.
             }
@@ -354,32 +349,29 @@ namespace Unity.Netcode
     /// Can be used to share a component type across different <see cref="GhostBehaviour"/> as they'll be stored on the same shared entity.
     /// Can be used to access replicated state from both ECS and GameObject land, since it uses a user defined IComponentData that's not source generated.
     /// </summary>
-    /// <typeparam name="TComponentType"></typeparam>
+    /// <typeparam name="TComponentType">The unmanaged component type this reference points to.</typeparam>
     // Design note: See InternalDocumentation on why this needs to be a separate container from GhostField
     // TODO-release Add Code Example
     // TODO-release close to 6.7 release, check where the entities is at with their per-component access and check if we should just remove this. If we don't, it could be worth adding a bit of custom inspector code to make sure the value of the component is visible in the inspector.
     // TODO-release we can also potentially just go with Option 3 from this doc https://docs.google.com/document/d/1bphz5rgCFqHGBgP44bhmlYoZbT8EjcMr_C8-ynqDJM0/edit?tab=t.0#heading=h.a115vmpc4mgz to make it really clear those are different ways to interact with the component. We'll need to see where the entities team is at with that.
     // TODO-polish add support for SharedComponents? and enableables?
     [Serializable]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    struct GhostComponentRef<TComponentType> : IGhostFieldInspectorDrawerUtilities
+    public struct GhostComponentRef<TComponentType> : IGhostFieldInspectorDrawerUtilities
         where TComponentType : unmanaged, IComponentData
     {
-        Entity m_Entity;
-        WorldUnmanaged m_World;
+        internal Entity m_Entity;
+        internal WorldUnmanaged m_World;
         [SerializeField] TComponentType m_Value;
 
-        private bool m_EntitiesLinkInitialized;
+        internal bool m_EntitiesLinkInitialized;
 
         /// <summary>
-        /// Use this constructor to provide an in-code initial value.
+        /// <para>Use this constructor to provide an in-code initial value.</para>
         /// <code>
         /// GhostComponentRef&lt;MyComponent&gt; myComp = new (new MyComponent(){ val = 123 });
         /// </code>
         /// </summary>
-        /// <param name="initialValue"></param>
+        /// <param name="initialValue">The value the component holds until it is linked to its ghost entity.</param>
         public GhostComponentRef(TComponentType initialValue = default)
         {
             // quantization and other serialization settings are used by sourcegen and don't need to be stored here
@@ -419,7 +411,7 @@ namespace Unity.Netcode
             // A zero-sized will throw an exception when trying to read the networked value.
             if (!TypeManager.GetTypeIndex<TComponentType>().IsZeroSized)
             {
-                m_Value = Value;
+                m_Value = Read();
             }
             m_EntitiesLinkInitialized = false;
         }
@@ -443,40 +435,43 @@ namespace Unity.Netcode
 
         /// <summary>
         /// Returns a copy of the <see cref="IComponentData"/> this <see cref="GhostComponentRef{TComponentType}"/> points to.
-        /// Don't forget to set it back if writing to it.
+        /// Changes to the copy are not applied until passed to <see cref="Write"/>.
         /// </summary>
+        /// <returns>A copy of the component value.</returns>
         // TODO-release@potentialOptim: switch to the same pointer caching pattern as GhostField? wait to see what the entities team is providing.
         // TODO-release@potentialOptim: Could also provide AsUnsafeRefRO and AsUnsafeRefRW ? And could return some form of ComponentLookup or RefRW?
         // TODO-release@potentialOptim: burst those calls
-        public TComponentType Value
+        public TComponentType Read()
         {
-            get
+            if (!m_EntitiesLinkInitialized)
             {
-                if (!m_EntitiesLinkInitialized)
-                {
-                    return m_Value;
-                }
-                return m_World.EntityManager.GetComponentData<TComponentType>(m_Entity);
+                return m_Value;
             }
-            set
-            {
-                if (!m_EntitiesLinkInitialized)
-                {
-                    m_Value = value;
-                    return;
-                }
+            return m_World.EntityManager.GetComponentData<TComponentType>(m_Entity);
+        }
 
-                m_World.EntityManager.SetComponentData(m_Entity, value);
+        /// <summary>
+        /// Writes <paramref name="value"/> to the <see cref="IComponentData"/> this <see cref="GhostComponentRef{TComponentType}"/> points to.
+        /// </summary>
+        /// <param name="value">The new component value.</param>
+        public void Write(TComponentType value)
+        {
+            if (!m_EntitiesLinkInitialized)
+            {
+                m_Value = value;
+                return;
             }
+
+            m_World.EntityManager.SetComponentData(m_Entity, value);
         }
 
         void IGhostFieldInspectorDrawerUtilities.CopyEntityValueToInspectorValue()
         {
             if (((IGhostFieldInspectorDrawerUtilities)this).Initialized())
-                m_Value = Value;
+                m_Value = Read();
         }
 
-        public void CopyInspectorValueToEntityValue()
+        void IGhostFieldInspectorDrawerUtilities.CopyInspectorValueToEntityValue()
         {
             throw new NotImplementedException();
         }

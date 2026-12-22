@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
@@ -217,6 +218,8 @@ namespace Unity.Netcode
     internal partial class GhostGameObjectDespawnManagedSystem : SystemBase
     {
         EntityQuery m_DelayedDespawnQuery;
+        readonly List<GhostObject> m_ChildGhosts = new List<GhostObject>();
+
         protected override void OnCreate()
         {
             if (World.IsHost())
@@ -238,17 +241,33 @@ namespace Unity.Netcode
             var despawnTrackingBufferRO = EntityManager.GetBuffer<GameObjectDespawnTracking>(trackingEntity, isReadOnly: true);
             var goDespawnTracking = despawnTrackingBufferRO.ToNativeArray(Allocator.Temp); // Using ToNativeArray since there seems to be a bug with DynamicBuffer's safety handles right now. Slack thread https://unity.slack.com/archives/C0575F6KEAY/p1772128053576089
 
+            if (goDespawnTracking.Length == 0)
+            {
+                return;
+            }
+
+            // Collect the whole batch's GameObject ids before destroying any of them. Destroying a GameObject destroys its children, and a
+            // child ghost despawning in the same batch would otherwise have released its entity before its own entry is reached.
+            using var despawningGameObjects = new NativeList<EntityId>(goDespawnTracking.Length, Allocator.Temp);
+            using var despawningGameObjectLookup = new NativeHashSet<EntityId>(goDespawnTracking.Length, Allocator.Temp);
             for (int i = 0; i < goDespawnTracking.Length; i++)
             {
                 var spawnedGhost = goDespawnTracking[i];
                 if (spawnedGhostMap.TryGetValue(spawnedGhost.oneDespawn.ghost, out var mapped) && mapped == spawnedGhost.oneDespawn.entity)
                     spawnedGhostMap.Remove(spawnedGhost.oneDespawn.ghost);
 
-                var goIdToDespawn = EntityManager.GetComponentData<GhostGameObjectLink>(spawnedGhost.oneDespawn.entity).AssociatedGameObject;
+                var goId = EntityManager.GetComponentData<GhostGameObjectLink>(spawnedGhost.oneDespawn.entity).AssociatedGameObject;
+                despawningGameObjects.Add(goId);
+                despawningGameObjectLookup.Add(goId);
+            }
 
+            foreach (var goIdToDespawn in despawningGameObjects)
+            {
+                // Null when an ancestor despawning in this batch already destroyed it.
                 var obj = Resources.EntityIdToObject(goIdToDespawn);
                 if (obj != null && obj is GameObject gameObject)
                 {
+                    DetachSurvivingChildGhosts(gameObject, despawningGameObjectLookup);
                     var ghostObject = gameObject.GetComponent<GhostObject>();
 
                     if (ghostObject.DelaySpawning)
@@ -280,6 +299,77 @@ namespace Unity.Netcode
             var despawnTrackingBufferRW = EntityManager.GetBuffer<GameObjectDespawnTracking>(trackingEntity, isReadOnly: false);
             despawnTrackingBufferRW.Clear();
         }
+
+        /// <summary>
+        /// Moves the ghosts parented under a despawning GameObject to the root, unless they are despawning too.
+        /// </summary>
+        /// <remarks>
+        /// The authority can reparent a child in the same tick it despawns the parent, and the client can apply the despawn first; destroying the child then would destroy a ghost the authority never despawned.
+        /// </remarks>
+        void DetachSurvivingChildGhosts(GameObject despawningGameObject, NativeHashSet<EntityId> despawningGameObjectLookup)
+        {
+            despawningGameObject.GetComponentsInChildren(includeInactive: true, m_ChildGhosts);
+            foreach (var childGhost in m_ChildGhosts)
+            {
+                if (!childGhost.IsSpawned || despawningGameObjectLookup.Contains(childGhost.gameObject.GetEntityId()))
+                {
+                    continue;
+                }
+
+                // Only the first surviving generation moves. Deeper ghosts stay under it. The parent can be gone already when a
+                // callback from an earlier detach in this loop changed the hierarchy.
+                var parentTransform = childGhost.transform.parent;
+                var nearestGhostAncestor = parentTransform != null ? parentTransform.GetComponentInParent<GhostObject>(includeInactive: true) : null;
+                if (nearestGhostAncestor == null || !despawningGameObjectLookup.Contains(nearestGhostAncestor.gameObject.GetEntityId()))
+                {
+                    continue;
+                }
+
+                var childEntity = childGhost.m_CachedEntity;
+                var hasParentingData = EntityManager.HasComponent<ParentingData>(childEntity);
+
+                // A child that still names this parent has not had its update for the despawn tick applied, so its LocalTransform is still
+                // relative to the parent. Hold the parent's last world pose for it until that update arrives.
+                if (hasParentingData && EntityManager.GetComponentData<ParentingData>(childEntity).Parent == nearestGhostAncestor.m_CachedEntity)
+                {
+                    var heldPose = new DespawnedParentPose
+                    {
+                        LocalToWorld = nearestGhostAncestor.transform.localToWorldMatrix,
+                        Parent = nearestGhostAncestor.m_CachedEntity,
+                    };
+                    if (EntityManager.HasComponent<DespawnedParentPose>(childEntity))
+                    {
+                        EntityManager.SetComponentData(childEntity, heldPose);
+                    }
+                    else
+                    {
+                        EntityManager.AddComponentData(childEntity, heldPose);
+                    }
+                }
+
+                if (hasParentingData)
+                {
+                    // Otherwise GhostObject.OnTransformParentChanged treats this as a client parenting an interpolated ghost and reverts it.
+                    EntityManager.GetComponentDataRW<ParentingData>(childEntity).ValueRW.ApplyingReplicatedParent = true;
+                }
+                // Lets a NetworkObject on the same GameObject accept a parent change it did not make.
+                childGhost.ApplyingDespawnDetach = true;
+                try
+                {
+                    childGhost.transform.SetParent(null, worldPositionStays: true);
+                }
+                finally
+                {
+                    childGhost.ApplyingDespawnDetach = false;
+                    // An OnParentChanged callback can destroy the entity, and throwing here would hide its exception.
+                    if (hasParentingData && EntityManager.HasComponent<ParentingData>(childEntity))
+                    {
+                        EntityManager.GetComponentDataRW<ParentingData>(childEntity).ValueRW.ApplyingReplicatedParent = false;
+                    }
+                }
+            }
+            m_ChildGhosts.Clear();
+        }
     }
 
     /// <summary>
@@ -289,10 +379,7 @@ namespace Unity.Netcode
     /// </summary>
     [CreateAfter(typeof(RegisterGhostTransformTrackingSystem))] // so that the OnDestroy here happens before we dispose the various tracking collections
     [WorldSystemFilter(WorldSystemFilterFlags.Default | WorldSystemFilterFlags.BakingSystem)] // This should run everywhere there's a ghost object, including baking worlds
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-        partial class DespawnGameObjectGhostsOnWorldDestruction : SystemBase
+    internal partial class DespawnGameObjectGhostsOnWorldDestruction : SystemBase
     {
         EntityQuery m_GOGhostsQuery;
         EntityQuery m_GOGhostsQueryWithPrefabs;

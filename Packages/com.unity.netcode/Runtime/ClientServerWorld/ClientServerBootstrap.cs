@@ -100,8 +100,10 @@ namespace Unity.Netcode
             // The default world must be created before generating the system list in order to have a valid TypeManager instance.
             // The TypeManager is initialized the first time any world is created.
             var world = new World(defaultWorldName, WorldFlags.Game);
+#if !UNITY_ENTITIES_WORLD_LIFETIME_CHANGES
             if (World.DefaultGameObjectInjectionWorld == null)
                 World.DefaultGameObjectInjectionWorld = world;
+#endif
 
             var systems = DefaultWorldInitialization.GetAllSystemTypeIndices(WorldSystemFilterFlags.Default);
             DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups(world, systems);
@@ -319,8 +321,10 @@ namespace Unity.Netcode
             DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups(world, systems);
             ScriptBehaviourUpdateOrder.AppendWorldToCurrentPlayerLoop(world);
 
+#if !UNITY_ENTITIES_WORLD_LIFETIME_CHANGES
             if (World.DefaultGameObjectInjectionWorld == null)
                 World.DefaultGameObjectInjectionWorld = world;
+#endif
 
             return world;
         }
@@ -351,8 +355,10 @@ namespace Unity.Netcode
             DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups(world, systems);
             ScriptBehaviourUpdateOrder.AppendWorldToCurrentPlayerLoop(world);
 
+#if !UNITY_ENTITIES_WORLD_LIFETIME_CHANGES
             if (World.DefaultGameObjectInjectionWorld == null)
                 World.DefaultGameObjectInjectionWorld = world;
+#endif
 
             return world;
 #endif
@@ -454,8 +460,10 @@ namespace Unity.Netcode
             DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups(world, systems);
             ScriptBehaviourUpdateOrder.AppendWorldToCurrentPlayerLoop(world);
 
+#if !UNITY_ENTITIES_WORLD_LIFETIME_CHANGES
             if (World.DefaultGameObjectInjectionWorld == null)
                 World.DefaultGameObjectInjectionWorld = world;
+#endif
 
             return world;
 #endif
@@ -615,6 +623,7 @@ namespace Unity.Netcode
                 yield return thin;
         }
 
+#if !UNITY_ENTITIES_WORLD_LIFETIME_CHANGES
         /// <summary>
         /// Conditionally assign the given world to both the DefaultGameObjectInjectionWorld and/or CurrentlyActiveGameObjectWorld
         /// if the respective value is either null or the current worlds are not created.
@@ -627,6 +636,7 @@ namespace Unity.Netcode
             /*if (ActiveGameObjectWorld.World == null || !ActiveGameObjectWorld.World.IsCreated)
                 ActiveGameObjectWorld.World = world;*/
         }
+#endif
     }
 
     /// <summary>

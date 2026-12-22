@@ -24,6 +24,7 @@ namespace Unity.Netcode.Tracing
         private EntityQuery m_NetworkStreamInGameQuery;
         private EntityQuery m_UpdateGhostDataQuery;
         private EntityArchetype m_TracingDataSingletonArchetype;
+        private bool m_FullTicksOnly;
 
         public void OnCreate(ref SystemState state)
         {
@@ -36,6 +37,9 @@ namespace Unity.Netcode.Tracing
             m_NetworkStreamInGameQuery = state.EntityManager.CreateEntityQuery(typeof(NetworkStreamInGame));
             m_TracingDataSingletonArchetype = state.EntityManager.CreateArchetype(typeof(TracingDataSingleton));
             m_UpdateGhostDataQuery = state.EntityManager.CreateEntityQuery(new EntityQueryBuilder(Allocator.Temp).WithAll<GhostInstance>().WithAll<TracingNameCollected>());
+            // project wide and read once at world creation, like NetcodeClientPredictionRateManager. No config means full ticks only there too.
+            var config = NetcodeConfig.Global;
+            m_FullTicksOnly = config == null || config.PartialTickModeSelection == NetcodeConfig.PartialTickMode.FullTicksOnly;
         }
 
         [BurstCompile]
@@ -46,7 +50,7 @@ namespace Unity.Netcode.Tracing
             // If we want tracing, and the singleton is not present or created, create it.
             if (TracingDataAccess.Config.Data.IsTracingEnabledAndReady() && (!tracingSingletonPresent || !tracingDataSingleton.ValueRO.IsCreated))
             {
-                var newTracingDataSingleton = new TracingDataSingleton(state.WorldUnmanaged, Allocator.Persistent);
+                var newTracingDataSingleton = new TracingDataSingleton(state.WorldUnmanaged, Allocator.Persistent, m_FullTicksOnly);
                 Entity singletonEntity;
                 if (!tracingSingletonPresent)
                     singletonEntity = state.EntityManager.CreateEntity(m_TracingDataSingletonArchetype);
@@ -333,19 +337,19 @@ namespace Unity.Netcode.Tracing
         }
 
         [BurstCompile]
-        private static void UpdateBeforeFunctionPointer(SystemTypeIndex targetSystem, ref SystemState state)
+        internal static void UpdateBeforeFunctionPointer(SystemTypeIndex targetSystem, ref SystemState state)
         {
             Trace(targetSystem, ref state, TracePosition.before);
         }
 
         [BurstCompile]
-        private static void UpdateAfterFunctionPointer(SystemTypeIndex targetSystem, ref SystemState state)
+        internal static void UpdateAfterFunctionPointer(SystemTypeIndex targetSystem, ref SystemState state)
         {
             Trace(targetSystem, ref state, TracePosition.after);
         }
 
         [BurstCompile]
-        private static void Trace(SystemTypeIndex targetSystem, ref SystemState state, TracePosition position)
+        internal static void Trace(SystemTypeIndex targetSystem, ref SystemState state, TracePosition position)
         {
             //todo-next@NetcodeWorld cache this query
             var tracingDataSingleton = new EntityQueryBuilder(Allocator.Temp).WithAllRW<TracingDataSingleton>().Build(ref state).GetSingletonRW<TracingDataSingleton>();

@@ -11,10 +11,9 @@ namespace Unity.Netcode
     /// <summary>
     /// Connection event delegate. <see cref="Netcode.OnConnectionEvent"/> and <see cref="NetcodeWorld.OnConnectionEvent"/>.
     /// </summary>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    delegate void OnConnectionEventDelegate(Connection connection, NetcodeConnectionEvent connectionEvent);
+    /// <param name="connection">The connection the event applies to.</param>
+    /// <param name="connectionEvent">The details of the connection event.</param>
+    public delegate void OnConnectionEventDelegate(Connection connection, NetcodeConnectionEvent connectionEvent);
 
 
     /// <summary>
@@ -22,10 +21,7 @@ namespace Unity.Netcode
     /// If offline, some of its fields will be invalid.
     /// </summary>
     // Design note: This connection wrapper abstracts queries and caches as little state as possible, to make sure it's always up to date.
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    struct Connection : IEquatable<Connection>
+    public struct Connection : IEquatable<Connection>
     {
         /// <summary>
         /// The world this connection belongs to. A server world will have multiple connections, one for each connected client. All those connections would have
@@ -89,10 +85,11 @@ namespace Unity.Netcode
 
         /// <summary>
         /// Dictates which replication behaviour to use for this connection. <see cref="NetworkStreamInGame"/>
-        /// By default, replication is disabled for new connections. You need to enable it both client side on your connection and server side for the new connection from that client.
-        /// TODO-next@breakingChange review doc once we have new behaviour for this, we should have this enabled by default
+        /// By default, replication is enabled for new connections on both the client and the server, this can
+        /// be changed via the <see cref="NetcodeConfig.AutomaticStateReplication"/> toggle.
+        /// Disabling replication limits the connection to RPCs only, and it must be re-enabled on both sides to resume.
         /// </summary>
-        /// <param name="enable"></param>
+        /// <param name="enable">True to enable ghost replication for this connection, false to disable it.</param>
         // See TODO-next@connection above for ReplicationBehaviour enum
         // public void EnableStateReplication(ReplicationBehaviour behaviour)
         public void EnableGhostReplication(bool enable)
@@ -123,7 +120,7 @@ namespace Unity.Netcode
         /// <summary>
         /// Whether this Connection struct is initialized and valid. See <see cref="GetConnectionState"/> for getting the state of a valid Connection
         /// </summary>
-        /// <returns></returns>
+        /// <returns>True if the connection has a valid world and an existing connection entity.</returns>
         public bool IsValid()
         {
             return World != null && World.IsCreated && ConnectionEntity != Entity.Null && World.EntityManager.Exists(ConnectionEntity);
@@ -153,6 +150,7 @@ namespace Unity.Netcode
         /// <summary>
         /// Async method to disconnect this connection. See <see cref="NetworkStreamRequestDisconnect"/>
         /// </summary>
+        /// <param name="reason">The reason for the disconnection.</param>
         public void RequestDisconnect(NetworkStreamDisconnectReason reason = default)
         {
             if (!IsValid()) return;
@@ -171,26 +169,52 @@ namespace Unity.Netcode
             };
         }
 
+        /// <summary>
+        /// Checks whether both connections have the same <see cref="NetworkId"/> and connection entity.
+        /// </summary>
+        /// <param name="other">The connection to compare with.</param>
+        /// <returns>True if the connections are equal.</returns>
         public bool Equals(Connection other)
         {
             return NetworkId.Equals(other.NetworkId) && ConnectionEntity.Equals(other.ConnectionEntity);
         }
 
+        /// <summary>
+        /// Checks whether two connections are equal. See <see cref="Equals(Connection)"/>.
+        /// </summary>
+        /// <param name="left">The first connection.</param>
+        /// <param name="right">The second connection.</param>
+        /// <returns>True if the connections are equal.</returns>
         public static bool operator ==(Connection left, Connection right)
         {
             return left.Equals(right);
         }
 
+        /// <summary>
+        /// Checks whether two connections are different. See <see cref="Equals(Connection)"/>.
+        /// </summary>
+        /// <param name="left">The first connection.</param>
+        /// <param name="right">The second connection.</param>
+        /// <returns>True if the connections are not equal.</returns>
         public static bool operator !=(Connection left, Connection right)
         {
             return !left.Equals(right);
         }
 
+        /// <summary>
+        /// Checks whether the object is a <see cref="Connection"/> equal to this one.
+        /// </summary>
+        /// <param name="obj">The object to compare with.</param>
+        /// <returns>True if the object is an equal connection.</returns>
         public override bool Equals(object obj)
         {
             return obj is Connection other && Equals(other);
         }
 
+        /// <summary>
+        /// Returns a hash code based on the <see cref="NetworkId"/> value of this connection.
+        /// </summary>
+        /// <returns>The hash code of this connection.</returns>
         public override int GetHashCode()
         {
             return this.NetworkId.Value;
@@ -207,9 +231,13 @@ namespace Unity.Netcode
     [CreateAfter(typeof(NetworkStreamReceiveSystem))]
     partial class ConnectionManagementUpdateConnections : SystemBase
     {
+        EntityQuery m_HostNetworkIdQuery;
+
         protected override void OnCreate()
         {
             RequireForUpdate<NetworkStreamDriver>();
+            m_HostNetworkIdQuery = GetEntityQuery(new EntityQueryBuilder(Allocator.Temp)
+                .WithAll<NetworkId, LocalConnection>());
             if (World.IsHost())
             {
                 var netWorld = (NetcodeWorld)World;
@@ -225,9 +253,7 @@ namespace Unity.Netcode
             var hostNetworkId = new NetworkId();
             if (World.IsHost())
             {
-                if (GetEntityQuery(new EntityQueryBuilder(Allocator.Temp)
-                        .WithAll<NetworkId, LocalConnection>())
-                    .TryGetSingleton<NetworkId>(out var networkId))
+                if (m_HostNetworkIdQuery.TryGetSingleton<NetworkId>(out var networkId))
                 {
                     hostNetworkId = networkId;
                 }

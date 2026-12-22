@@ -29,34 +29,22 @@ namespace Unity.Netcode
         /// Your local connection, for the current client. For a host, this is your "main" virtual local connection.
         /// The network ID and other values default to 0 when there is no connection.
         /// </summary>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-            public
-#else
-            internal
-#endif
-            Connection LocalConnection {
+        public Connection LocalConnection
+        {
             get
             {
                 this.AssertIsClient();
                 return m_Connection;
             }
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-            internal
-#endif
-            set => m_Connection = value;
+            internal set => m_Connection = value;
         }
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-            public
-#else
-        internal
-#endif
-            List<Connection> AllConnections
+        /// <summary>
+        /// All connections known to this world. Populated on the server, empty on clients.
+        /// </summary>
+        public List<Connection> AllConnections
         {
             get;
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-            internal
-#endif
-            set;
+            internal set;
         } = new(); // TODO-release@connection we could potentially have this filled for client worlds as well, containing info about other clients. Could be useful for ownership information? (what would we attach to that NetworkId to make this useful?) or for potentially having a way to send an RPC to another client?
 
         // TODO-next@connection have a sample showing a state machine using this?
@@ -66,12 +54,7 @@ namespace Unity.Netcode
         /// differentiate the different events.
         /// This is called from ECS's <see cref="SimulationSystemGroup"/>'s beginning and so should execute right after MonoBehaviour.Update(). See <see cref="ConnectionManagementUpdateConnections"/>. This will also get called on world destruction when shutting down.
         /// </summary>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-            public
-#else
-        internal
-#endif
-            event OnConnectionEventDelegate OnConnectionEvent;
+        public event OnConnectionEventDelegate OnConnectionEvent;
 
         // Needed since this is an event. This way it can be triggered by a system outside this class
         internal OnConnectionEventDelegate GetCallbackToInvokeOnConnectionEvent()
@@ -96,19 +79,21 @@ namespace Unity.Netcode
         EntityQuery m_NetworkIdAllocationDataQuery;
         EntityQuery m_ClientTickRateQuery;
         EntityQuery m_ClientServerTickRateQuery;
+        internal EntityQuery m_SpawnedGhostEntityMapQuery;
+        EntityQuery m_TransformTrackingQuery;
 
         internal ref NetworkStreamDriver Driver => ref m_NetworkStreamDriverQuery.GetSingletonRW<NetworkStreamDriver>().ValueRW;
         internal ref NetDebug NetDebug => ref m_NetDebugQuery.GetSingletonRW<NetDebug>().ValueRW;
+        internal SpawnedGhostEntityMap SpawnedGhostEntityMap => m_SpawnedGhostEntityMapQuery.GetSingleton<SpawnedGhostEntityMap>();
+        internal PerWorldIndexedTransformTrackingSingleton TransformTracking => m_TransformTrackingQuery.GetSingleton<PerWorldIndexedTransformTrackingSingleton>();
 
         #endregion
 
         PredictionSwitching m_PredictionSwitching;
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            PredictionSwitching PredictionSwitching
+        /// <summary>
+        /// Gives access to switching ghosts between predicted and interpolated modes. Only available on client worlds.
+        /// </summary>
+        public PredictionSwitching PredictionSwitching
         {
             get
             {
@@ -142,6 +127,8 @@ namespace Unity.Netcode
             m_NetworkIdAllocationDataQuery = this.EntityManager.CreateEntityQuery(typeof(NetworkIDAllocationData));
             m_ClientTickRateQuery = this.EntityManager.CreateEntityQuery(typeof(ClientTickRate));
             m_ClientServerTickRateQuery = this.EntityManager.CreateEntityQuery(typeof(ClientServerTickRate));
+            m_SpawnedGhostEntityMapQuery = this.EntityManager.CreateEntityQuery(typeof(SpawnedGhostEntityMap));
+            m_TransformTrackingQuery = this.EntityManager.CreateEntityQuery(typeof(PerWorldIndexedTransformTrackingSingleton));
 
             // sub-manager code (like relevancy or server rewind or prediction switcher) should be initialized here
             if (!this.IsServer())
@@ -185,20 +172,13 @@ namespace Unity.Netcode
             m_Initialized = true;
         }
 
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            NetworkTime NetworkTime => m_Initialized ? m_NetworkTimeSingletonQuery.GetSingleton<NetworkTime>() : default;
-        
+        /// <summary>
+        /// The <see cref="Unity.Netcode.NetworkTime"/> singleton of this world, or a default value if the world is not initialized.
+        /// </summary>
+        public NetworkTime NetworkTime => m_Initialized ? m_NetworkTimeSingletonQuery.GetSingleton<NetworkTime>() : default;
+
         /// <inheritdoc cref="Unity.Netcode.ClientTickRate"/>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            ClientTickRate ClientTickRate
+        public ClientTickRate ClientTickRate
         {
             get
             {
@@ -210,14 +190,9 @@ namespace Unity.Netcode
                 return clientTickRate;
             }
         }
-        
+
         /// <inheritdoc cref="Unity.Netcode.ClientServerTickRate" path="/summary"/>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            ClientServerTickRate ClientServerTickRate
+        public ClientServerTickRate ClientServerTickRate
         {
             get
             {
@@ -229,13 +204,11 @@ namespace Unity.Netcode
                 return clientServerTickRate;
             }
         }
-        
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            float DeltaTime => m_Initialized ? base.Time.DeltaTime : 0f;
+
+        /// <summary>
+        /// The delta time of the current world update in seconds, or 0 if the world is not initialized.
+        /// </summary>
+        public float DeltaTime => m_Initialized ? base.Time.DeltaTime : 0f;
 
         #region connectivity
 
@@ -244,19 +217,14 @@ namespace Unity.Netcode
         /// You can override driver creation by setting <see cref="NetworkStreamReceiveSystem.DriverConstructor"/> with your own constructor.
         /// </summary>
         /// <param name="endpoint">
-        /// The <see cref="NetworkEndpoint"/> to connect to. Examples:
+        /// <para>The <see cref="NetworkEndpoint"/> to connect to. Examples:</para>
         /// <code>
         /// NetworkEndpoint.LoopbackIpv4.WithPort(1234) // to connect to localhost
         /// NetworkEndpoint.Parse("1.2.3.4", 1234) // to parse a string
         /// </code>
         /// </param>
         /// <returns>True if successful, Shutdown will be called on client connection issues.</returns>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            Connection Connect(NetworkEndpoint endpoint)
+        public Connection Connect(NetworkEndpoint endpoint)
         {
             //TODO-next@connection do we only let session management handle relay? Do we need to do anything on our side for this?
             //You can't start as host if the playmode tool does not allow that.
@@ -282,18 +250,13 @@ namespace Unity.Netcode
         /// You can override driver creation by setting <see cref="NetworkStreamReceiveSystem.DriverConstructor"/> with your own constructor.
         /// </summary>
         /// <param name="endpoint">
-        /// The <see cref="NetworkEndpoint"/> to listen on. To listen for any address for example, use
+        /// <para>The <see cref="NetworkEndpoint"/> to listen on. To listen for any address for example, use</para>
         /// <code>
         /// NetworkEndpoint.AnyIpv4.WithPort(123)
         /// </code>
         /// </param>
         /// <returns>True if successful, Shutdown will be called on issues.</returns>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            bool Listen(NetworkEndpoint endpoint)
+        public bool Listen(NetworkEndpoint endpoint)
         {
             //You can't start as host if the playmode tool does not allow that.
             if (ClientServerBootstrap.RequestedPlayType == ClientServerBootstrap.PlayType.Client)
@@ -315,7 +278,8 @@ namespace Unity.Netcode
                 {
                     var networkIdAllocationData = m_NetworkIdAllocationDataQuery.GetSingleton<NetworkIDAllocationData>();
 
-                    NetworkStreamReceiveSystem.AttemptCreateFakeHostConnection(this.Unmanaged, networkIdAllocationData.NumNetworkIds, m_LocalConnectionQuery);
+                    var autoReplication = NetcodeConfig.Global ? NetcodeConfig.Global.AutomaticStateReplication : true;
+                    NetworkStreamReceiveSystem.AttemptCreateFakeHostConnection(this.Unmanaged, networkIdAllocationData.NumNetworkIds, m_LocalConnectionQuery, autoReplication);
 
                     var connectionEntity = m_LocalConnectionQuery.GetSingletonEntity();
                     var networkId = EntityManager.GetComponentData<NetworkId>(connectionEntity);
@@ -352,12 +316,7 @@ namespace Unity.Netcode
         /// Check if the server world is set up and valid and has a driver instance listening.
         /// </summary>
         /// <returns>True if server is listening.</returns>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            bool Listening()
+        public bool Listening()
         {
             this.AssertIsServer();
             return Driver.DriverStore.HasListeningInterfaces;
@@ -367,12 +326,7 @@ namespace Unity.Netcode
         /// Flushes all pending messages on connections and requests a disconnect on those connections. This will be processed in the next frame and so
         /// your connections will still be marked as connected after this call.
         /// </summary>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            void Shutdown()
+        public void Shutdown()
         {
             if (this.IsClient())
             {
@@ -415,33 +369,29 @@ namespace Unity.Netcode
             }
         }
 
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            void RequestDisconnectFromServer()
+        /// <summary>
+        /// Requests the local client connection to disconnect from the server. Only valid on client worlds.
+        /// </summary>
+        public void RequestDisconnectFromServer()
         {
             this.AssertIsClientOnly();
             LocalConnection.RequestDisconnect();
         }
 
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            void DisconnectAClient(Connection connection)
+        /// <summary>
+        /// Requests the server to disconnect the client behind the given connection. Only valid on the server.
+        /// </summary>
+        /// <param name="connection">The connection of the client to disconnect.</param>
+        public void DisconnectAClient(Connection connection)
         {
             DisconnectAClient(connection.NetworkId);
         }
 
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            void DisconnectAClient(NetworkId clientId)
+        /// <summary>
+        /// Requests the server to disconnect the client with the given network id. Only valid on the server.
+        /// </summary>
+        /// <param name="clientId">The <see cref="NetworkId"/> of the client to disconnect.</param>
+        public void DisconnectAClient(NetworkId clientId)
         {
             this.AssertIsServer();
             using var data = m_NetworkIdQuery.ToComponentDataArray<NetworkId>(Allocator.Temp);
@@ -455,12 +405,10 @@ namespace Unity.Netcode
             }
         }
 
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            void RequestDisconnectAllClients()
+        /// <summary>
+        /// Requests the server to disconnect all connected clients. Only valid on the server.
+        /// </summary>
+        public void RequestDisconnectAllClients()
         {
             this.AssertIsServer();
             foreach (var connection in m_NetworkStreamConnectionQuery.ToEntityArray(Allocator.Temp))
@@ -471,12 +419,7 @@ namespace Unity.Netcode
 
         #endregion
 
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        public
-#else
-        internal
-#endif
-            static string GetDebugName(NetcodeWorld self)
+        internal static string GetDebugName(NetcodeWorld self)
         {
             if (self.ExistsAndIsCreated())
                 return $"{(self.IsThinClient() ? "Thin" : "")} {(self.IsClient() ? self.IsServer() ? "Host" : "Client" : "Server")} NetcodeWorld [NetworkTime {self.NetworkTime.ToString()}] {self.Name}";
@@ -485,12 +428,9 @@ namespace Unity.Netcode
         }
     }
 
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    static class NetcodeWorldExtensions
+    internal static class NetcodeWorldExtensions
     {
-        public static bool ExistsAndIsCreated(this World world)
+        internal static bool ExistsAndIsCreated(this World world)
         {
             return world != null && world.IsCreated;
         }

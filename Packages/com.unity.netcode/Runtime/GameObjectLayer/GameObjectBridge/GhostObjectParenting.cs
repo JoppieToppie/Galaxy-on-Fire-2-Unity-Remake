@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 using Unity.Netcode.LowLevel;
 using Unity.Netcode.NetcodeTime;
 using Unity.Transforms;
@@ -99,12 +101,77 @@ namespace Unity.Netcode
     }
 
     /// <summary>
+    /// The last world pose of a despawned parent, held for a child ghost that was moved to the root before its own update arrived.
+    /// </summary>
+    /// <remarks>
+    /// Client only. Added by <see cref="GhostGameObjectDespawnManagedSystem"/> and removed by <see cref="ClientHoldDespawnedParentPoseSystem"/>.
+    /// </remarks>
+    internal struct DespawnedParentPose : IComponentData
+    {
+        public float4x4 LocalToWorld;
+
+        /// <summary>
+        /// The despawned parent. The child's <see cref="ParentingData.Parent"/> keeps naming it until the child's own update is applied.
+        /// </summary>
+        public Entity Parent;
+    }
+
+    /// <summary>
+    /// Holds a child ghost at its world pose after its parent despawned, until the child's own update for that tick is applied.
+    /// </summary>
+    /// <remarks>
+    /// Without it, a child whose parent despawned first shows its parent-relative pose at the root until its own update arrives.
+    /// </remarks>
+    [UpdateInGroup(typeof(PresentationSystemGroup))]
+    [UpdateBefore(typeof(GhostObjectEntityToGameObjectLocalToWorldSmoothedTransformSystem))]
+    [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
+    internal partial class ClientHoldDespawnedParentPoseSystem : SystemBase
+    {
+        protected override void OnCreate()
+        {
+            RequireForUpdate<DespawnedParentPose>();
+        }
+
+        protected override void OnUpdate()
+        {
+            using var commandBuffer = new EntityCommandBuffer(Allocator.Temp);
+            foreach (var (localToWorld, localTransform, parentData, heldPose, entity) in SystemAPI
+                         .Query<RefRW<LocalToWorld>, RefRO<LocalTransform>, RefRO<ParentingData>, RefRO<DespawnedParentPose>>().WithEntityAccess())
+            {
+                var local = localTransform.ValueRO.ToMatrix();
+                if (SystemAPI.HasComponent<PostTransformMatrix>(entity))
+                {
+                    local = math.mul(local, SystemAPI.GetComponent<PostTransformMatrix>(entity).Value);
+                }
+
+                // Still naming the despawned parent, or a parent that no longer resolves, means the child's update for the despawn tick is
+                // not applied yet.
+                var parent = parentData.ValueRO.Parent;
+                if (parentData.ValueRO.GetHasParent() && (parent == heldPose.ValueRO.Parent || parent == Entity.Null))
+                {
+                    localToWorld.ValueRW.Value = math.mul(heldPose.ValueRO.LocalToWorld, local);
+                }
+                else
+                {
+                    // LocalToWorldSystem only rewrites LocalToWorld when LocalTransform changes, so restore the uncomposed value.
+                    localToWorld.ValueRW.Value = local;
+                    commandBuffer.RemoveComponent<DespawnedParentPose>(entity);
+                }
+            }
+            commandBuffer.Playback(EntityManager);
+        }
+    }
+
+    /// <summary>
     /// This system handles GhostObject parent changes on clients only.
     /// </summary>
     /// <remarks>
     /// This will parent before the local to world system is invoked to assure the local to world transformation takes the parent (or no parent) into consideration.
+    /// It also runs before <see cref="FullTickSmoothingSystem"/>: its output is written as a parent relative value, so the parent must be final before it smooths this frame.
+    /// Predicted ghosts are also parented before the prediction loop by <see cref="GhostObjectEntityToGameObjectTransformSystem"/>, see there.
     /// </remarks>
-    [UpdateInGroup(typeof(TransformSystemGroup))]
+    [UpdateInGroup(typeof(TransformSystemGroup), OrderFirst = true)]
+    [UpdateBefore(typeof(FullTickSmoothingSystem))]
     [UpdateBefore(typeof(LocalToWorldSystem))]
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     internal partial class ClientApplyParentingToGameObjectSystem : SystemBase
@@ -172,49 +239,58 @@ namespace Unity.Netcode
                     ForceSnapshotReapply(ghostEntity);
                     continue;
                 }
-
-                // This check assures the parent ghost is spawned. If it is not spawned or has been despawned, then ignore it
-                // for this update pass. Parenting against a half-resolved parent is worse than waiting a tick.
-                Transform parentTransform = null;
-                if (parentData.ValueRO.Parent != Entity.Null)
-                {
-                    var parentEntity = parentData.ValueRO.Parent;
-                    if (!entityManager.Exists(parentEntity) || !entityManager.HasComponent<GhostGameObjectLink>(parentEntity))
-                    {
-                        continue;
-                    }
-                    var parentGameObject = Resources.EntityIdToObject(entityManager.GetComponentData<GhostGameObjectLink>(parentEntity).AssociatedGameObject) as GameObject;
-                    if (!parentGameObject)
-                    {
-                        continue;
-                    }
-                    parentTransform = parentGameObject.transform;
-                }
+                if (!TryResolveParent(entityManager, parentData.ValueRO.Parent, out var parentTransform))
+                    continue;
 
                 // If the parent has changed, then mirror the authority instance's current parenting state
                 if (ghostGameObject.transform.parent != parentTransform)
                 {
                     LogParentChanged(ref ghostGameObject, ref parentTransform);
-
-                    // Mark this parenting event as a parent replication.
-                    parentData.ValueRW.ApplyingReplicatedParent = true;
-
-                    // Note: Why always parent local space relative?
-                    // The authority has already computed and replicated the post-parent LocalTransform. If we used the worldPositionStays
-                    // value and it is true, then it will change the pre-reparent world position/scale for one frame, causing a visible
-                    // pop/flicker when adding OR removing a parent. As such, we should always parent "local space" relative and let the
-                    // replicated transform values drive the GhostObject's transform for flicker-free parenting.
-                    try
-                    {
-                        ghostGameObject.transform.SetParent(parentTransform, worldPositionStays: false);
-                    }
-                    finally
-                    {
-                        // We always clear this flag in a finally in the event SetParent throws an exception. Otherwise, if this flag is
-                        // left set it would silently accept every later client authored change on this ghost (i.e. within GhostObject.OnParentChanged).
-                        parentData.ValueRW.ApplyingReplicatedParent = false;
-                    }
+                    ApplyParent(ref parentData.ValueRW, ghostGameObject.transform, parentTransform);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Resolves the parent ghost's transform. False while the parent ghost is not spawned, or has been despawned: parenting against
+        /// a half-resolved parent is worse than waiting a tick.
+        /// </summary>
+        internal static bool TryResolveParent(EntityManager entityManager, Entity parentEntity, out Transform parentTransform)
+        {
+            parentTransform = null;
+            if (parentEntity == Entity.Null)
+                return true;
+            if (!entityManager.Exists(parentEntity) || !entityManager.HasComponent<GhostGameObjectLink>(parentEntity))
+                return false;
+            var parentGameObject = Resources.EntityIdToObject(entityManager.GetComponentData<GhostGameObjectLink>(parentEntity).AssociatedGameObject) as GameObject;
+            if (!parentGameObject)
+                return false;
+            parentTransform = parentGameObject.transform;
+            return true;
+        }
+
+        /// <summary>
+        /// Puts the GameObject under the parent <see cref="ParentingData"/> holds, flagged so <see cref="GhostObject"/> doesn't record it as a local change.
+        /// </summary>
+        /// <remarks>
+        /// Why always parent local space relative?
+        /// The authority has already computed and replicated the post-parent LocalTransform. If we used the worldPositionStays
+        /// value and it is true, then it will change the pre-reparent world position/scale for one frame, causing a visible
+        /// pop/flicker when adding OR removing a parent. As such, we should always parent "local space" relative and let the
+        /// replicated transform values drive the GhostObject's transform for flicker-free parenting.
+        /// </remarks>
+        internal static void ApplyParent(ref ParentingData parentData, Transform ghostTransform, Transform parentTransform)
+        {
+            parentData.ApplyingReplicatedParent = true;
+            try
+            {
+                ghostTransform.SetParent(parentTransform, worldPositionStays: false);
+            }
+            finally
+            {
+                // We always clear this flag in a finally in the event SetParent throws an exception. Otherwise, if this flag is
+                // left set it would silently accept every later client authored change on this ghost (i.e. within GhostObject.OnParentChanged).
+                parentData.ApplyingReplicatedParent = false;
             }
         }
     }
