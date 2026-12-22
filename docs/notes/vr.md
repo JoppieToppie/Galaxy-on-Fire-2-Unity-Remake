@@ -98,3 +98,47 @@ On a headset, check that Options > Controls says `Eye tracking: available`, then
 saccade fallback, target selection, and the optional aim reticle. Confirm the foveation row is enabled only when the runtime
 reports display support. For the owner's Steam Frame, use SteamVR and Vulkan; the Frame documentation confirms the eye
 tracking extension, but PC-streaming availability must be checked on the actual runtime.
+
+## Steam Frame (native)
+
+The native build is the separate **Android VR (Steam Frame)** profile, generated from **Android Vulkan** by `GoF2 > Build >
+Backend Build Profiles`. It adds `GOF2_STEAM_FRAME_VR`, uses `com.joppietoppie.gof2remake.vr`, Android API 29 minimum,
+IL2CPP, ARM64 only and Vulkan only. `VrMode` starts OpenXR on launch for this profile; the phone profile keeps its Android
+OpenXR loader, features and manifest absent. `SteamFrameBuildGuard` switches the Android XR loader and settings only for the
+Frame build and disables/restores them for the phone build.
+
+The Frame Android OpenXR configuration enables the Steam Frame Controller interaction profile, Touch and Index fallback
+profiles, eye gaze (`XR_EXT_eye_gaze_interaction`), Valve foveation, refresh rate, System Info, Render Models, Display Time,
+Multiview Render Regions and Lepton Validation. All Meta Quest features are disabled. Valve's foveation feature is used for
+the Frame path; the game's optional `XRDisplaySubsystem` foveation setting is not used to add a second foveation provider.
+Unity's Foveated Rendering feature remains enabled because Valve's package validation requires the SRP foveation API as its
+backend. Render Mode is Single Pass Instanced / Multi-view and symmetric projection is required by Render Regions.
+
+The quality policy is in `SteamFrameRuntime`: 0.82 render scale, 4x MSAA, 0.85 LOD bias, 28 m shadow distance, mip limit 1
+and a 128 particle budget. Runtime pacing is uncapped with v-sync off so SteamVR owns the display cadence. Bloom, sharpening,
+radial boost blur, hyper-warp, cloak/shield full-screen copies and post-process AA/upscalers are disabled for this build;
+space dust remains a stereo-instanced material. These are conservative defaults until device measurements are available.
+
+To build, switch to the Android VR profile and build its APK to a path outside the repository. Put the Frame in Lepton
+development mode, connect ADB, and install with `adb install -r <path-to-apk>`. Launch it from the Frame; no `-vr` argument is
+needed. The package's Lepton Validation checks API level, IL2CPP, ARM64 and incompatible Meta features. Its documentation
+does not promise an OpenXR API-version restriction: it describes the supported Unity/OpenXR package versions and features,
+not a required runtime API version. The community report that on-device SteamVR may accept OpenXR 1.0 only is therefore
+unconfirmed; if this Unity/OpenXR version exposes an API-version selector, use 1.0 for the Frame profile and verify the loader
+log on hardware.
+
+The owner should measure frame time with Steam's performance overlay (if Lepton exposes it), especially in a busy fight and
+at a station. Tune the constants in `SteamFrameRuntime` as one group. Refresh-rate options should use only rates returned by
+Valve's `XR_FB_display_refresh_rate`; the default policy selects the highest rate the measured frame time can hold.
+
+Device check list:
+
+1. Enable Lepton development mode, connect ADB, and install the APK with `adb install -r`; confirm it installs beside the phone APK.
+2. Launch from the Frame and confirm VR starts automatically without a command-line flag.
+3. Check the OpenXR loader log. Test the reported API version; the 1.0-only report is community/unconfirmed, and Lepton Validation does not establish it.
+4. Check both Steam Frame controllers: sticks, triggers, grips, face buttons, menu/view, the VR pad, flight controls and the laser pointer.
+5. Check eye gaze availability, eye pointer/dwell fallback, and that eye-tracked foveation is active only while tracking is valid.
+6. Open the VR refresh-rate option and verify it lists runtime-reported rates; test the highest stable default and each lower rate.
+7. Record frame time in a busy fight and at a station with the Steam performance overlay; note CPU/GPU frame time, dropped frames and thermal throttling.
+8. Put the headset to sleep and wake it; also suspend/resume Lepton, confirming the game pauses safely and XR resumes without a stuck controller or black eye.
+9. Test store search and pilot-name entry with Lepton's system keyboard; if unavailable, verify the VR panel's own text-entry fallback.
