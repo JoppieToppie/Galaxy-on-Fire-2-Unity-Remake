@@ -5185,5 +5185,5 @@
   "mbNewNpcShip": "+ NPC艦船を新規作成",
   "mbChangeNpcShip": "ゲーム内のNPC艦船を変更",
   "mbPickNpcShip": "左側でNPC艦船を追加すると編集を開始できます。"
-  ,"pirateOutposts": "海賊前哨基地とボス", "pirateOutpostsHelp": "危険または警戒区域の軌道に、海賊前哨基地や名前付きの海賊ボスが現れます。", "pirateActivityBoard": "海賊活動ボード", "pirateActivityBoardHelp": "ミッション画面に海賊の目撃情報と賞金が表示されます。", "largeEvents": "大規模ランダムイベント", "largeEventsHelp": "ステーションの外に、艦隊戦、襲撃、輸送船団、ヴォイドの裂け目など、まれな大規模イベントが現れます。"
+  ,"pirateOutposts": "海賊前哨基地とボス", "pirateOutpostsHelp": "危険または警戒区域の軌道に、海賊前哨基地や名前付きの海賊ボスが現れます。", "pirateActivityBoard": "海賊活動ボード", "pirateActivityBoardHelp": "ミッション画面に海賊の目撃情報と賞金が表示されます。", "largeEvents": "大規模ランダムイベント", "largeEventsHelp": "ステーションの外に、艦隊戦、襲撃、輸送船団、ヴォイドの裂け目など、まれな大規模イベントが現れます。", "foldAwareLayout": "折りたたみ対応レイアウト", "foldAwareLayoutHelp": "対応端末で操作部とパネルを折り目やカメラ領域から離します。", "adaptToHeat": "発熱に適応", "adaptToHeatHelp": "端末が熱くなると描画負荷を下げ、冷えるとゆっくり戻します。", "heatAdapted": "端末を冷やすため性能を下げました。"
 }

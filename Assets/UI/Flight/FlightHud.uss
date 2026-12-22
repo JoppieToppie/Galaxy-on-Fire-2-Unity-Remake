@@ -14,6 +14,10 @@
     bottom: 0;
 }
 
+.fold-horizontal .touch-layer, .fold-horizontal .nav-buttons { top: 50%; bottom: 0; }
+.fold-horizontal .status-panel, .fold-horizontal .speed-panel, .fold-horizontal .hud-readout,
+.fold-horizontal .hints { top: 50%; }
+
 /* ---- touch controls (TouchControls: the original's images, placed in code by Globals::setCoordsSteer / setCoordsFire) ---- */
 
 .touch-layer {

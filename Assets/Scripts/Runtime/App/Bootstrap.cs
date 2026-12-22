@@ -76,6 +76,7 @@ namespace GoF2Remake
             Visuals.HyperWarpPass.Install();      // Remake, experimental: the seamless planet jump's warp (World.HyperJump)
             Visuals.PreTransformGuard.Install();  // Android Vulkan: the scene never drawn straight to the pre-rotated back buffer
             FrameGeneration.Install();            // Windows D3D12, NVIDIA: DLSS Frame Generation and Reflex (Streamline)
+            DuoHeatResponse.Install();            // iOS Duo / Android: thermal hysteresis
             HitchLogger.Install();                // development builds: frame hitches to hitches.log
             UI.ScreenshotKey.Install();           // F12: a screenshot to the pictures library
             UI.IssueReport.Install();               // keeps the last log lines for an issue report (the pause menu's)
@@ -381,6 +382,7 @@ namespace GoF2Remake
 
         /// <summary>Who holds the frame rate cap changed (FrameGeneration: Reflex's limiter took it, or gave it back).</summary>
         public static void RefreshFrameRate() => ApplyFrameRate();
+        public static void ApplyAllForDuoHeat() => ApplyAll();
 
         // ---- window ------------------------------------------------------------------------------------------
 

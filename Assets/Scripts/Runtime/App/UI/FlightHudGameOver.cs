@@ -237,7 +237,16 @@ namespace GoF2Remake.UI
             var radar = root.Q("radarEllipse");   // a 0 x 0 box at the centre: scaled around it
             if (radar != null) radar.style.scale = new Scale(new Vector3(RadarScale, RadarScale, 1f));
             ApplySafeArea(w, h, offscreen);
+            ApplyFoldAware(w, h, offscreen);
             hudLook = -1;   // again on the next frame (a rebuilt layout)
+        }
+        void ApplyFoldAware(float w, float h, bool offscreen)
+        {
+            root.EnableInClassList("fold-vertical", false);
+            root.EnableInClassList("fold-horizontal", false);
+            if (offscreen || !Settings.FoldAwareLayout) return;
+            var state = DuoPosture.Current;
+            if (state.HasDivision) root.EnableInClassList(state.HorizontalCrease ? "fold-horizontal" : "fold-vertical", true);
         }
         /// <summary>Options > Gameplay "HUD size" / "HUD opacity" (docs/UI-DESIGN.md "HUD"), applied when they change.</summary>
         void ApplyHudLook()
