@@ -4539,7 +4539,7 @@
   "mpOpenSquadClosed": "Diese Staffel sucht keine Wingmen mehr.",
   "mpOpenSquadFull": "Diese Staffel ist voll.",
   "worldGoalMilestone": "{0}: {1} % von „{2}“ geschafft.",
-  "worldGoalUncounted": "{0:N0} der {1:N0} verkauften Einheiten zählten nicht für die Operation: Nur Waren, die beim Andocken an Bord waren, zählen.",
+  "worldGoalUncounted": "Nicht alles, was du hier verkaufst, zählt für die Operation: Nur Waren, die beim Andocken an Bord waren, zählen.",
   "worldBoardWeek": "Piloten der Woche: {0}.",
   "worldOff": "Die Weltregie läuft in dieser Sitzung nicht.",
   "worldList": "Weltereignisse: {0}. Operationen: {1}.",

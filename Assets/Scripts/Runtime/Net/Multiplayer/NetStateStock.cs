@@ -185,9 +185,9 @@ namespace GoF2Remake.Multiplayer
             if (delta > 0)   // an operation's delivery goal
             {
                 NetWorld.OnSold(client, station, item, delivered);
-                if (delivered < delta && price > 0 && NetWorld.Delivers(station, item))
-                    Notify(client, string.Format(Localization.Extra("worldGoalUncounted",
-                        "{0:N0} of the {1:N0} units you sold didn't count for the operation: only goods aboard when you docked do."), delta - delivered, delta));
+                if (delivered < delta && price > 0 && NetWorld.Delivers(station, item) && NetSaleLedger.TellOnce(client))
+                    Notify(client, Localization.Extra("worldGoalUncounted",
+                        "Not all you sell here counts for the operation: only goods aboard when you docked do."));
             }
             dirtyStock.Add(station);
             if (done > 0 && Modding.ModAdvancedEconomy.At(station)?.ContainsKey(item) == true)

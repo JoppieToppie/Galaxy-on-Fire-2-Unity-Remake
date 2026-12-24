@@ -24,6 +24,9 @@ namespace GoF2Remake.Multiplayer
         {
             readonly Dictionary<int, long> aboard = new Dictionary<int, long>(), bought = new Dictionary<int, long>();
 
+            /// <summary>The pilot was told that some of what it sells doesn't count (TellOnce).</summary>
+            internal bool told;
+
             internal Visit(SaveData save)
             {
                 if (save?.cargo != null)
@@ -97,6 +100,17 @@ namespace GoF2Remake.Multiplayer
             delivered = 0;
             string account = NetProfiles.Controls(client) ? NetProfiles.AccountOf(client) : null;
             return account == null ? 0 : Of(account).Sell(item, units, out delivered);
+        }
+
+        /// <summary>Whether to tell the pilot that not all it sells counts: once a visit (a shop sells unit by unit).</summary>
+        internal static bool TellOnce(ulong client)
+        {
+            string account = NetProfiles.AccountOf(client);
+            if (account == null) return false;
+            var visit = Of(account);
+            bool first = !visit.told;
+            visit.told = true;
+            return first;
         }
 
         /// <summary>The server changed the profile's saved cargo itself (a visit without a trade yet reads it from there).</summary>

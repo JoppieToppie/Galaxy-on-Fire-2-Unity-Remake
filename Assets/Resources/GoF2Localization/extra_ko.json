@@ -4539,7 +4539,7 @@
   "mpOpenSquadClosed": "그 분대는 더 이상 윙맨을 모집하지 않습니다.",
   "mpOpenSquadFull": "그 분대는 가득 찼습니다.",
   "worldGoalMilestone": "{0}: “{2}” {1} % 달성.",
-  "worldGoalUncounted": "판매한 {1:N0}개 중 {0:N0}개는 작전에 포함되지 않았습니다: 도킹할 때 싣고 있던 물품만 인정됩니다.",
+  "worldGoalUncounted": "여기서 판매한 물품이 모두 작전에 포함되지는 않습니다: 도킹할 때 싣고 있던 물품만 인정됩니다.",
   "worldBoardWeek": "이번 주의 파일럿: {0}.",
   "worldOff": "이 세션에서는 월드 디렉터가 실행되지 않습니다.",
   "worldList": "월드 이벤트: {0}. 작전: {1}.",

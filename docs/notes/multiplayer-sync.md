@@ -165,7 +165,7 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
     alone. The units that join the stock now come out of a ledger per profile: the goods in its saved game at the first
     trade of the visit (docking uploads it), plus units bought here and what the server moved itself, each sold once.
     Only units that came with the ship count for a delivery goal (`NetWorld.OnSold`), not those bought here and sold
-    back; the pilot is told when some didn't. An upload during the visit doesn't refill it; the first one after flying
+    back; the pilot is told once a visit. An upload during the visit doesn't refill it; the first one after flying
     does. Goods a game got at the station itself since docking (a facility's output, a blueprint) are paid for but don't
     reach the stock until the next docking. The host's own sales, and servers without profiles, count as reported.
 - **Bandwidth** (2026-11-01, the user's request "reduce used bandwidth drastically"): measured with `NetTrafficMeter`

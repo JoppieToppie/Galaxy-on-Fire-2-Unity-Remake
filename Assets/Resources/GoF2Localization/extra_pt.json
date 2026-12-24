@@ -4539,7 +4539,7 @@
   "mpOpenSquadClosed": "Esse esquadrão não está mais procurando companheiros.",
   "mpOpenSquadFull": "Esse esquadrão está cheio.",
   "worldGoalMilestone": "{0}: {1} % de \"{2}\" concluído.",
-  "worldGoalUncounted": "{0:N0} das {1:N0} unidades vendidas não contaram para a operação: só contam as mercadorias que estavam a bordo ao atracar.",
+  "worldGoalUncounted": "Nem tudo o que você vende aqui conta para a operação: só contam as mercadorias que estavam a bordo ao atracar.",
   "worldBoardWeek": "Pilotos da semana: {0}.",
   "worldOff": "O diretor do mundo não está ativo nesta sessão.",
   "worldList": "Eventos mundiais: {0}. Operações: {1}.",

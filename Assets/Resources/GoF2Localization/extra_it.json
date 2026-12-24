@@ -4539,7 +4539,7 @@
   "mpOpenSquadClosed": "Quella squadriglia non cerca più gregari.",
   "mpOpenSquadFull": "Quella squadriglia è al completo.",
   "worldGoalMilestone": "{0}: {1} % di \"{2}\" completato.",
-  "worldGoalUncounted": "{0:N0} delle {1:N0} unità vendute non sono state contate per l'operazione: contano solo le merci a bordo al momento dell'attracco.",
+  "worldGoalUncounted": "Non tutto ciò che vendi qui conta per l'operazione: contano solo le merci a bordo al momento dell'attracco.",
   "worldBoardWeek": "Piloti della settimana: {0}.",
   "worldOff": "Il direttore globale non è attivo in questa sessione.",
   "worldList": "Eventi globali: {0}. Operazioni: {1}.",

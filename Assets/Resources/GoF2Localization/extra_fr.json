@@ -4539,7 +4539,7 @@
   "mpOpenSquadClosed": "Cet escadron ne cherche plus d'ailiers.",
   "mpOpenSquadFull": "Cet escadron est complet.",
   "worldGoalMilestone": "{0} : {1} % de « {2} » accompli.",
-  "worldGoalUncounted": "{0:N0} des {1:N0} unités vendues n'ont pas compté pour l'opération : seules comptent les marchandises à bord lors de l'amarrage.",
+  "worldGoalUncounted": "Tout ce que tu vends ici ne compte pas pour l'opération : seules comptent les marchandises à bord lors de l'amarrage.",
   "worldBoardWeek": "Pilotes de la semaine : {0}.",
   "worldOff": "Le directeur du monde ne tourne pas dans cette session.",
   "worldList": "Événements mondiaux : {0}. Opérations : {1}.",

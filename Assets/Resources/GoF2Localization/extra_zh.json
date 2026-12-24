@@ -4539,7 +4539,7 @@
   "mpOpenSquadClosed": "该小队已不再招募僚机。",
   "mpOpenSquadFull": "该小队已满。",
   "worldGoalMilestone": "{0}：“{2}”已完成 {1} %。",
-  "worldGoalUncounted": "你出售的{1:N0}个单位中有{0:N0}个未计入行动：只计算停靠时船上的货物。",
+  "worldGoalUncounted": "你在这里出售的货物并非全部计入行动：只计算停靠时船上的货物。",
   "worldBoardWeek": "本周飞行员：{0}。",
   "worldOff": "世界导演在此会话中未运行。",
   "worldList": "世界事件：{0}。行动：{1}。",

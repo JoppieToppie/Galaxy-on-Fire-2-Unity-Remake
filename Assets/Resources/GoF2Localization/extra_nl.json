@@ -4539,7 +4539,7 @@
   "mpOpenSquadClosed": "Dat eskader zoekt geen wingmen meer.",
   "mpOpenSquadFull": "Dat eskader is vol.",
   "worldGoalMilestone": "{0}: {1} % van “{2}” klaar.",
-  "worldGoalUncounted": "{0:N0} van de {1:N0} verkochte eenheden telden niet mee voor de operatie: alleen goederen die bij het aandokken aan boord waren tellen.",
+  "worldGoalUncounted": "Niet alles wat je hier verkoopt telt mee voor de operatie: alleen goederen die bij het aandokken aan boord waren tellen.",
   "worldBoardWeek": "Piloten van de week: {0}.",
   "worldOff": "De wereldregie draait niet in deze sessie.",
   "worldList": "Wereldgebeurtenissen: {0}. Operaties: {1}.",

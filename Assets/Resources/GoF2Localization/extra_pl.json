@@ -4539,7 +4539,7 @@
   "mpOpenSquadClosed": "Ta eskadra już nie szuka skrzydłowych.",
   "mpOpenSquadFull": "Ta eskadra jest pełna.",
   "worldGoalMilestone": "{0}: wykonano {1} % celu \"{2}\".",
-  "worldGoalUncounted": "{0:N0} z {1:N0} sprzedanych jednostek nie zaliczono do operacji: liczą się tylko towary, które były na pokładzie przy dokowaniu.",
+  "worldGoalUncounted": "Nie wszystko, co tu sprzedajesz, zalicza się do operacji: liczą się tylko towary, które były na pokładzie przy dokowaniu.",
   "worldBoardWeek": "Piloci tygodnia: {0}.",
   "worldOff": "Reżyser świata nie działa w tej sesji.",
   "worldList": "Wydarzenia świata: {0}. Operacje: {1}.",
