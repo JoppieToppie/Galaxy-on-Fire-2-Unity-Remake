@@ -3160,7 +3160,7 @@
  "invertDrillHelp": "Keert de beweging van de boor in het mijnspel om.",
  "gyroSteeringHelp": "Kantel de controller om te sturen: voor- en achterover om te stampen, opzij als een stuur om te draaien. Rechtzetten centreert hem opnieuw.",
  "gyroSensitivityHelp": "Hoe sterk kantelen van de controller het schip laat draaien.",
- "mouseSteeringHelp": "De muis bestuurt het schip. Uit: de cursor klikt op de knoppen op het scherm. M of de middelste muisknop schakelt het tijdens het vliegen.",
+ "mouseSteeringHelp": "De muis bestuurt het schip. Uit: de cursor klikt op de knoppen op het scherm. M of de middelste muisknop schakelt het tijdens het vliegen. In de originele vluchtstijl volgt het richtkruis de muis en toont de stip waar het schip heen wijst.",
  "vrGrabControlsHelp": "Pak de stuurknuppel en gashendel in de cockpit met de grijpknoppen. Uit: de controllers werken als een gamepad.",
  "deadzoneHelp": "Hoe ver een controllerstick moet bewegen voor het telt, zodat een versleten stick niet wegdrijft.",
  "launchCameraHelp": "Een camera ziet je schip voorbijvliegen bij vertrek of aankomst. Uit: meteen de volgcamera.",

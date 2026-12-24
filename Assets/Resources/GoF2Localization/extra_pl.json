@@ -3160,7 +3160,7 @@
  "invertDrillHelp": "Odwraca ruch wiertła w minigrze wydobywczej.",
  "gyroSteeringHelp": "Przechylaj kontroler, aby sterować: przód i tył to pochylenie, na boki jak kierownica to skręt. Wyrównanie go centruje.",
  "gyroSensitivityHelp": "Jak mocno przechylenie kontrolera obraca statek.",
- "mouseSteeringHelp": "Mysz steruje statkiem. Wyłączone: kursor klika przyciski na ekranie. M lub środkowy przycisk myszy przełącza to w locie.",
+ "mouseSteeringHelp": "Mysz steruje statkiem. Wyłączone: kursor klika przyciski na ekranie. M lub środkowy przycisk myszy przełącza to w locie. W oryginalnym stylu lotu celownik podąża za myszą, a kropka pokazuje, dokąd skierowany jest statek.",
  "vrGrabControlsHelp": "Chwytaj drążek i przepustnicę w kokpicie przyciskami chwytu. Wyłączone: kontrolery działają jak gamepad.",
  "deadzoneHelp": "Jak daleko musi wychylić się drążek kontrolera, zanim to się liczy, by zużyty drążek nie dryfował.",
  "launchCameraHelp": "Kamera patrzy, jak twój statek przelatuje przy starcie lub przylocie. Wyłączone: od razu kamera pościgowa.",

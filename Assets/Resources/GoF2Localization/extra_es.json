@@ -3160,7 +3160,7 @@
  "invertDrillHelp": "Invierte el movimiento del taladro en el minijuego de minería.",
  "gyroSteeringHelp": "Inclina el mando para pilotar: adelante y atrás para cabecear, de lado como un volante para girar. Nivelar lo recentra.",
  "gyroSensitivityHelp": "Cuánto gira la nave al inclinar el mando.",
- "mouseSteeringHelp": "El ratón dirige la nave. Desactivado: el cursor pulsa los botones en pantalla. M o el botón central lo cambia en vuelo.",
+ "mouseSteeringHelp": "El ratón dirige la nave. Desactivado: el cursor pulsa los botones en pantalla. M o el botón central lo cambia en vuelo. En el vuelo original, la retícula sigue al ratón y el punto indica hacia dónde apunta la nave.",
  "vrGrabControlsHelp": "Agarra la palanca y el acelerador de la cabina con los gatillos de agarre. Desactivado: los mandos funcionan como un gamepad.",
  "deadzoneHelp": "Cuánto debe moverse un stick del mando antes de contar, para que uno gastado no derive.",
  "launchCameraHelp": "Una cámara ve pasar tu nave al despegar o llegar. Desactivado: directo a la cámara de persecución.",

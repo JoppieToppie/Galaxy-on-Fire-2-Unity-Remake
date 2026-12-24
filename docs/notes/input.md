@@ -389,8 +389,16 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   sensitivity 2.7) steers like the stick; remake: a round dead zone around the centre (Options > Controls "Mouse
   steering dead zone", `Settings.MouseDeadzone`, 0-30 % of the vertical range, default 8 %; the original has none) where
   the ship flies straight, the steering rescaled from 0 at its edge to full at the limit
-  (`ShipController.ReadMouseSteer`, `MouseInDeadzone`); a small dot marks the offset once it leaves the dead zone (one
-  crosshair only). Remake: "Mouse sensitivity" (`Settings.MouseSensitivity`, 0.1-3, default 1, `Settings.MouseMove`)
+  (`ShipController.ReadMouseSteer`, `MouseInDeadzone`). In Original flight the mouse carries the crosshair itself, as in
+  the original (`PlayerEgo::update` writes `crosshairPos` = the screen centre + the offset, `PlayerEgo::draw` draws it
+  there; a player's report 2026-12-24: the remake left it on the nose and moved a dot): `MouseCrosshairActive`,
+  `CrosshairWorldPoint`, used by the HUD (`UpdateCrosshair`, with the throttle gauge and the lock ring) and the lock boxes
+  of ships, crates, asteroids and landmarks (`Radar::draw` reads `crosshairPos`). The guns keep firing along the nose
+  (`crosshairShootPos`, computed but never drawn in the original); remake: the small dot marks it once it is apart from
+  the crosshair (`FlightHud.UpdateNoseDot`). The autopilot, computer control, free look and the turret view keep the nose
+  or the gun; beam weapons' own aim keeps the nose. Free and Chorus flight keep the virtual joystick, whose dot marks the
+  offset; Mouse aim has its own reticle. Test: `MouseCrosshairFlightTests` (play mode). Remake: "Mouse sensitivity"
+  (`Settings.MouseSensitivity`, 0.1-3, default 1, `Settings.MouseMove`)
   scales the mouse's movement for the steering, free flight's virtual stick, the mining drill and free look. The
   original's Sensitivity doesn't apply to the mouse (the fixed 2.7 above), and its PC cursor moved at the system's
   pointer speed; the Input System reads the raw counts, so a high-DPI mouse reached full deflection on a flick and

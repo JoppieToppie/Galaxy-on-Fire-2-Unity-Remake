@@ -3160,7 +3160,7 @@
  "invertDrillHelp": "Inverse le mouvement de la foreuse dans le mini-jeu de minage.",
  "gyroSteeringHelp": "Inclinez la manette pour piloter : avant et arrière pour le tangage, sur le côté comme un volant pour tourner. Stabiliser la recentre.",
  "gyroSensitivityHelp": "La force avec laquelle l'inclinaison de la manette fait tourner le vaisseau.",
- "mouseSteeringHelp": "La souris pilote le vaisseau. Désactivé : le curseur clique sur les boutons à l'écran. M ou le bouton du milieu bascule en vol.",
+ "mouseSteeringHelp": "La souris pilote le vaisseau. Désactivé : le curseur clique sur les boutons à l'écran. M ou le bouton du milieu bascule en vol. En vol original, le réticule suit la souris et le point indique où pointe le vaisseau.",
  "vrGrabControlsHelp": "Saisissez le manche et la manette des gaz du cockpit avec les gâchettes de prise. Désactivé : les manettes fonctionnent comme un gamepad.",
  "deadzoneHelp": "La course d'un stick de manette avant qu'elle compte, pour qu'un stick usé ne dérive pas.",
  "launchCameraHelp": "Une caméra regarde votre vaisseau passer au décollage ou à l'arrivée. Désactivé : directement la caméra de poursuite.",

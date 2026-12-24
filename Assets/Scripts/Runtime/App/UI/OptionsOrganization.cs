@@ -175,7 +175,7 @@ namespace GoF2Remake.UI
             {
                 (OptionSection.ControlsFlight, new[] { "flightStyle", "remakeFreeLook", "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "cockpitInCycle" }),
                 (OptionSection.ControlsInvert, new[] { "invert", "invertYaw", "invertDrillY", "invertDrillX", "invertTurretY", "invertTurretX", "invertOrbitY", "invertOrbitX" }),
-                (OptionSection.ControlsMouse, new[] { "mouseSteering", "mouseSensitivity", "mouseDeadzone" }),
+                (OptionSection.ControlsMouse, new[] { "mouseSteering", "mouseAim", "mouseSensitivity", "mouseDeadzone" }),
                 // (the vibration with what vibrates: the controller, on a phone or tablet the device itself)
                 (OptionSection.ControlsController, UnityEngine.Application.isMobilePlatform
                     ? new[] { "deadzone", "gyroSteering", "gyroSensitivity", "padGlyphs", "nintendoLayout" }

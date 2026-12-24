@@ -3160,7 +3160,7 @@
  "invertDrillHelp": "Inverte o movimento da broca no minijogo de mineração.",
  "gyroSteeringHelp": "Incline o controle para pilotar: frente e trás para arfagem, de lado como um volante para virar. Nivelar o recentraliza.",
  "gyroSensitivityHelp": "O quanto inclinar o controle faz a nave virar.",
- "mouseSteeringHelp": "O mouse pilota a nave. Desligado: o cursor clica nos botões da tela. M ou o botão do meio alterna em voo.",
+ "mouseSteeringHelp": "O mouse pilota a nave. Desligado: o cursor clica nos botões da tela. M ou o botão do meio alterna em voo. No voo original, a mira segue o mouse e o ponto mostra para onde a nave aponta.",
  "vrGrabControlsHelp": "Segure o manche e o acelerador da cabine com os botões de pegada. Desligado: os controles funcionam como um gamepad.",
  "deadzoneHelp": "O quanto um analógico precisa se mover antes de contar, para um analógico gasto não derivar.",
  "launchCameraHelp": "Uma câmera vê sua nave passar ao decolar ou chegar. Desligado: direto para a câmera de perseguição.",

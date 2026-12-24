@@ -193,6 +193,11 @@ namespace GoF2Remake.UI
             var aim = turretView ? viewTurret.GunPosition + viewTurret.AimForward * CrosshairDistanceMeters
                 : centered ? cam.ViewportToWorldPoint(new Vector3(.5f, .5f, Mathf.Max(1f, cam.nearClipPlane + 1f)))
                 : CombatRadar.ShipCrosshairWorldPoint(ship.transform, offset);
+            // PlayerEgo::draw: with the mouse steering the crosshair is where the mouse is; the dot marks the nose instead.
+            var nose = aim;
+            bool mouseCrosshair = !turretView && !centered && ship.MouseCrosshairActive;
+            if (mouseCrosshair) aim = ship.CrosshairWorldPoint(cam, nose);
+            UpdateNoseDot(cam, mouseCrosshair, nose, aim);
             UpdateViewAim();
             bool collector = turretView && viewTurret.IsCollector;
             crosshair.EnableInClassList("crosshair--plasma", collector);

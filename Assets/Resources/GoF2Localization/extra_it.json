@@ -3160,7 +3160,7 @@
  "invertDrillHelp": "Inverte il movimento della trivella nel minigioco di estrazione.",
  "gyroSteeringHelp": "Inclina il controller per pilotare: avanti e indietro per il beccheggio, di lato come un volante per virare. Livellare lo ricentra.",
  "gyroSensitivityHelp": "Quanto l'inclinazione del controller fa virare la nave.",
- "mouseSteeringHelp": "Il mouse pilota la nave. Disattivato: il cursore clicca i pulsanti sullo schermo. M o il tasto centrale lo cambia in volo.",
+ "mouseSteeringHelp": "Il mouse pilota la nave. Disattivato: il cursore clicca i pulsanti sullo schermo. M o il tasto centrale lo cambia in volo. Nel volo originale il reticolo segue il mouse e il punto mostra dove punta la nave.",
  "vrGrabControlsHelp": "Afferra cloche e manetta della cabina con i grilletti di presa. Disattivato: i controller funzionano come un gamepad.",
  "deadzoneHelp": "Quanto deve muoversi una levetta prima che conti, così una levetta usurata non scivola.",
  "launchCameraHelp": "Una telecamera guarda la tua nave passare al decollo o all'arrivo. Disattivato: subito la telecamera d'inseguimento.",

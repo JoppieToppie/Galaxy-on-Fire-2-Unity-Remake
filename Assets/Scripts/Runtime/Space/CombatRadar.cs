@@ -459,6 +459,8 @@ namespace GoF2Remake.Flight
                 bool cameraTargeting = GoF2Remake.Modding.ModShipView.FreeLookTargeting(db?.Ship(Session.ShipIndex), Settings.RemakeFreeLook);
                 var offset = Modding.ModShipView.CrosshairOffset(db?.Ship(Session.ShipIndex), freeLook != null && freeLook.FirstPersonActive);
                 var c = LockCrosshairPoint(cam, transform, cameraTargeting && freeLook != null && freeLook.FreeLookActive, offset);
+                // Mouse steering carries the crosshair, and the lock box with it (Radar::draw reads PlayerEgo::crosshairPos).
+                if (ship != null && ship.MouseCrosshairActive) c = cam.WorldToScreenPoint(ship.CrosshairWorldPoint(cam, Vector3.zero));
                 bool eyeTargeting = GoF2Remake.Data.Settings.VrTargetWithEyes && GoF2Remake.Data.VrFlags.Enabled
                                     && GoF2Remake.Data.VrFlags.GazeTracked;
                 if (eyeTargeting)

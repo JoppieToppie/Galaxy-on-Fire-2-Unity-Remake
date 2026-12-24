@@ -274,6 +274,25 @@ namespace GoF2Remake.Flight
         /// <summary>The crosshair's offset from the screen centre (screen pixels, x right, y up).</summary>
         public Vector2 MouseOffset { get; private set; }
 
+        /// <summary>The mouse carries the crosshair itself (PlayerEgo::update writes crosshairPos = the screen centre + the
+        /// offset, and Radar::draw centres its lock boxes on it): Original flight under mouse steering. Free and Chorus flight
+        /// have their own virtual joystick with a dot, mouse aim its own reticle; on the autopilot, under computer control and
+        /// in the turret view the crosshair stays on the nose or the gun.</summary>
+        public bool MouseCrosshairActive => mouseSteering && useBuiltInInput && !tiltMode && !Data.VrFlags.Enabled && !FreeFlightActive
+                                            && !MouseAimStyle && !ViewAimStyle && autopilotTarget == null && !steeringLocked
+                                            && !externalControl && !inputLocked;
+
+        /// <summary>The crosshair's world point: under the mouse while it carries the crosshair, else 'nose' (the caller's
+        /// point on the ship's aim line). The guns keep firing along the nose (crosshairShootPos).</summary>
+        public Vector3 CrosshairWorldPoint(Camera cam, Vector3 nose) =>
+            cam != null && MouseCrosshairActive ? MouseCrosshairPoint(cam, MouseOffset, Modding.ModShipView.CrosshairMeters) : nose;
+
+        internal static Vector3 MouseCrosshairPoint(Camera cam, Vector2 offset, float meters)
+        {
+            var c = cam.pixelRect.center;
+            return cam.ScreenToWorldPoint(new Vector3(c.x + offset.x, c.y + offset.y, meters));
+        }
+
         /// <summary>Mouse steering's virtual stick back to the centre (the Liberator starts and ends straight).</summary>
         public void CenterMouse() => MouseOffset = Vector2.zero;
         /// <summary>Remake: the mouse offset is inside the steering dead zone (Settings.MouseDeadzone): no turning.</summary>

@@ -539,7 +539,7 @@ namespace GoF2Remake.UI
             ["invertTurretX"] = ("invertTurretHelp", "Reverses the aim of a turret you steer yourself. Until you change it, it follows the flight's invert option."),
             ["gyroSteering"] = ("gyroSteeringHelp", "Tilt the controller to steer: forward and back to pitch, sideways like a wheel to turn. Level out re-centres it."),
             ["gyroSensitivity"] = ("gyroSensitivityHelp", "How strongly tilting the controller turns the ship."),
-            ["mouseSteering"] = ("mouseSteeringHelp", "The mouse steers the ship. Off: the cursor clicks the on-screen buttons. M or the middle mouse button switches it in flight."),
+            ["mouseSteering"] = ("mouseSteeringHelp", "The mouse steers the ship. Off: the cursor clicks the on-screen buttons. M or the middle mouse button switches it in flight. In Original flight the crosshair follows the mouse and the dot shows where the ship points."),
             ["vrGrabControls"] = ("vrGrabControlsHelp", "Grab the cockpit's stick and throttle with the controllers' grips. Off: the controllers work like a gamepad."),
             ["vrStickDeadzone"] = ("vrStickDeadzoneHelp", "A small centre zone stops an unsteady thumbstick from turning the ship."),
             ["vrStickExponent"] = ("vrStickExponentHelp", "Higher values soften small movements while keeping full deflection at the edge."),

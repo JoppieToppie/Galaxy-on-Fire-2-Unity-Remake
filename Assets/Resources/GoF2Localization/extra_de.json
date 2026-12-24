@@ -3160,7 +3160,7 @@
  "invertDrillHelp": "Kehrt die Bewegung des Bohrers im Bergbauspiel um.",
  "gyroSteeringHelp": "Neige den Controller zum Steuern: vor und zurück zum Nicken, seitlich wie ein Lenkrad zum Drehen. Ausrichten zentriert ihn neu.",
  "gyroSensitivityHelp": "Wie stark das Neigen des Controllers das Schiff dreht.",
- "mouseSteeringHelp": "Die Maus steuert das Schiff. Aus: Der Mauszeiger klickt die Knöpfe auf dem Bildschirm. M oder die mittlere Maustaste schaltet es im Flug um.",
+ "mouseSteeringHelp": "Die Maus steuert das Schiff. Aus: Der Mauszeiger klickt die Knöpfe auf dem Bildschirm. M oder die mittlere Maustaste schaltet es im Flug um. Im Originalflug folgt das Fadenkreuz der Maus und der Punkt zeigt, wohin das Schiff zielt.",
  "vrGrabControlsHelp": "Greife Steuerknüppel und Schubhebel im Cockpit mit den Griff-Tasten. Aus: Die Controller arbeiten wie ein Gamepad.",
  "deadzoneHelp": "Wie weit sich ein Controller-Stick bewegen muss, bevor es zählt, damit ein abgenutzter Stick nicht driftet.",
  "launchCameraHelp": "Eine Kamera sieht deinem Schiff beim Start oder bei der Ankunft beim Vorbeifliegen zu. Aus: direkt zur Verfolgerkamera.",

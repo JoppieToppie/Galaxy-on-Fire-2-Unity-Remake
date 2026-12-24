@@ -14,11 +14,12 @@ namespace GoF2Remake.UI
 {
     public partial class FlightHud
     {
-        /// <summary>Globals::mouseCursorActivated: with the option on, the keyboard and mouse in use and the ship flyable, the
-        /// cursor is captured and the mouse steers (ShipController.mouseSteering); a ring marks the mouse crosshair
-        /// (PlayerEgo+0x94, the centre + the offset), the normal crosshair keeps showing the aim (+0xa0).</summary>
         /// <summary>A line on the HUD's message plate (single player's event notices, EventHost).</summary>
         public bool ShowMessage(string text) => miningView != null && miningView.ShowMessage(text);
+        /// <summary>Globals::mouseCursorActivated: with the option on, the keyboard and mouse in use and the ship flyable, the
+        /// cursor is captured and the mouse steers (ShipController.mouseSteering). In Original flight the mouse carries the
+        /// crosshair (PlayerEgo+0x94, the centre + the offset; UpdateCrosshair) and the dot marks the nose, where the guns
+        /// fire (+0xa0, which the original never draws); in Free and Chorus flight the dot is the virtual joystick's.</summary>
         void UpdateMouseSteering()
         {
             if (ship == null || level == null) return;
@@ -64,15 +65,30 @@ namespace GoF2Remake.UI
                 safeArea.Add(mouseReticle);
             }
             if (mouseReticle == null) return;
+            mouseReticle.EnableInClassList("mouse-reticle--nose", ship.MouseCrosshairActive);
+            if (ship.MouseCrosshairActive) { UpdateStickRing(false, 0f); return; }   // the dot is the nose's (UpdateNoseDot)
             UpdateStickRing(on && ship.Model.FreeFlight, ship.MouseOffset.magnitude / Mathf.Max(1f, Screen.height * ShipController.StickRadius));
             // Only once the mouse steers away from the centre (beyond ~4 % of the half screen height and the dead zone).
             bool show = on && !ship.MouseInDeadzone && ship.MouseOffset.magnitude > Screen.height * 0.02f;
             mouseReticle.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             if (!show || root.panel == null) return;
             var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) + ship.MouseOffset;
-            var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(centre.x, Screen.height - centre.y));
+            PlaceMouseReticle(RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(centre.x, Screen.height - centre.y)));
+        }
+        void PlaceMouseReticle(Vector2 p)
+        {
             var parent = mouseReticle.parent.worldBound;
             mouseReticle.style.translate = new Translate(p.x - parent.x, p.y - parent.y);
+        }
+        /// <summary>Remake: while the mouse carries the crosshair a dot shows where the ship points and its guns fire, once the
+        /// two are apart (~2 % of the screen height); the original draws only the crosshair.</summary>
+        void UpdateNoseDot(Camera cam, bool on, Vector3 nose, Vector3 aim)
+        {
+            if (!on || mouseReticle == null || mouseReticle.panel == null) return;
+            Vector3 n = cam.WorldToScreenPoint(nose), a = cam.WorldToScreenPoint(aim);
+            bool show = n.z > 0f && ((Vector2)(n - a)).magnitude > Screen.height * 0.02f;
+            mouseReticle.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (show) PlaceMouseReticle(RuntimePanelUtils.CameraTransformWorldToPanel(mouseReticle.panel, nose, cam));
         }
         /// <summary>Free flight's mouse: a faint circle round the centre, the virtual joystick's reach
         /// (ShipController.StickRadius); it fades in as the aim dot nears it ('reach': the dot's offset of the radius, from

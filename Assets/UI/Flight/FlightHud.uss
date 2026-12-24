@@ -1847,8 +1847,9 @@
 }
 
 
-/* The mouse steering point (PlayerEgo+0x94): a small dot at the screen centre + the mouse offset, not a second
-   crosshair; hidden near the centre, where it would sit on the ship's crosshair. */
+/* Mouse steering's small dot. Original flight: the ship's nose, where the guns fire, while the mouse carries the
+   crosshair (FlightHud.UpdateNoseDot). Free and Chorus flight: the virtual joystick's point, the screen centre + the mouse
+   offset. Hidden while it would sit on the crosshair. */
 .mouse-reticle {
     display: none;
     position: absolute;
@@ -1858,6 +1859,18 @@
     margin-top: -4px;
     border-radius: 4px;
     background-color: rgba(120, 220, 255, 0.6);
+}
+
+/* The nose's: the only sign of where the guns fire then, so larger, brighter and outlined. */
+.mouse-reticle--nose {
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    margin-top: -7px;
+    border-radius: 7px;
+    border-width: 2px;
+    border-color: rgba(4, 10, 18, 0.7);
+    background-color: rgba(160, 235, 255, 0.95);
 }
 
 /* Remake, free flight (FlightStyles.Free): the mouse's virtual joystick reach, a faint circle round the centre. */
