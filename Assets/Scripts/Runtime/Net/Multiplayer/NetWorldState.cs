@@ -95,6 +95,18 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Market orders (NetMarket).</summary>
         public List<MarketOrder> market = new List<MarketOrder>();
         public int marketSerial;
+        /// <summary>Counts the market's commits (MarketTarget): a journal replayed after a crash is applied once.</summary>
+        public long marketCommits;
+    }
+
+    /// <summary>The player market after an order was listed, bought from or taken back: in the same journal as the saved games'
+    /// goods and credits (NetPlayerStations.CommitTransfer), so a crash can't leave one without the other.</summary>
+    [Serializable]
+    public class MarketTarget
+    {
+        public long commits;
+        public int serial;
+        public List<MarketOrder> orders = new List<MarketOrder>();
     }
 
     /// <summary>A sell order at a station (NetMarket): the goods are the server's until bought or cancelled.</summary>

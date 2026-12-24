@@ -333,6 +333,7 @@ namespace GoF2Remake.Multiplayer
                 return "Could not save device link. Try again.";
             }
             links.Remove(code);
+            NetTrade.SettleBeforeSave(login.client);   // a payment asked of the old profile doesn't settle on the new one
             if (login.controller) Demote(login);
             if (remove) FinishDeletion(own.id);
             login.account = target;

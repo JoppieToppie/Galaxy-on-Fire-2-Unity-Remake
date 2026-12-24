@@ -263,11 +263,12 @@ Research behind it: Elite Dangerous (Pilots Federation ranks, engineers, communi
   - **Market orders** (`NetWorldMarket.cs`, `/market [sell <item> <amount> <price each> | buy <number> [amount] |
     cancel <number> | all]`, docked): sell orders kept in `WorldSave.market`; the goods and credits move through the
     trades' payment step (`NetState.TradePay` / `TradeDeliver` with ids from `NetWorld.MarketIdBase`; `NetTrade.Paid`
-    hands those to `MarketPaid`; a late payment goes back). With profiles the goods and credits move in the saved game in
+    hands those to `MarketPaid`; a late payment goes back). With profiles the goods and credits move in the saved games in
     one journalled commit (`NetWorld.Settle`, 2026-12-24; the paying game uploads just before it answers), so goods the
-    saved game hasn't can't be listed, and `world.json` is written at once with each order. The seller is paid 95 %
-    through `Pay` (offline: when they next come), the 5 % a money sink; ten orders a seller; a purchase holds its
-    units while the buyer's game pays (20 s).
+    saved game hasn't can't be listed. The orders are in the same journal (`MarketTarget`: the market after the commit;
+    `WorldSave.marketCommits` makes a replay after a crash count once and leaves the rest of world.json alone). The
+    seller gets 95 % in the buyer's commit, online or not (one without a saved game through `Pay`), the 5 % a money sink;
+    ten orders a seller; a purchase holds its units while the buyer's game pays (20 s). Tests: `ServerSettlementTests`.
 - **On screen**: `WorldBanner` (the flight HUD's top: the next / running battle with its kills; the station: also the
   operation's goal and the victory bonus), the star map's marks (`StarMapOverlay.WorldMark`: an orange ⚔ at a battle,
   a blue ★ at the operation's station), rank-ups.

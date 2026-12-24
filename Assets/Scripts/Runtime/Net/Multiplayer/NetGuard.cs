@@ -31,6 +31,7 @@ namespace GoF2Remake.Multiplayer
         public static float MaxDamage => NetGame.DebugAllowed ? 1e8f : 1e6f;
 
         static HashSet<int> stations;
+        static bool listing;   // Station is reading the list
 
         /// <summary>Clear the station index cache after player stations are appended to the live database.</summary>
         internal static void RefreshStations() => stations = null;
@@ -57,10 +58,17 @@ namespace GoF2Remake.Multiplayer
         {
             if (stations == null)
             {
-                // (Filled before it is kept: loading Db for a persistent world calls RefreshStations.)
-                var known = new HashSet<int>();
-                foreach (var s in NetGame.Db.Stations) known.Add(s.index);
-                stations = known;
+                // (Filled before it is kept: loading Db for a persistent world calls RefreshStations. A mod's "database"
+                // handler asking in the middle of that load gets no, not another load.)
+                if (listing) return false;
+                listing = true;
+                try
+                {
+                    var known = new HashSet<int>();
+                    foreach (var s in NetGame.Db.Stations) known.Add(s.index);
+                    stations = known;
+                }
+                finally { listing = false; }
             }
             return stations.Contains(station);
         }

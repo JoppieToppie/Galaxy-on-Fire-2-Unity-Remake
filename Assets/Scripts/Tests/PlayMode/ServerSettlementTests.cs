@@ -124,16 +124,122 @@ namespace GoF2Remake.Tests
             Session.Cargo.Clear();
             Shop.AddToCargo(Gold, 5);
             Session.Credits = 500;
-            Assert.IsFalse(NetWorld.Settle(host, account, Gold, -6, 0), "more than aboard");
-            Assert.IsTrue(NetWorld.Settle(host, account, Gold, -5, 0));
-            Assert.AreEqual(0, Shop.CargoOf(Gold));
-            Assert.IsFalse(NetWorld.Settle(host, account, Gold, 5, -501), "more than the wallet");
-            Assert.AreEqual(0, Shop.CargoOf(Gold), "nothing for nothing");
-            Assert.IsTrue(NetWorld.Settle(host, account, Gold, 5, -400));
-            Assert.AreEqual(5, Shop.CargoOf(Gold));
-            Assert.AreEqual(100, Session.Credits);
+            var order = new MarketOrder { station = 78, item = Gold, amount = 6, price = 100, key = account, name = "Tester" };
+            Assert.IsFalse(NetWorld.ListOrder(host, account, order), "more than aboard");
+            Assert.AreEqual(0, NetWorld.Market.Count);
+            order.amount = 5;
             Session.Unsaleable.Add(Gold);
-            Assert.IsFalse(NetWorld.Settle(host, account, Gold, -1, 0), "a story item");
+            Assert.IsFalse(NetWorld.ListOrder(host, account, order), "a story item");
+            Session.Unsaleable.Remove(Gold);
+            Assert.IsFalse(NetWorld.ListOrder(host, Bob, order), "a profile this connection doesn't play");
+            Assert.IsTrue(NetWorld.ListOrder(host, account, order));
+            Assert.AreEqual(0, Shop.CargoOf(Gold));
+            Assert.AreEqual(1, SavedWorld().market.Count, "listed on disk with the goods");
+            Assert.IsTrue(NetWorld.TakeBack(host, account, order));
+            Assert.AreEqual(5, Shop.CargoOf(Gold));
+            Assert.AreEqual(0, SavedWorld().market.Count);
+            NetGame.ShutdownNow();
+            yield return Run(1f);
+        }
+
+        static WorldSave SavedWorld() => JsonUtility.FromJson<WorldSave>(File.ReadAllText(Path.Combine(NetProfiles.Folder, "world.json")));
+
+        /// <summary>A purchase: the goods, the price, the rest of the order and the seller's pay in one commit.</summary>
+        [UnityTest]
+        public IEnumerator APurchasePaysTheSellerInTheSameCommit()
+        {
+            yield return Host();
+            ulong host = NetGame.LocalId;
+            string account = NetProfiles.AccountOf(host);
+            Session.Cargo.Clear();
+            Session.Credits = 1000;
+            Pilot(Bob, 200);
+            NetWorld.ApplyMarket(new MarketTarget
+            {
+                commits = 1, serial = 7,
+                orders = { new MarketOrder { id = 7, station = 78, item = Gold, amount = 5, price = 100, key = Bob, name = "Bob" } },
+            });
+            var order = NetWorld.Market[0];
+            Assert.IsFalse(NetWorld.Buy(host, account, order, 5, 1001, out _), "more than the wallet");
+            Holds(Bob, 200, 0, 0);
+            Assert.IsTrue(NetWorld.Buy(host, account, order, 2, 200, out bool paid));
+            Assert.IsTrue(paid);
+            Holds(Bob, 390, 0, 0);
+            Assert.AreEqual(2, Shop.CargoOf(Gold));
+            Assert.AreEqual(800, Session.Credits);
+            Assert.AreSame(order, NetWorld.Market[0], "payments under way hold on to it");
+            Assert.AreEqual(3, order.amount);
+            Assert.AreEqual(3, SavedWorld().market[0].amount);
+            Assert.IsTrue(NetWorld.Buy(host, account, order, 3, 300, out _));
+            Assert.AreEqual(0, NetWorld.Market.Count);
+            NetGame.ShutdownNow();
+            yield return Run(1f);
+        }
+
+        /// <summary>The commit stands but a file can't be written yet: the host's running game has moved, what it does until
+        /// the retry stays, and the retry finishes the rest.</summary>
+        [UnityTest]
+        public IEnumerator APendingCommitKeepsWhatTheHostDidSince()
+        {
+            yield return Host();
+            ulong host = NetGame.LocalId;
+            string account = NetProfiles.AccountOf(host);
+            Session.Cargo.Clear();
+            Shop.AddToCargo(Gold, 5);
+            Session.Credits = 500;
+            string world = Path.Combine(NetProfiles.Folder, "world.json");
+            if (File.Exists(world)) File.Delete(world);
+            Directory.CreateDirectory(world);   // no file can take its place
+            LogAssert.ignoreFailingMessages = true;
+            Assert.IsTrue(NetWorld.ListOrder(host, account, new MarketOrder { station = 78, item = Gold, amount = 4, price = 100, key = account, name = "Tester" }));
+            Assert.IsTrue(NetPlayerStations.ProfileWritesBlocked, "the journal waits");
+            Assert.AreEqual(1, Shop.CargoOf(Gold), "the running game moved with the commit");
+            Assert.AreEqual(1, NetWorld.Market.Count);
+
+            Session.Credits -= 120;   // played on
+            Shop.RemoveFromCargo(Gold, 1);
+            Directory.Delete(world);
+            yield return WaitFor(() => !NetPlayerStations.ProfileWritesBlocked, 20f, "the retry");
+            LogAssert.ignoreFailingMessages = false;
+            Assert.AreEqual(380, Session.Credits);
+            Assert.AreEqual(0, Shop.CargoOf(Gold));
+            Assert.AreEqual(1, SavedWorld().market.Count);
+            NetGame.ShutdownNow();
+            yield return Run(1f);
+        }
+
+        /// <summary>A journal found after a crash brings world.json up to its commit, and never back behind a later one.</summary>
+        [UnityTest]
+        public IEnumerator AReplayedMarketCommitCountsOnce()
+        {
+            yield return Host();
+            NetGame.ShutdownNow();
+            yield return Run(1f);
+            string file = Path.Combine(NetProfiles.Folder, "world.json");
+            File.WriteAllText(file, JsonUtility.ToJson(new WorldSave { warChest = 42, marketCommits = 3 }));
+            var target = new MarketTarget { commits = 4, serial = 9, orders = { new MarketOrder { id = 9, station = 78, item = Gold, amount = 5, price = 1, key = Bob } } };
+            Assert.IsTrue(NetWorld.ApplyMarket(target));
+            var world = SavedWorld();
+            Assert.AreEqual(1, world.market.Count);
+            Assert.AreEqual(9, world.marketSerial);
+            Assert.AreEqual(42, world.warChest, "the rest of the world stays");
+            world.market.Clear();
+            world.marketCommits = 5;
+            File.WriteAllText(file, JsonUtility.ToJson(world));
+            Assert.IsTrue(NetWorld.ApplyMarket(target));
+            Assert.AreEqual(0, SavedWorld().market.Count);
+        }
+
+        /// <summary>Like for like: accepted, and nothing moves.</summary>
+        [UnityTest]
+        public IEnumerator AnEqualTradeWritesNothing()
+        {
+            yield return Host();
+            Pilot(Ann, 1000);
+            Pilot(Bob, 200);
+            Assert.IsTrue(NetTrade.Settle(Ann, Offer(100), Bob, Offer(100)));
+            Holds(Ann, 1000, 0, 0);
+            Holds(Bob, 200, 0, 0);
             NetGame.ShutdownNow();
             yield return Run(1f);
         }

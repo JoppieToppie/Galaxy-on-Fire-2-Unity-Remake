@@ -58,7 +58,23 @@ namespace GoF2Remake.Multiplayer
             public List<StationFactionBankTarget> factionBanks = new List<StationFactionBankTarget>();
             public List<StationShipTarget> storedShips = new List<StationShipTarget>();
             public List<StationRecoveryTarget> deathRecoveries = new List<StationRecoveryTarget>();
+            /// <summary>The player market after this commit (NetWorld, world.json); commits 0: it doesn't touch it.</summary>
+            public MarketTarget market = new MarketTarget();
+
+            /// <summary>What the journal says of one profile.</summary>
+            public void Of(string id, out Dictionary<int, int> cargoOf, out long? creditsOf, out List<StoredShip> shipsOf, out List<DeathRecovery> recoveriesOf)
+            {
+                cargoOf = new Dictionary<int, int>(); creditsOf = null; shipsOf = null; recoveriesOf = null;
+                foreach (var target in cargo) if (target.account == id) cargoOf[target.item] = target.amount;
+                foreach (var target in credits) if (target.account == id) creditsOf = target.amount;
+                foreach (var target in storedShips) if (target.account == id) shipsOf = target.ships;
+                foreach (var target in deathRecoveries) if (target.account == id) recoveriesOf = target.recoveries;
+            }
         }
+
+        /// <summary>The pending journal was committed in this session, so the hosting player's running game moved with it: a
+        /// retry must not set it back to those amounts (it was played on since).</summary>
+        static bool hostGameMoved;
 
         static string TransactionPath => path == null ? null : path + ".transaction";
 
@@ -138,8 +154,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>Goods and credits the server moves between profiles itself (a trade between two pilots, a market order):
         /// all of it from the saved games as one journalled commit, or nothing (false: someone's saved game hasn't it).</summary>
-        internal static bool CommitTransfer(List<(string account, int item, int delta)> cargo, List<(string account, long delta)> credits) =>
-            CommitProfileTransaction(cargo, credits, null, registryUnchanged: true);
+        /// <param name="market">The player market as it is after a market order's transfer, in the same commit.</param>
+        internal static bool CommitTransfer(List<(string account, int item, int delta)> cargo, List<(string account, long delta)> credits,
+            MarketTarget market = null) =>
+            CommitProfileTransaction(cargo, credits, null, registryUnchanged: true, market: market);
 
         /// <summary>
         /// Commits station state and absolute profile targets through a write-ahead journal. Replaying targets is
@@ -175,7 +193,7 @@ namespace GoF2Remake.Multiplayer
             List<(string factionId, long delta)> factionBankChanges,
             List<(string account, List<StoredShip> ships)> shipChanges = null,
             StationRecoveryTarget recoveryTarget = null, bool registryOnly = false, string economyJson = null,
-            bool registryUnchanged = false)
+            bool registryUnchanged = false, MarketTarget market = null)
         {
             if (!NetGame.IsServer || persistenceFaulted || registry == null || string.IsNullOrEmpty(path)) return false;
             if (ProfileWritesBlocked)
@@ -253,6 +271,7 @@ namespace GoF2Remake.Multiplayer
                 journal.storedShips.Add(new StationShipTarget { account = target.Key, ships = target.Value });
 
             if (recoveryTarget != null) journal.deathRecoveries.Add(recoveryTarget);
+            if (market != null) journal.market = market;
             if (!NetProfiles.Write(TransactionPath, JsonUtility.ToJson(journal, true))) return false;
             var affectedAccounts = new HashSet<string>(StringComparer.Ordinal);
             foreach (var target in journal.cargo) affectedAccounts.Add(target.account);
@@ -260,8 +279,16 @@ namespace GoF2Remake.Multiplayer
             foreach (var target in journal.storedShips) affectedAccounts.Add(target.account);
             foreach (var target in journal.deathRecoveries) affectedAccounts.Add(target.account);
             foreach (string account in affectedAccounts) NetProfiles.InvalidateEconomyUploads(account);
+            hostGameMoved = true;
             try
             {
+                // The host's running game moves with the commit, not with the files: a file that can't be written yet mustn't
+                // leave it playing on with goods it no longer has.
+                foreach (string account in affectedAccounts)
+                {
+                    journal.Of(account, out var cargo, out var credits, out var ships, out var recoveries);
+                    NetProfiles.MoveHostGame(account, cargo, credits, ships, recoveries);
+                }
                 if (!FinishTransaction(journal, preserveLiveRegistry: true, registryUnchanged: registryUnchanged))
                     Debug.LogWarning("NetPlayerStations: station transaction is journalled and will be retried during recovery.");
             }
@@ -287,6 +314,7 @@ namespace GoF2Remake.Multiplayer
                 journal.factionBanks ??= new List<StationFactionBankTarget>();
                 journal.storedShips ??= new List<StationShipTarget>();
                 journal.deathRecoveries ??= new List<StationRecoveryTarget>();
+                journal.market ??= new MarketTarget();
                 // Upgrade a pending journal from the original one-account cargo format in place.
                 foreach (var target in journal.cargo)
                     if (target != null && string.IsNullOrEmpty(target.account)) target.account = journal.account;
@@ -350,19 +378,8 @@ namespace GoF2Remake.Multiplayer
             }
             foreach (var account in accounts)
             {
-                var cargo = new Dictionary<int, int>();
-                long? credits = null;
-                List<StoredShip> ships = null;
-                foreach (var target in journal.cargo)
-                    if (target.account == account) cargo[target.item] = target.amount;
-                foreach (var target in journal.credits)
-                    if (target.account == account) credits = target.amount;
-                foreach (var target in journal.storedShips)
-                    if (target.account == account) ships = target.ships;
-                List<DeathRecovery> recoveries = null;
-                foreach (var target in journal.deathRecoveries)
-                    if (target.account == account) recoveries = target.recoveries;
-                if (!NetProfiles.ApplyStationProfileTargets(account, cargo, credits, ships, recoveries)) return false;
+                journal.Of(account, out var cargo, out var credits, out var ships, out var recoveries);
+                if (!NetProfiles.ApplyStationProfileTargets(account, cargo, credits, ships, recoveries, moveHost: !hostGameMoved)) return false;
             }
             if (!NetFactions.SetBankAmounts(bankTargets)) return false;
 
@@ -374,6 +391,7 @@ namespace GoF2Remake.Multiplayer
                 if (!preserveLiveRegistry) registry = recovered;
                 MarkConstructionScheduleDirty();
             }
+            if (journal.market.commits > 0 && !NetWorld.ApplyMarket(journal.market)) return false;
             // Record completion before attempting deletion. A cleanup failure must never
             // cause already committed absolute targets to be applied a second time.
             journal.completed = true;

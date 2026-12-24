@@ -1637,6 +1637,10 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The profile's saved game as the server has it (null: none yet, or unreadable).</summary>
         internal static SaveData SavedGame(string id) => ReadSave(id);
 
+        /// <summary>'client' still plays the profile its payment was asked of (a device link can put another one on the same
+        /// connection meanwhile). A server without profiles: always.</summary>
+        internal static bool PlaysAs(ulong client, string account) => !Enabled || (account != null && AccountOf(client) == account);
+
         /// <summary>This game hosts the world its own profile is in: the server moves its goods and credits in the running
         /// game itself (ApplyStationProfileTargets), so a trade's payment and delivery only tell the player.</summary>
         internal static bool ServerMovesOwnGoods => Enabled && NetGame.IsServer && NetGame.PersistentHost && Controls(NetGame.LocalId);
@@ -1690,7 +1694,10 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>Apply one journal account's absolute targets in a single durable profile write.</summary>
-        internal static bool ApplyStationProfileTargets(string id, Dictionary<int, int> cargo, long? credits, List<StoredShip> ships, List<DeathRecovery> recoveries = null)
+        /// <remarks>'moveHost' false: the hosting player's running game has them already (MoveHostGame at the commit), only
+        /// the saved game is behind.</remarks>
+        internal static bool ApplyStationProfileTargets(string id, Dictionary<int, int> cargo, long? credits, List<StoredShip> ships, List<DeathRecovery> recoveries = null,
+            bool moveHost = true)
         {
             if (string.IsNullOrEmpty(id) || (credits.HasValue && credits.Value < 0)) return false;
             if (ships != null && (ships.Count > 100 || ships.Exists(x => x == null || x.ship < 0))) return false;
@@ -1722,28 +1729,7 @@ namespace GoF2Remake.Multiplayer
 
             foreach (var (item, delta) in moved) NetSaleLedger.OnServerMove(id, item, delta);
             if (recoveries != null) ScheduleRecoveries(id, recoveries);
-            if (host)
-            {
-                if (recoveries != null) Session.DeathRecoveries = new List<DeathRecovery>(recoveries);
-                foreach (var pair in cargo)
-                {
-                    int before = Shop.CargoOf(pair.Key);
-                    if (before < pair.Value) Shop.AddToCargo(pair.Key, pair.Value - before);
-                    else if (before > pair.Value) Shop.RemoveFromCargo(pair.Key, before - pair.Value);
-                }
-                if (credits.HasValue)
-                {
-                    Session.Credits = credits.Value;
-                    GoF2Remake.UI.UiHooks.RefreshStationCredits?.Invoke();
-                }
-                if (ships != null)
-                {
-                    Session.KaamoShips ??= new List<StoredShip>();
-                    Session.KaamoShips.Clear();
-                    Session.KaamoShips.AddRange(ships);
-                }
-                if (cargo.Count > 0) GoF2Remake.UI.UiHooks.StationCargoChanged?.Invoke();
-            }
+            if (host && moveHost) MoveHostGame(id, cargo, credits, ships, recoveries);
             // Recompute from the durable target, rather than applying a delta twice on replay.
             var account = index?.accounts.Find(x => x.id == id);
             if (account != null)
@@ -1752,6 +1738,35 @@ namespace GoF2Remake.Multiplayer
                 SaveIndex();
             }
             return true;
+        }
+
+        /// <summary>A commit's targets into the running game of the player hosting this world (nothing when 'id' isn't
+        /// theirs).</summary>
+        internal static void MoveHostGame(string id, Dictionary<int, int> cargo, long? credits, List<StoredShip> ships, List<DeathRecovery> recoveries)
+        {
+            bool host = false;
+            foreach (var login in logins.Values)
+                if (login.account != null && login.account.id == id && IsHostClient(login.client)) { host = true; break; }
+            if (!host) return;
+            if (recoveries != null) Session.DeathRecoveries = new List<DeathRecovery>(recoveries);
+            foreach (var pair in cargo)
+            {
+                int before = Shop.CargoOf(pair.Key);
+                if (before < pair.Value) Shop.AddToCargo(pair.Key, pair.Value - before);
+                else if (before > pair.Value) Shop.RemoveFromCargo(pair.Key, before - pair.Value);
+            }
+            if (credits.HasValue)
+            {
+                Session.Credits = credits.Value;
+                GoF2Remake.UI.UiHooks.RefreshStationCredits?.Invoke();
+            }
+            if (ships != null)
+            {
+                Session.KaamoShips ??= new List<StoredShip>();
+                Session.KaamoShips.Clear();
+                Session.KaamoShips.AddRange(ships);
+            }
+            if (cargo.Count > 0) GoF2Remake.UI.UiHooks.StationCargoChanged?.Invoke();
         }
 
         /// <summary>Replace a profile's complete stored-hull list with an absolute target for journal replay.</summary>

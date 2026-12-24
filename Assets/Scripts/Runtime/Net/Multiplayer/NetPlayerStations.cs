@@ -513,6 +513,7 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
 
+            hostGameMoved = false;   // a journal found here is an earlier session's
             // Recover the durable snapshot before normalizing it, not the superseded pre-transaction registry.
             if (!RecoverPendingTransaction())
             {

@@ -280,7 +280,9 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             if (!t.answeredA || !t.answeredB) return;
-            if (NetProfiles.Enabled && !Settle(t.accA, t.offerA, t.accB, t.offerB))
+            // (Still the same pilots: a device link can change a connection's profile meanwhile.)
+            bool same = NetProfiles.PlaysAs(t.a, t.accA) && NetProfiles.PlaysAs(t.b, t.accB) && !NoProfile(t.a) && !NoProfile(t.b);
+            if (NetProfiles.Enabled && !(same && Settle(t.accA, t.offerA, t.accB, t.offerB)))
             {
                 // Spent since StartPaying's check, or the server can't write: nothing moved, Fail gives both back.
                 Fail(t, Missing(t.a, t.offerA) ?? Missing(t.b, t.offerB) ??
@@ -295,7 +297,11 @@ namespace GoF2Remake.Multiplayer
         {
             if (accA == null || accB == null || accA == accB) return false;
             Net(accA, offerA, accB, offerB, out var cargo, out var credits);
-            return (cargo.Count == 0 && credits.Count == 0) || NetPlayerStations.CommitTransfer(cargo, credits);   // like for like
+            if (cargo.Count > 0 || credits.Count > 0) return NetPlayerStations.CommitTransfer(cargo, credits);
+            // Like for like: nothing to write, but an upload sent between paying and the delivery lacks the offer all the same.
+            NetProfiles.InvalidateEconomyUploads(accA);
+            NetProfiles.InvalidateEconomyUploads(accB);
+            return true;
         }
 
         /// <summary>What each profile ends up with more or less of (the same goods from both sides cancel out).</summary>
@@ -350,8 +356,10 @@ namespace GoF2Remake.Multiplayer
         {
             // The saved game still has it all (a side that left finds it there). An upload sent after paying, before this
             // arrives, hasn't: turned away.
-            NetProfiles.InvalidateEconomyUploads(client == t.a ? t.accA : t.accB);
-            if (NetSquad.Find(client) == null) return;
+            string account = client == t.a ? t.accA : t.accB;
+            NetProfiles.InvalidateEconomyUploads(account);
+            // (On another profile by now: that one never paid.)
+            if (NetSquad.Find(client) == null || !NetProfiles.PlaysAs(client, account)) return;
             NetState.Instance?.TradeDeliver(client, t.id, t.OfferOf(client).Pack(), true, "");
         }
 
@@ -434,13 +442,16 @@ namespace GoF2Remake.Multiplayer
         static string Left(NetPlayer p) =>
             string.Format(X("mpTradeLeft", "The trade ended: {0} left the hangar."), p != null ? p.DisplayName : X("mpTradeOtherPilot", "the other pilot"));
 
-        /// <summary>A player left the session: their requests go, their trade ends (an exchange in progress fails).</summary>
+        /// <summary>'client''s profile is about to be saved or handed over: payments in progress end first (a late one goes
+        /// back).</summary>
         internal static void SettleBeforeSave(ulong client)
         {
+            NetWorld.EndMarketPays(client);
             var trade = Of(client);
             if (trade?.phase == Phase.Paying) Fail(trade, "Trade cancelled before saving the profile.");
         }
 
+        /// <summary>A player left the session: their requests go, their trade ends (an exchange in progress fails).</summary>
         public static void OnDisconnect(ulong client)
         {
             expired.Clear();
