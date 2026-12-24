@@ -136,6 +136,11 @@ namespace GoF2Remake.Multiplayer
                 new List<(string factionId, long delta)> { (factionId, total) });
         }
 
+        /// <summary>Goods and credits the server moves between profiles itself (a trade between two pilots, a market order):
+        /// all of it from the saved games as one journalled commit, or nothing (false: someone's saved game hasn't it).</summary>
+        internal static bool CommitTransfer(List<(string account, int item, int delta)> cargo, List<(string account, long delta)> credits) =>
+            CommitProfileTransaction(cargo, credits, null, registryUnchanged: true);
+
         /// <summary>
         /// Commits station state and absolute profile targets through a write-ahead journal. Replaying targets is
         /// idempotent: a crash between any profile write and the registry write cannot apply a transfer twice.

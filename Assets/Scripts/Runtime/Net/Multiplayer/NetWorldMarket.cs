@@ -5,8 +5,9 @@
 // (NetState.TradePay with an id from MarketIdBase; NetTrade.Paid hands those here), and the order lists at that station.
 // /market buy <number> [amount] (docked there): the buyer's game pays the credits the same way, gets the goods
 // (TradeDeliver), and the seller is paid 95 % (NetWorld.Pay: at once, or when they next come online); the 5 % is a money
-// sink. /market cancel <number> (docked there): the goods back. /market all: the cheapest orders on the server. A
-// profile's recorded worth and saved credits move with the goods and credits (as NetTrade's do). Ten orders a seller.
+// sink. /market cancel <number> (docked there): the goods back. /market all: the cheapest orders on the server. A server
+// that keeps profiles moves the goods and credits in the saved game itself (Settle, journalled as NetTrade's): goods the
+// saved game hasn't can't be listed. Ten orders a seller.
 
 using System;
 using System.Collections.Generic;
@@ -108,8 +109,11 @@ namespace GoF2Remake.Multiplayer
                     if (order == null) return X("marketNoOwnOrder", "You have no such order (/market at its station).");
                     if (order.station != station) return string.Format(X("marketCancelThere", "Dock at {0} to take those goods back."), Place(order.station));
                     if (order.amount <= 0 || MarketHeld(order)) return X("marketBusy", "Someone is buying that order right now.");
+                    if (!Settle(p.OwnerClientId, NetProfiles.Enabled ? NetProfiles.AccountOf(p.OwnerClientId) : null, order.item, order.amount, 0))
+                        return X("marketNotSaved", "The server couldn't save that. Try again in a moment.");
                     save.market.Remove(order);
                     dirty = true;
+                    Save();
                     Deliver(p, order.item, order.amount, true, "");
                     return "";
                 }
@@ -127,15 +131,32 @@ namespace GoF2Remake.Multiplayer
             NetState.Instance?.TradePay(p.OwnerClientId, id, offer.Pack());
         }
 
-        static long Worth(int item, int amount) => (long)(NetGame.Db.Item(item)?.minPrice ?? 0) * amount;
+        /// <summary>'units' of 'item' and 'credits' into (negative: out of) the pilot's saved game, both or neither. False: it
+        /// hasn't them, or can't be written; nothing changed. A server without profiles has none (null): the games' word.</summary>
+        internal static bool Settle(ulong client, string account, int item, int units, long credits)
+        {
+            if (account == null) return true;
+            if (units < 0 && !NetProfiles.EconomySaleable(client, item)) return false;
+            return NetPlayerStations.CommitTransfer(
+                units == 0 ? null : new List<(string account, int item, int delta)> { (account, item, units) },
+                credits == 0 ? null : new List<(string account, long delta)> { (account, credits) });
+        }
+
+        /// <summary>A payment that came to nothing goes back to the payer's game (the saved game never lost it; an upload
+        /// without it, sent meanwhile, is turned away).</summary>
+        static void GiveBack(ulong client, MarketPay pay)
+        {
+            var offer = new NetTrade.Offer { credits = pay.sell ? 0 : pay.total };
+            if (pay.sell) offer.items.Add(new ItemStack(pay.order.item, pay.order.amount));
+            NetProfiles.InvalidateEconomyUploads(pay.account);
+            NetState.Instance?.TradeDeliver(client, 0, offer.Pack(), true, "");
+        }
 
         static void Deliver(NetPlayer p, int item, int amount, bool refund, string from)
         {
             var offer = new NetTrade.Offer();
             offer.items.Add(new ItemStack(item, amount));
             NetState.Instance?.TradeDeliver(p.OwnerClientId, 0, offer.Pack(), refund, from);
-            string account = NetProfiles.Enabled ? NetProfiles.AccountOf(p.OwnerClientId) : null;
-            if (account != null) NetProfiles.AdjustWorth(account, Worth(item, amount));
         }
 
         /// <summary>NetTrade.Paid for an id from MarketIdBase: a game paid (or couldn't) what the market asked.</summary>
@@ -146,35 +167,38 @@ namespace GoF2Remake.Multiplayer
             {
                 // Paid after the market stopped waiting: back to the payer.
                 latePays.Remove(id);
-                if (ok && p != null)
-                {
-                    if (late.sell) Deliver(p, late.order.item, late.order.amount, true, "");
-                    else NetState.Instance?.TradeDeliver(client, 0, new NetTrade.Offer { credits = late.total }.Pack(), true, "");
-                }
+                if (ok && p != null) GiveBack(client, late);
                 return;
             }
             if (!marketPays.TryGetValue(id, out var pay) || pay.client != client) return;
             marketPays.Remove(id);
             if (save == null || p == null)
             {
+                if (ok && p != null) GiveBack(client, pay);
                 return;
             }
             if (pay.sell)
             {
                 if (!ok) { NetState.Instance?.Notify(client, X("marketNoGoods", "Your hold doesn't have that many.")); return; }
-                if (pay.account != null) NetProfiles.AdjustWorth(pay.account, -Worth(pay.order.item, pay.order.amount));
+                if (!Settle(client, pay.account, pay.order.item, -pay.order.amount, 0))
+                {
+                    GiveBack(client, pay);
+                    NetState.Instance?.Notify(client, X("marketUnsaved", "Your saved game doesn't have that many: dock again to save it, then list them."));
+                    return;
+                }
                 pay.order.id = ++save.marketSerial;
                 pay.order.posted = Now;
                 save.market.Add(pay.order);
                 dirty = true;
+                Save();   // at once: the goods are out of the seller's saved game
                 NetState.Instance?.Notify(client, string.Format(X("marketListed", "Order #{0}: {1} x{2} at {3:N0} cr each, listed at {4}."),
                     pay.order.id, ItemName(pay.order.item), pay.order.amount, pay.order.price, Place(pay.order.station)));
                 return;
             }
             // A purchase.
-            if (!ok || (pay.account != null && !NetProfiles.MoveCredits(client, pay.account, -pay.total)))
+            if (!ok || !Settle(client, pay.account, pay.order.item, pay.amount, -pay.total))
             {
-                if (ok) NetState.Instance?.TradeDeliver(client, 0, new NetTrade.Offer { credits = pay.total }.Pack(), true, "");
+                if (ok) GiveBack(client, pay);
                 NetState.Instance?.Notify(client, Localization.Extra("mpFactionNoCredits", "You don't have that many credits."));
                 return;
             }
@@ -185,6 +209,7 @@ namespace GoF2Remake.Multiplayer
                 NetNews.Safe(pay.name), ItemName(pay.order.item), pay.amount, Place(pay.order.station), earned));
             if (pay.order.amount <= 0 && !MarketHeld(pay.order)) save.market.Remove(pay.order);
             dirty = true;
+            Save();
         }
 
         static int Available(MarketOrder order) => order.amount - marketPays.Values.Where(q => !q.sell && q.order == order).Sum(q => q.amount);

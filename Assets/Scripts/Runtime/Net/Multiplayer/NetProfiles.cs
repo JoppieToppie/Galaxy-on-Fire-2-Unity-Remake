@@ -1634,6 +1634,13 @@ namespace GoF2Remake.Multiplayer
             }
             catch (Exception e) { Debug.LogError($"NetProfiles: profile {id} unreadable: {e.Message}"); return null; }
         }
+        /// <summary>The profile's saved game as the server has it (null: none yet, or unreadable).</summary>
+        internal static SaveData SavedGame(string id) => ReadSave(id);
+
+        /// <summary>This game hosts the world its own profile is in: the server moves its goods and credits in the running
+        /// game itself (ApplyStationProfileTargets), so a trade's payment and delivery only tell the player.</summary>
+        internal static bool ServerMovesOwnGoods => Enabled && NetGame.IsServer && NetGame.PersistentHost && Controls(NetGame.LocalId);
+
         internal static SaveData CargoScanProfile(ulong client)
         {
             if (!Enabled || !Controls(client)) return null;
@@ -1702,13 +1709,18 @@ namespace GoF2Remake.Multiplayer
             }
             if (save == null) return false;
             save.cargo ??= new List<ItemStack>();
+            var moved = new List<(int item, long delta)>();
             foreach (var pair in cargo)
+            {
+                moved.Add((pair.Key, (long)pair.Value - Math.Max(0, SavedCargoAmount(save.cargo, pair.Key))));
                 ApplyAbsoluteCargoTarget(save.cargo, pair.Key, pair.Value);
+            }
             if (credits.HasValue) save.credits = credits.Value;
             if (ships != null) save.kaamoShips = new List<StoredShip>(ships);
             if (recoveries != null) save.deathRecoveries = new List<DeathRecovery>(recoveries);
             if (!Write(ProfilePath(id), JsonUtility.ToJson(save, false))) return false;
 
+            foreach (var (item, delta) in moved) NetSaleLedger.OnServerMove(id, item, delta);
             if (recoveries != null) ScheduleRecoveries(id, recoveries);
             if (host)
             {

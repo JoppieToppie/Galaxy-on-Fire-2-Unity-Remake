@@ -171,12 +171,24 @@ namespace GoF2Remake.Multiplayer
                 NetRateLimit.Reject(client, "legacy stock RPC for a server-priced commodity");
                 return;
             }
-            int done = NetStock.HostItem(station, item, delta, out int vatUnits);
-            NetAudit.Trade(client, station, item, delta < 0 ? -done : done, price);   // the money log: what was granted
+            // Sold: only goods the server knows the pilot had join the stock everyone buys from, and only goods it brought
+            // count for an operation (NetSaleLedger). The sale itself is the pilot's own game's, paid already.
+            int delivered = 0;
+            int units = delta < 0 ? delta : NetSaleLedger.Sold(client, item, delta, out delivered);
+            int vatUnits = 0;
+            int done = units != 0 ? NetStock.HostItem(station, item, units, out vatUnits) : 0;
+            if (delta < 0) NetSaleLedger.Bought(client, item, done);
+            NetAudit.Trade(client, station, item, delta < 0 ? -done : delta, price);   // the money log: what was granted, or what the pilot says it sold
             if (delta < 0 && done < -delta)
                 ItemRefusedRpc(station, item, price, -delta - done, RpcTarget.Single(client, RpcTargetUse.Temp));
             if (delta < 0 && vatUnits > 0 && NetProfiles.Enabled) NetFactions.OnPurchase(client, station, item, price, vatUnits);   // a faction station's VAT
-            if (delta > 0) NetWorld.OnSold(client, station, item, delta);   // an operation's delivery goal
+            if (delta > 0)   // an operation's delivery goal
+            {
+                NetWorld.OnSold(client, station, item, delivered);
+                if (delivered < delta && price > 0 && NetWorld.Delivers(station, item))
+                    Notify(client, string.Format(Localization.Extra("worldGoalUncounted",
+                        "{0:N0} of the {1:N0} units you sold didn't count for the operation: only goods aboard when you docked do."), delta - delivered, delta));
+            }
             dirtyStock.Add(station);
             if (done > 0 && Modding.ModAdvancedEconomy.At(station)?.ContainsKey(item) == true)
                 NetStock.AddSystemMarketRefreshes(dirtyStock);

@@ -257,13 +257,16 @@ namespace GoF2Remake.Multiplayer
             if (add > 0) Contribute(from, add);
         }
 
-        /// <summary>Server: a pilot sold 'units' of 'item' at 'station' (the shared stock's checked trade).</summary>
+        /// <summary>The operation's goal now is delivering 'item' to 'station'.</summary>
+        internal static bool Delivers(int station, int item) =>
+            running && save != null && save.hasOp && save.op.state == 0 && CurrentPhase()?.goal == "deliver" &&
+            station == save.op.station && item == save.op.item;
+
+        /// <summary>Server: a pilot sold 'units' of 'item' at 'station' that the server knows it brought (NetSaleLedger, or a
+        /// server-priced sale out of its saved game).</summary>
         internal static void OnSold(ulong client, int station, int item, int units)
         {
-            if (!running || save == null || !save.hasOp || save.op.state != 0 || units <= 0) return;
-            var phase = CurrentPhase();
-            if (phase == null || phase.goal != "deliver" || station != save.op.station || item != save.op.item) return;
-            Contribute(NetSquad.Find(client), units);
+            if (units > 0 && Delivers(station, item)) Contribute(NetSquad.Find(client), units);
         }
 
         static void Contribute(NetPlayer p, long amount)

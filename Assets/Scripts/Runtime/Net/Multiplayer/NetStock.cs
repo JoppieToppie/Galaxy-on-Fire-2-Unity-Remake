@@ -352,6 +352,7 @@ namespace GoF2Remake.Multiplayer
         public static void Reset()
         {
             localSave = null;
+            NetSaleLedger.Reset();
             stocks.Clear();
             quotes.Clear(); priceTradePending = false;
             nextEconomyTick = nextFreightPulse = nextFreightDispatch = nextLocalTrade = 0;

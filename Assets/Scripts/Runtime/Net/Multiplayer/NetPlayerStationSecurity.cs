@@ -44,6 +44,7 @@ namespace GoF2Remake.Multiplayer
 
         void OnPlaceValueChanged(byte previous, byte current)
         {
+            if (IsServer && current == (byte)Place.Space) NetSaleLedger.OnTakeOff(OwnerClientId);
             if (IsServer && previous == (byte)Place.Space && current != (byte)Place.Space && (deathRecorded || Hull == 0f) &&
                 NetState.Instance?.ProfilesOn == true && !NetArena.InMatch(OwnerClientId))
             {

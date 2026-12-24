@@ -54,12 +54,13 @@ Research behind it: Elite Dangerous (Pilots Federation ranks, engineers, communi
   saved in `world.json` beside the profiles when the server keeps them (`NetProfiles.Enabled`), else in memory. Published
   to every game as JSON in `NetState.world` (`WorldPublic`, under 4 000 bytes; `NetWorldClient` reads it).
   - **Operations** (the long-running events players come back for): an arc of community goals at a station ("deliver"
-    a commodity picked at the start, counted from the shared stock's checked sales at that station, `NetStateStock.
-    StockItemRpc` -> `NetWorld.OnSold`; "kills", "pirates", "ore", "missions", "profit" in thousands, from the games' deed
-    batches, `NetCareer.OnDeedReport`, capped per batch). A phase closes at its target or after its days (3), and pays
-    every contributor by how far the server got (a tier a fifth) and their share, the top three x1.5
-    (`EndPhase`); milestones at each quarter. The last phase schedules the climax battle for the next full hour at least
-    45 min away; after it a 6 h rest. `/world op <key> | next | on | off`.
+    a commodity picked at the start, counted from the sales at that station of goods the server knows the pilot
+    brought, `NetSaleLedger` in multiplayer-sync.md, `NetStateStock.StockItemRpc` -> `NetWorld.OnSold`; "kills",
+    "pirates", "ore", "missions", "profit" in thousands, from the games' deed batches, `NetCareer.OnDeedReport`,
+    capped per batch). A phase closes at its target or after its days (3), and pays every contributor by how far the
+    server got (a tier a fifth) and their share, the top three x1.5 (`EndPhase`); milestones at each quarter. The last
+    phase schedules the climax battle for the next full hour at least 45 min away; after it a 6 h rest.
+    `/world op <key> | next | on | off`.
   - **World events** (battles): every `skirmishHours` (2, `/world skirmish <h>`, 0 = none) a pick by weight at a station
     (half the time in a system where a pilot is), announced 10 minutes ahead; and each operation's climax. "waves": enemies
     kept flying (alive + alivePerPlayer, maxAlive) until the budget (budget + budgetPerPlayer x the most pilots there) is
@@ -262,9 +263,11 @@ Research behind it: Elite Dangerous (Pilots Federation ranks, engineers, communi
   - **Market orders** (`NetWorldMarket.cs`, `/market [sell <item> <amount> <price each> | buy <number> [amount] |
     cancel <number> | all]`, docked): sell orders kept in `WorldSave.market`; the goods and credits move through the
     trades' payment step (`NetState.TradePay` / `TradeDeliver` with ids from `NetWorld.MarketIdBase`; `NetTrade.Paid`
-    hands those to `MarketPaid`; a late payment goes back), the profiles' worth and saved credits with them; the seller
-    is paid 95 % through `Pay` (offline: when they next come), the 5 % a money sink; ten orders a seller; a purchase
-    holds its units while the buyer's game pays (20 s).
+    hands those to `MarketPaid`; a late payment goes back). With profiles the goods and credits move in the saved game in
+    one journalled commit (`NetWorld.Settle`, 2026-12-24; the paying game uploads just before it answers), so goods the
+    saved game hasn't can't be listed, and `world.json` is written at once with each order. The seller is paid 95 %
+    through `Pay` (offline: when they next come), the 5 % a money sink; ten orders a seller; a purchase holds its
+    units while the buyer's game pays (20 s).
 - **On screen**: `WorldBanner` (the flight HUD's top: the next / running battle with its kills; the station: also the
   operation's goal and the victory bonus), the star map's marks (`StarMapOverlay.WorldMark`: an orange ⚔ at a battle,
   a blue ★ at the operation's station), rank-ups.

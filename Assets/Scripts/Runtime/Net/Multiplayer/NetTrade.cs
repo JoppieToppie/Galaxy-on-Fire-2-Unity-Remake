@@ -11,11 +11,13 @@
 //     that can't pay (sold meanwhile), doesn't answer within 15 s or leaves ends it, and whoever paid gets their own offer
 //     back (a payment arriving after that is sent back too);
 //   either side cancels, takes off, leaves the station or the session: the trade ends (before the payment).
-// A profile's recorded worth moves with what it gave and got (NetProfiles.AdjustWorth), so the upload check neither turns
-// the next upload away nor lets a trade nobody paid for through; the credits move in its saved game too
-// (NetProfiles.MoveCredits): each side's offer out as its payment comes in (Debit), back if the trade fails, the other
-// side's in when it completes. Story items (Session.Unsaleable) are refused by the paying
-// game; the Courier's secure containers and the passenger cabins by the server too.
+// A server that keeps profiles doesn't take the games' word for it: both offers have to be in the saved games (credits,
+// goods, no story items: Missing) before the payment starts, the payment only locks them in the running games, and once
+// both have answered all of it moves between the two saved games in one journalled commit (Settle: both sides or neither,
+// also through a crash). Until then the saved games stay as they were (uploads wait, Provisional), so a side that leaves
+// or a failed trade has lost nothing. Without profiles there is nothing to check against: the paying game's answer counts.
+// Story items (Session.Unsaleable) are refused by the paying game too; the Courier's secure containers and the passenger
+// cabins by the server.
 
 using System.Collections.Generic;
 using GoF2Remake.Data;
@@ -79,10 +81,8 @@ namespace GoF2Remake.Multiplayer
             public ulong a, b;
             public Offer offerA = new Offer(), offerB = new Offer();
             public bool acceptA, acceptB, answeredA, answeredB, paidA, paidB;
-            /// <summary>The sides' profiles (taken when the payments start: a side leaving takes its login with it) and
-            /// whether their offered credits are out of the saved game (Debit).</summary>
+            /// <summary>The sides' profiles (taken when the payments start: a side leaving takes its login with it).</summary>
             public string accA, accB;
-            public bool debitedA, debitedB;
             public Phase phase;
             public float payStart, failedAt;
 
@@ -137,6 +137,9 @@ namespace GoF2Remake.Multiplayer
             if (from == to) return X("mpTradeSelf", "You can't trade with yourself.");
             if (!from.InHangar || !to.InHangar || from.Station != to.Station || !NetKaamoInstances.SameHangar(from, to, from.Station))
                 return X("mpTradeHangarOnly", "Trades are only possible while docked in the same hangar.");
+            foreach (var p in new[] { from, to })
+                if (NoProfile(p.OwnerClientId))
+                    return string.Format(X("mpTradeProfile", "{0} can't trade: it takes a profile on this server, on the device that controls it."), p.DisplayName);
             if (Of(from.OwnerClientId) != null) return X("mpTradeBusySelf", "You are trading already.");
             if (Of(to.OwnerClientId) != null) return string.Format(X("mpTradeBusyOther", "{0} is trading with someone else."), to.DisplayName);
             requests[(from.OwnerClientId, to.OwnerClientId)] = Time.unscaledTime;
@@ -240,14 +243,10 @@ namespace GoF2Remake.Multiplayer
                 End(t, "Profile recovery is pending. Try again later.");
                 return;
             }
-            // Credits are checked against each profile's saved game (NetProfiles.MoveCredits): a game claiming credits it
-            // never had can't hand them to another player.
-            string who = NetProfiles.Enabled ? Unsaved(t.a, t.offerA) ?? Unsaved(t.b, t.offerB) : null;
-            if (who != null)
-            {
-                End(t, string.Format(X("mpTradeUnsaved", "The trade fell through: {0}'s saved game doesn't hold the credits offered (dock again to save it)."), who));
-                return;
-            }
+            // Checked against each profile's saved game: a game claiming credits or goods it never had can't hand them to
+            // another player.
+            string missing = NetProfiles.Enabled ? Missing(t.a, t.offerA) ?? Missing(t.b, t.offerB) : null;
+            if (missing != null) { End(t, missing); return; }
             t.phase = Phase.Paying;
             t.payStart = Time.unscaledTime;
             t.accA = NetProfiles.AccountOf(t.a);
@@ -280,29 +279,44 @@ namespace GoF2Remake.Multiplayer
                 Fail(t, string.Format(X("mpTradeNotPaid", "The trade fell through: {0} no longer has everything offered."), me != null ? me.DisplayName : "?"));
                 return;
             }
-            if (!Debit(t, client))
+            if (!t.answeredA || !t.answeredB) return;
+            if (NetProfiles.Enabled && !Settle(t.accA, t.offerA, t.accB, t.offerB))
             {
-                // Spent since StartPaying's check: the game paid, so Fail gives it back.
-                var me = NetSquad.Find(client);
-                Fail(t, string.Format(X("mpTradeUnsaved", "The trade fell through: {0}'s saved game doesn't hold the credits offered (dock again to save it)."),
-                                      me != null ? me.DisplayName : "?"));
+                // Spent since StartPaying's check, or the server can't write: nothing moved, Fail gives both back.
+                Fail(t, Missing(t.a, t.offerA) ?? Missing(t.b, t.offerB) ??
+                        X("mpTradeNotSaved", "The trade fell through: the server couldn't save it."));
                 return;
             }
-            if (t.answeredA && t.answeredB) Complete(t);
+            Complete(t);
         }
 
-        /// <summary>A side's offered credits out of its profile's saved game, as its payment comes in. Then, not at Complete:
-        /// the answer and the game's uploads travel in order (the reliable pipeline), so an upload sent after paying (the
-        /// periodic one, while the other side still pays) already has them out, and taking them at Complete took them twice.
-        /// False when the saved game hasn't them.</summary>
-        static bool Debit(Trade t, ulong client)
+        /// <summary>Both offers between the two saved games, all of it or nothing (their recorded worth follows).</summary>
+        internal static bool Settle(string accA, Offer offerA, string accB, Offer offerB)
         {
-            string account = client == t.a ? t.accA : t.accB;
-            long credits = t.OfferOf(client).credits;
-            if (account == null || credits <= 0) return true;
-            if (!NetProfiles.MoveCredits(client, account, -credits)) return false;
-            if (client == t.a) t.debitedA = true; else t.debitedB = true;
-            return true;
+            if (accA == null || accB == null || accA == accB) return false;
+            Net(accA, offerA, accB, offerB, out var cargo, out var credits);
+            return (cargo.Count == 0 && credits.Count == 0) || NetPlayerStations.CommitTransfer(cargo, credits);   // like for like
+        }
+
+        /// <summary>What each profile ends up with more or less of (the same goods from both sides cancel out).</summary>
+        internal static void Net(string accA, Offer offerA, string accB, Offer offerB,
+                                 out List<(string account, int item, int delta)> cargo, out List<(string account, long delta)> credits)
+        {
+            var toB = new SortedDictionary<int, int>();
+            foreach (var s in offerA.items) toB[s.item] = (toB.TryGetValue(s.item, out int n) ? n : 0) + s.amount;
+            foreach (var s in offerB.items) toB[s.item] = (toB.TryGetValue(s.item, out int n) ? n : 0) - s.amount;
+            cargo = new List<(string, int, int)>();
+            foreach (var pair in toB)
+            {
+                if (pair.Value == 0) continue;
+                cargo.Add((accA, pair.Key, -pair.Value));
+                cargo.Add((accB, pair.Key, pair.Value));
+            }
+            credits = new List<(string, long)>();
+            long paid = offerA.credits - offerB.credits;
+            if (paid == 0) return;
+            credits.Add((accA, -paid));
+            credits.Add((accB, paid));
         }
 
         static void Complete(Trade t)
@@ -313,19 +327,6 @@ namespace GoF2Remake.Multiplayer
             var pb = NetSquad.Find(t.b);
             NetState.Instance?.TradeDeliver(t.a, t.id, t.offerB.Pack(), false, pb != null ? pb.DisplayName : "");
             NetState.Instance?.TradeDeliver(t.b, t.id, t.offerA.Pack(), false, pa != null ? pa.DisplayName : "");
-            // The profiles: the goods' value in their recorded worth, the other side's credits into their saved games (their
-            // own went out as they paid, Debit).
-            long ga = Value(t.offerA) - t.offerA.credits, gb = Value(t.offerB) - t.offerB.credits;
-            if (t.accA != null)
-            {
-                NetProfiles.AdjustWorth(t.accA, gb - ga);
-                MoveCredits(t.a, t.accA, t.offerB.credits);
-            }
-            if (t.accB != null)
-            {
-                NetProfiles.AdjustWorth(t.accB, ga - gb);
-                MoveCredits(t.b, t.accB, t.offerA.credits);
-            }
             Debug.Log($"Server: trade {t.id} between {(pa != null ? pa.DisplayName : t.a.ToString())} and {(pb != null ? pb.DisplayName : t.b.ToString())} done "
                       + $"({t.offerA.credits:N0} cr + {t.offerA.items.Count} item(s) for {t.offerB.credits:N0} cr + {t.offerB.items.Count} item(s)).");
             NetState.Instance?.TradeEnded(t.a, t.id, "");
@@ -347,15 +348,10 @@ namespace GoF2Remake.Multiplayer
 
         static void Refund(Trade t, ulong client)
         {
-            // Credits Debit took out of the saved game go back into it, also for a side that has left: its game's last
-            // upload (leaving, after paying) or the saved game before the payment, either way it is owed them.
-            bool debited = client == t.a ? t.debitedA : t.debitedB;
-            if (debited)
-            {
-                if (client == t.a) t.debitedA = false; else t.debitedB = false;
-                MoveCredits(client, client == t.a ? t.accA : t.accB, t.OfferOf(client).credits);
-            }
-            if (NetSquad.Find(client) == null) return;   // gone: their game never kept the payment (the profile has the last upload)
+            // The saved game still has it all (a side that left finds it there). An upload sent after paying, before this
+            // arrives, hasn't: turned away.
+            NetProfiles.InvalidateEconomyUploads(client == t.a ? t.accA : t.accB);
+            if (NetSquad.Find(client) == null) return;
             NetState.Instance?.TradeDeliver(client, t.id, t.OfferOf(client).Pack(), true, "");
         }
 
@@ -367,32 +363,22 @@ namespace GoF2Remake.Multiplayer
             NetState.Instance?.TradeEnded(t.b, t.id, reason);
         }
 
-        /// <summary>The pilot's name when 'client''s saved game holds fewer credits than its offer, else null.</summary>
-        static string Unsaved(ulong client, Offer offer)
+        /// <summary>A server with profiles: why 'client' can't give 'offer' out of its saved game, else null.</summary>
+        static string Missing(ulong client, Offer offer)
         {
-            if (offer.credits <= 0) return null;
+            string Text(string key, string english) => string.Format(X(key, english), NetSquad.Find(client)?.DisplayName ?? "?");
+            if (NoProfile(client)) return Text("mpTradeProfile", "{0} can't trade: it takes a profile on this server, on the device that controls it.");
             string account = NetProfiles.AccountOf(client);
-            if (account == null || NetProfiles.SpendableCredits(client, account) >= offer.credits) return null;
-            var p = NetSquad.Find(client);
-            return p != null ? p.DisplayName : "?";
+            if (offer.credits > 0 && NetProfiles.CreditAmount(account) < offer.credits)
+                return Text("mpTradeUnsaved", "The trade fell through: {0}'s saved game doesn't hold the credits offered (dock again to save it).");
+            foreach (var s in offer.items)
+                if (NetProfiles.CargoAmount(account, s.item) < s.amount || !NetProfiles.EconomySaleable(client, s.item))
+                    return Text("mpTradeUnsavedGoods", "The trade fell through: {0}'s saved game doesn't hold the goods offered (dock again to save it).");
+            return null;
         }
 
-        /// <summary>Credits a trade gives 'client' (received, or its own back) in its saved game; the worth alone if the saved
-        /// game can't take them (unwritable: its next upload settles it).</summary>
-        static void MoveCredits(ulong client, string account, long delta)
-        {
-            if (delta == 0 || NetProfiles.MoveCredits(client, account, delta)) return;
-            Debug.LogWarning($"Server: trade credits {delta:N0} didn't fit profile {account}'s saved game: only its worth moved.");
-            NetProfiles.AdjustWorth(account, delta);
-        }
-
-        /// <summary>What an offer is worth to the profiles' upload check (NetProfiles.Worth: items at their lowest price).</summary>
-        static long Value(Offer o)
-        {
-            long v = o.credits;
-            foreach (var s in o.items) v += (long)(NetGame.Db.Item(s.item)?.minPrice ?? 0) * s.amount;
-            return v;
-        }
+        /// <summary>The server keeps profiles and 'client' plays without one (or only watches it from a second device).</summary>
+        static bool NoProfile(ulong client) => NetProfiles.Enabled && !NetProfiles.Controls(client);
 
         static void SendState(Trade t)
         {

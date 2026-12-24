@@ -230,7 +230,11 @@ namespace GoF2Remake.Multiplayer
             var offer = NetTrade.Offer.Unpack(packed);
             bool ok = offer.credits <= Session.Credits;
             foreach (var s in offer.items) if (!Tradeable(s.item) || Shop.CargoOf(s.item) < s.amount) ok = false;
-            if (ok)
+            // A market payment comes without a trade window's Accept: the server takes it out of the saved game, so that has
+            // to be this one (the upload goes ahead of the answer).
+            if (ok && id >= NetWorld.MarketIdBase) NetProfileClient.Upload();
+            // (The world's host: the server takes it from this very game as it settles.)
+            if (ok && !NetProfiles.ServerMovesOwnGoods)
             {
                 Session.Credits -= offer.credits;
                 foreach (var s in offer.items) Shop.RemoveFromCargo(s.item, s.amount);
@@ -243,12 +247,14 @@ namespace GoF2Remake.Multiplayer
         internal static void OnDeliver(int id, int[] packed, bool refund, string partnerName)
         {
             var offer = NetTrade.Offer.Unpack(packed);
-            Session.AddCredits(offer.credits);   // saturating at the 64-bit top
-            foreach (var s in offer.items) if (NetGame.Db.Item(s.item) != null) Shop.AddToCargo(s.item, s.amount);
+            if (!NetProfiles.ServerMovesOwnGoods)   // the world's host: the server moved them in this very game
+            {
+                Session.AddCredits(offer.credits);   // saturating at the 64-bit top
+                foreach (var s in offer.items) if (NetGame.Db.Item(s.item) != null) Shop.AddToCargo(s.item, s.amount);
+            }
             if (refund) NetChat.Notice(X("mpTradeRefunded", "You got your offer back."));
             else NetChat.Notice(string.Format(X("mpTradeDone", "Trade with {0} complete: you got {1}."), partnerName, Describe(offer)));
-            Refresh();
-            NetProfileClient.Upload();   // the profile as it is now (the server's worth moved with the trade)
+            Refresh();   // (no upload: the server's saved game has it already)
         }
 
         internal static void OnEnded(int id, string reason)

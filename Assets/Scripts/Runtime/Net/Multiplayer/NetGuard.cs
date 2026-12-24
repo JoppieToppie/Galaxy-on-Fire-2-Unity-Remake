@@ -57,8 +57,10 @@ namespace GoF2Remake.Multiplayer
         {
             if (stations == null)
             {
-                stations = new HashSet<int>();
-                foreach (var s in NetGame.Db.Stations) stations.Add(s.index);
+                // (Filled before it is kept: loading Db for a persistent world calls RefreshStations.)
+                var known = new HashSet<int>();
+                foreach (var s in NetGame.Db.Stations) known.Add(s.index);
+                stations = known;
             }
             return stations.Contains(station);
         }

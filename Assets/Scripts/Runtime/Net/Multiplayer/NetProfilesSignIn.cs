@@ -562,6 +562,7 @@ namespace GoF2Remake.Multiplayer
             }
             if (!Write(ProfilePath(account.id), json)) return false;
             NetAudit.Upload(account.id, account.name, client, prior, save, account.worth, minutes, null);
+            NetSaleLedger.OnUpload(account.id, pilot != null && pilot.InSpace);
             login.acceptedUploadSequence = acceptedSequence;
             if (acceptedSequence != 0) login.lastAcceptedUploadSequence = acceptedSequence;
             account.worth = worth;
