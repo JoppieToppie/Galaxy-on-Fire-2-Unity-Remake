@@ -24,7 +24,7 @@ namespace GoF2Remake.Modding
         {
             "id", "name", "description", "board", "race", "ship", "weapon", "secondary", "hitpoints", "reward", "loot", "lootAmount",
             "wingmen", "requiredBounties", "available", "systems", "route", "character", "portraitParts", "gender",
-            "escorts", "music", "taunt", "damageTaken", "devices", "turrets", "skin",
+            "escorts", "music", "taunt", "personality", "damageTaken", "devices", "turrets", "skin",
         };
 
         /// <summary>Database.Load (ModContent.Apply, after the ships, items and systems are numbered): every active mod's
@@ -71,6 +71,9 @@ namespace GoF2Remake.Modding
                 male = !"female".Equals(ModJson.Str(o, "gender"), StringComparison.OrdinalIgnoreCase),
                 loot = -1, secondary = -1, weapon = 0,
             };
+            if (ModJson.Str(o, "personality") is string personality &&
+                (!Enum.TryParse(personality, true, out w.personality) || !Enum.IsDefined(typeof(WantedHunt.Personality), w.personality)))
+                throw new ModJsonException($"{where}: unknown personality '{personality}'.");
             // the pilot's race (escorts, standing, the face's race) and the board that lists it
             string race = ModJson.Str(o, "race");
             w.race = race == null ? Flight.Standing.Pirate : Flight.Standing.RaceWord(race);
@@ -97,11 +100,17 @@ namespace GoF2Remake.Modding
                 }
                 if (list.Count > 0) w.systems = list.ToArray();
             }
+            int Component(JToken value)
+            {
+                if (value.Type != JTokenType.Integer || !long.TryParse(value.ToString(), out long n))
+                    throw new ModJsonException($"{where}: route and portraitParts require integers");
+                return (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, n));
+            }
             if (ModJson.Get(o, "route") is JToken r)
             {
                 if (!(r is JArray ra) || ra.Count != 2) throw new ModJsonException($"{where}: \"route\" is [least, most] systems a trip crosses");
-                w.routeMin = Mathf.Clamp((int)ra[0], 1, 20);
-                w.routeMax = Mathf.Clamp((int)ra[1], w.routeMin, 20);
+                w.routeMin = Mathf.Clamp(Component(ra[0]), 1, 20);
+                w.routeMax = Mathf.Clamp(Component(ra[1]), w.routeMin, 20);
             }
             // its escorts' ships (one ship, or a list the wingmen take in turn), its fight music and its line when uncovered
             if (ModJson.Get(o, "escorts") is JToken es)
@@ -127,7 +136,7 @@ namespace GoF2Remake.Modding
             // a skin of its (kit) ship's, by the kit's skin id: the criminal flies in it (ModTraffic.Assembly; an unknown one,
             // checked where the kits are, leaves the ship's own look)
             w.skin = ModJson.Str(o, "skin");
-            if (ModJson.Get(o, "portraitParts") is JArray pp && pp.Count == 5) w.portraitParts = new[] { (int)pp[0], (int)pp[1], (int)pp[2], (int)pp[3], (int)pp[4] };
+            if (ModJson.Get(o, "portraitParts") is JArray pp && pp.Count == 5) w.portraitParts = new[] { Component(pp[0]), Component(pp[1]), Component(pp[2]), Component(pp[3]), Component(pp[4]) };
             else w.portraitParts = new[] { Mathf.Clamp(w.race, 0, 3), 0, w.male ? 0 : 1, 0, 0 };
             if (w.character != null && ModCharacters.Find(w.character) == null)
             {
@@ -232,7 +241,8 @@ namespace GoF2Remake.Modding
         {
             var t = ModJson.Get(o, field);
             if (t == null) return (lo, hi);
-            if (t is JArray a && a.Count == 2 && a[0].Type is JTokenType.Integer or JTokenType.Float && a[1].Type is JTokenType.Integer or JTokenType.Float)
+            if (t is JArray a && a.Count == 2 && a[0].Type is JTokenType.Integer or JTokenType.Float && a[1].Type is JTokenType.Integer or JTokenType.Float
+                && float.IsFinite((float)a[0]) && float.IsFinite((float)a[1]))
             {
                 float x = Mathf.Max(0f, (float)a[0]), y = Mathf.Max(0f, (float)a[1]);
                 return (Mathf.Min(x, y), Mathf.Max(x, y));

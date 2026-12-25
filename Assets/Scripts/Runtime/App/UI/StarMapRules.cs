@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using GoF2Remake.Data;
 using GoF2Remake.Modding;
 using GoF2Remake.Visuals;
+using GoF2Remake.Vr;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
@@ -19,10 +20,21 @@ namespace GoF2Remake.UI
         string StationName(int station, bool suffix = true)
         {
             var st = db.Stations.Find(s => s.index == station);
-            if (st == null) return "";
-            return !suffix || st.index == 101 ? st.name : $"{st.name} {T(136)}";
+            return GameNames.Station(st, suffix);
         }
         int SystemOf(int station) => db.Stations.Find(s => s.index == station)?.system ?? -1;
+
+        /// <summary>Opt-in mod jump risk shown on the map and in the confirmation before cells are spent.</summary>
+        string DriveFailureRisk(int destinationSystem)
+        {
+            var drive = ModJumpFx.ActiveDrive();
+            if (drive == null || !drive.showFailureChance || destinationSystem < 0 || destinationSystem == currentSystem)
+                return null;
+            var path = GalaxyMap.SystemPath(db, currentSystem, destinationSystem);
+            float risk = ModJumpFx.FailureProbability(drive, path != null ? path.Count - 1 : 0, path != null, Session.IsExtreme);
+            return string.Format(Localization.Extra("modJumpRisk", "Jump drive failure risk: {0}%"),
+                Mathf.RoundToInt(risk * 100f));
+        }
         void Select(int system)
         {
             if (system != selected && system >= 0) Play(assets.selectSystem);
@@ -55,6 +67,13 @@ namespace GoF2Remake.UI
             }
             return -1;
         }
+
+        float SystemDistance(int system, Vector2 p)
+        {
+            if (system < 0 || system >= suns.Length || suns[system] == null || !Project(suns[system].position, out var q))
+                return float.MaxValue;
+            return Vector2.Distance(q, p);
+        }
         int PlanetAt(Vector2 p)
         {
             for (int k = 0; k < planetObjects.Count; k++)
@@ -64,12 +83,29 @@ namespace GoF2Remake.UI
             }
             return -1;
         }
+
+        float PlanetDistance(int planet, Vector2 p)
+        {
+            if (planet < 0 || planet >= planetObjects.Count || planetObjects[planet] == null
+                || !Project(planetObjects[planet].position, out var q)) return float.MaxValue;
+            return Vector2.Distance(q, p);
+        }
         /// <summary>The second tap on the centred system: allowed for the current system and its gate neighbours, or any
         /// visible system with a drive (SolarSystem::systemIsInSystemRoutes), else 420. Remake: the station's and the gate's maps
         /// any system on a gate route too (GateRoutes).</summary>
         void TryZoomIn()
         {
             if (selected < 0) return;
+            if (plannerSystemOnly && constructionSystemAllowed != null)
+            {
+                int systemId = selected;
+                if (!constructionSystemAllowed(systemId)) return;
+                var system = db.Systems.Find(entry => entry != null && entry.index == systemId);
+                var anchor = db.Stations.Find(entry => entry != null && entry.system == systemId && constructionOrbitAllowed?.Invoke(entry.index) == true);
+                if (system == null || anchor == null) return;
+                ShowDialog("Select " + system.name + " as the jumpgate destination?", () => Close(new StarMapResult { station = anchor.index }), null);
+                return;
+            }
             if (!jumpDrive && mode != StarMapMode.Mission && !GateReachable(selected)) { ShowDialog(T(420), null, null, true); return; }
             Play(assets.zoomIn);
             zoomSystem = selected;
@@ -130,6 +166,16 @@ namespace GoF2Remake.UI
         {
             int station = planets[k].station;
             if (builder != null) { builder.stationPicked?.Invoke(station); return; }
+            if (constructionSystemAllowed != null)
+            {
+                int constructionSystem = SystemOf(station);
+                if (!constructionSystemAllowed(constructionSystem) || constructionOrbitAllowed?.Invoke(station) != true)
+                { ShowDialog("This orbit is occupied, reserved or inaccessible.", null, null, true); return; }
+                string systemName = db.Systems.Find(system => system != null && system.index == constructionSystem)?.name ?? "this system";
+                ShowDialog(plannerPurpose == "jumpgate" ? "Select the orbit of " + StationName(station, false) + " in " + systemName + " for a jumpgate?" : "Reserve the vacant orbit of " + StationName(station, false) + " in " + systemName + " for a station project?",
+                    () => Close(new StarMapResult { station = station }), null);
+                return;
+            }
             if (mode == StarMapMode.Mission && !travel) { ShowDialog(StationName(station), null, null, true); return; }   // view only
             if (station == currentStation) { ShowDialog(T(419), null, null, true); return; }
             // Modified: StarMap::OnTouchEnd's campaign checks for the target station (the cabins of 91 / 94, step 142's plasma
@@ -148,6 +194,11 @@ namespace GoF2Remake.UI
             if (GateRoutes && !jumpDrive && otherSystem && !GateReachable(system)) { ShowDialog(T(420), null, null, true); return; }
             int gateJumps = GateRoutes && otherSystem ? GalaxyMap.GateJumps(db, currentSystem, system) : 0;
             string travelTo = DestinationText(station, gateJumps);
+            if (jumpDrive && otherSystem)
+            {
+                string risk = DriveFailureRisk(system);
+                if (risk != null) travelTo = risk + "\n" + travelTo;
+            }
             if (jumpDrive && otherSystem && GalaxyMap.HasVolatileGoods)
             {
                 // Ship::hasVolatileGoods: no Khador Drive; a gate neighbour (remake: any system on a gate route) is still
@@ -451,7 +502,7 @@ namespace GoF2Remake.UI
             var p = (Vector2)e.localPosition;
             var d = p - lastPos;
             lastPos = p;
-            bool far = Mathf.Abs(p.x - downPos.x) > 3f || Mathf.Abs(p.y - downPos.y) > 3f;
+            bool far = Mathf.Abs(p.x - downPos.x) > DragStartPixels || Mathf.Abs(p.y - downPos.y) > DragStartPixels;
             if (!systemView && (InOverview || pinch.Count > 1)) { if (far) dragged = true; return; }
             if (!systemView && draggingSystem >= 0)
             {
@@ -465,7 +516,13 @@ namespace GoF2Remake.UI
                 pan += d * DragScale;
                 vel = d * DragScale;
                 AddWhoosh(Mathf.Min(Mathf.Abs(vel.x + vel.y), 10f));
-                if (far && !dragged) { selected = centred = -1; cells = 0; PlanRoute(-1); }
+                if (selected >= 0)
+                {
+                    int candidate = SystemAt(p);
+                    int held = VrPointerHysteresis.ResolveSelection(selected, candidate, SystemDistance(selected, p), TapRadius, SelectionHysteresis);
+                    if (held != selected) Select(held);
+                }
+                if (far && !dragged && selected < 0) { centred = -1; cells = 0; PlanRoute(-1); }
             }
             else
             {
@@ -473,7 +530,13 @@ namespace GoF2Remake.UI
                 pitch = Mathf.Clamp(pitch - d.y * DragScale * 50f, -8192f, 8192f);
                 yawVel = d.x * DragScale * 50f;
                 pitchVel = -d.y * DragScale * 50f;
-                if (far && !dragged) selectedPlanet = frontPlanet = -1;
+                if (selectedPlanet >= 0)
+                {
+                    int candidate = PlanetAt(p);
+                    selectedPlanet = VrPointerHysteresis.ResolveSelection(selectedPlanet, candidate,
+                        PlanetDistance(selectedPlanet, p), TapRadius, SelectionHysteresis);
+                }
+                if (far && !dragged && selectedPlanet < 0) frontPlanet = -1;
             }
             if (far) dragged = true;
         }
@@ -491,6 +554,7 @@ namespace GoF2Remake.UI
                 draggingSystem = -1;
                 if (dragged)
                 {
+                    RecomputeOverviewBounds();
                     var sys = db.Systems.Find(x => x.index == moved);
                     if (sys != null) builder?.moved?.Invoke(moved, new Vector3(sys.mapPosition.x, sys.mapPosition.y, sys.mapPosition.z));
                     selected = centred = moved;
@@ -509,7 +573,7 @@ namespace GoF2Remake.UI
                 if (vel.magnitude <= 3f) vel = Vector2.zero;
                 if (selected >= 0)
                 {
-                    if (centred == selected) TryZoomIn();
+                    if (!dragged && centred == selected) TryZoomIn();
                     else { autoCentre = true; centred = -1; }
                 }
             }
@@ -521,7 +585,7 @@ namespace GoF2Remake.UI
                 if (pressedPlanet < 0) { if (!dragged) selectedPlanet = frontPlanet = -1; }
                 else if (selectedPlanet >= 0)
                 {
-                    if (selectedPlanet == frontPlanet) Confirm(selectedPlanet);
+                    if (!dragged && selectedPlanet == frontPlanet) Confirm(selectedPlanet);
                     else { Play(assets.planetRelease); autoRotate = true; }
                 }
             }

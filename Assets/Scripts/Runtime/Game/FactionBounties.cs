@@ -76,8 +76,9 @@ namespace GoF2Remake.Data
                 changes.Add((b, expired ? Change.Expired : Change.Recovered));
             }
             List<(string, int)> post = null;
+            int minKills = Modding.ModContent.RemakeFeatureValue("factionBountyMinKills", MinKills);
             foreach (var kv in kills)
-                if (kv.Value >= MinKills && standingOf(kv.Key.target, kv.Key.race) is int s && s <= Threshold)
+                if (kv.Value >= minKills && standingOf(kv.Key.target, kv.Key.race) is int s && s <= Threshold)
                     (post ??= new List<(string, int)>()).Add(kv.Key);
             if (post != null)
                 foreach (var (target, race) in post)
@@ -98,11 +99,11 @@ namespace GoF2Remake.Data
         {
             var paid = new List<Bounty>();
             why = Refusal.NoBounty;
-            if (!On || string.IsNullOrEmpty(target) || !Active.Exists(b => b.target == target)) return paid;
+            if (!On || string.IsNullOrEmpty(target) || !Active.Exists(b => b.target == target && now < b.end)) return paid;
             if (string.IsNullOrEmpty(killer) || killer == target) { why = Refusal.Self; return paid; }
             if (squadmates) { why = Refusal.Squadmate; return paid; }
             if (paidAt.TryGetValue((killer, target), out double at) && now - at < PairCooldown) { why = Refusal.Cooldown; return paid; }
-            foreach (var b in Active.FindAll(x => x.target == target))
+            foreach (var b in Active.FindAll(x => x.target == target && now < x.end))
             {
                 if (killerStanding(b.race) <= Threshold) { why = Refusal.KillerEnemy; continue; }
                 Active.Remove(b);

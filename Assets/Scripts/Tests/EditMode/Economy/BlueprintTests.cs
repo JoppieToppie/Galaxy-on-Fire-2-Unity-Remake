@@ -243,6 +243,31 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void ChromoPlasmaCanBeMadeAgainAtKotharAfterSupernova()
+        {
+            Session.CampaignMission = 141;
+            Blueprints.UnlockFromStory(Db, 141);
+            var state = Blueprints.State(Db, 210);
+            var recipe = Db.Item(210).blueprint;
+            for (int k = 0; k < recipe.Count; k++)
+                Blueprints.Invest(Db, 210, recipe[k].item, state.remaining[k], 112, true);
+            Assert.IsTrue(Blueprints.Produce(Db, 210, 112));
+            Shop.RemoveFromCargo(210, 1);
+            Assert.IsFalse(Blueprints.CanStartIn(Db, 210, Valkyrie.Yard));
+
+            Session.CampaignMission = Story.LastIndex;
+            Assert.IsFalse(Blueprints.CanStartIn(Db, 223, Valkyrie.Yard));
+            Assert.IsFalse(Blueprints.CanStartIn(Db, 210, -1));
+            Assert.IsTrue(Blueprints.CanStartIn(Db, 210, Valkyrie.Yard));
+            Assert.AreEqual(2199950, Blueprints.AutoCompletePrice(Db, 210));
+            foreach (var part in recipe) Blueprints.Invest(Db, 210, part.item, part.amount, Valkyrie.Yard, true);
+            Assert.IsTrue(Blueprints.IsCompleted(state));
+            Assert.IsTrue(Blueprints.Produce(Db, 210, Valkyrie.Yard));
+            Assert.AreEqual(1, Shop.CargoOf(210));
+            Assert.AreEqual(2, state.timesProduced);
+        }
+
+        [Test]
         public void StoryUnlocksWithPreInvestedIngredients()
         {
             // blueprint_table.py CAMPAIGN: step 34 -> 85 with 50 Void Crystals at Thynome (10)

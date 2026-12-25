@@ -33,9 +33,12 @@ namespace GoF2Remake.UI
             }
             var kb = GoF2Remake.Multiplayer.NetChat.Keys;
             var pad = Gamepad.current;
+            if (page == Page.Handbook && (root.focusController?.focusedElement is VisualElement handbookFocus && (handbookFocus is TextField || handbookFocus.GetFirstAncestorOfType<TextField>() != null)) &&
+                (kb == null || !kb.escapeKey.wasPressedThisFrame)) return;
             if (page == Page.Options && options != null)
             {
-                if ((kb != null && (kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame))
+                bool popup = ChoicePopup.IsOpen || OptionInfo.IsOpen || options.ResetPromptOpen || options.LeavePromptOpen || options.RulesPromptOpen;
+                if ((kb != null && (kb.escapeKey.wasPressedThisFrame || (popup && kb.backspaceKey.wasPressedThisFrame)))
                     || (pad != null && (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)))
                 {
                     // An option's open drop-down or its "?" window closes first, as in the main menu (MainMenu.EscBack):
@@ -52,6 +55,7 @@ namespace GoF2Remake.UI
                         || (pad != null && (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame));
             if (back)
             {
+                if (ChoicePopup.IsOpen) { ChoicePopup.Close(); return; }
                 if (page == Page.Choice) actions[actions.Count - 1]?.Invoke();   // the second answer (or the only one)
                 else if (page == Page.Main) Close(); else Show(page == Page.Jettison ? Page.Cargo : Page.Main);
                 return;

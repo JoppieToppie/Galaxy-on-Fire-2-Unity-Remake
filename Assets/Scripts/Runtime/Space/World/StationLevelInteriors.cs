@@ -60,6 +60,7 @@ namespace GoF2Remake.World
                 var m = r.sharedMaterial;
                 if (m == null || !r.name.StartsWith("hangar_nivelian_alt_alpha_add")) continue;
                 var c = new Material(m) { name = m.name + " (depth)" };
+                StationRoomMaterials.Own(room, c);
                 c.SetFloat("_ZWrite", 1f);
                 c.SetShaderPassEnabled("DepthOnly", true);
                 c.renderQueue = (int)RenderQueue.GeometryLast;   // after the pit under them, before the shadows (Transparent-10)
@@ -397,6 +398,7 @@ namespace GoF2Remake.World
                         foreach (var r in a.GetComponentsInChildren<Renderer>(true))
                         {
                             var m = r.material;   // its own copy: the room's other parts share the bar's material
+                            StationRoomMaterials.Own(room, m);
                             if (m.HasProperty("_Glow")) m.SetFloat("_Glow", MidorianPropGlow);
                         }
                         a.Hold(a.LengthMs);
@@ -472,11 +474,11 @@ namespace GoF2Remake.World
             if (System.Array.IndexOf(slotTaken, false) < 0) return false;
             int slot;
             do slot = Random.Range(0, slotTaken.Length); while (slotTaken[slot]);
-            slotTaken[slot] = true;
             int i = visitors.Count;
             {
-                int race = SpaceHooks.VisitorRace != null ? SpaceHooks.VisitorRace(agent, Layout.stationIndex)
-                          : agent.race == 3 && agent.portrait != null && agent.portrait[0] == 2 ? 2 : agent.race;
+                int race = SpaceHooks.WeightedLoungeRace(db, Layout.stationIndex) ??
+                    (SpaceHooks.VisitorRace != null ? SpaceHooks.VisitorRace(agent, Layout.stationIndex)
+                          : agent.race == 3 && agent.portrait != null && agent.portrait[0] == 2 ? 2 : agent.race);
                 var prefab = VisitorPrefab(StationTables.VisitorFor(race, !agent.male));
                 var character = Modding.ModCharacters.Find(agent.character);
                 // Explicit character race takes precedence over station weighting; mod-race diplomats keep their actual side.
@@ -487,6 +489,7 @@ namespace GoF2Remake.World
                 var customVisitor = string.IsNullOrEmpty(silhouette) && Modding.ModRaces.Is(race) ? Modding.ModRaceVisitors.Prefab(race) : null;
                 prefab = customVisitor ?? VisitorPrefab(StationTables.VisitorForSilhouette(silhouette, Modding.ModRaces.Look(race), !agent.male));
                 if (prefab == null) return false;
+                slotTaken[slot] = true;
                 var feet = SlotFeet(slot);
                 var v = new Visitor { feet = feet, agent = agent };
                 v.body = Instantiate(prefab, feet, Quaternion.identity, barRoot).transform;

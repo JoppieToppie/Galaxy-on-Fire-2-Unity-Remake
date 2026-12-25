@@ -316,6 +316,21 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void CancelledImportKeepsTheOriginalProject()
+        {
+            var old = ModProject.Create("Pack mod", "tests");
+            old.AddItemOverride(12);
+            old.Save();
+            string path = Path.Combine(GamePaths.Data, "pack.zip");
+            WriteZip(path, false, ("mod.json", Encoding.UTF8.GetBytes(Manifest("pack_mod", "3.0"))));
+            using var src = new ZipSource(path);
+            Assert.IsNull(ModProject.CopyMod(src, ModProject.Root, "pack_mod", old.Folder, out string error, () => false));
+            StringAssert.Contains("cancelled", error);
+            Assert.AreEqual(12, ModProject.Load(old.Folder).Items[0].Original);
+            Assert.IsFalse(Directory.GetDirectories(ModProject.Root, "*.import").Any());
+        }
+
+        [Test]
         public void AZipModReplacesTheProjectOfItsIdAndKeepsInsideTheProject()
         {
             var old = ModProject.Create("Pack mod", "tests");   // id pack_mod

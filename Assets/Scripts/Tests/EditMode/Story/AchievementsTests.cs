@@ -354,6 +354,7 @@ namespace GoF2Remake.Tests
             Assert.IsNull(Achievements.ProgressText(36, 3000), "Space Saver Pro is counted on docking");
             Assert.IsNull(Achievements.ProgressText(4, 250), "a base medal");
 
+            using var medals = new SettingsScope<bool>(() => Settings.SessionMedals, v => Settings.SessionMedals = v);
             var shown = new List<string>();
             var hook = GameHooks.FlightMessage;
             GameHooks.FlightMessage = shown.Add;
@@ -368,7 +369,6 @@ namespace GoF2Remake.Tests
                 NetSession.ActiveProvider = () => true;
                 Settings.SessionMedals = false;
                 Achievements.Progress(43, 5);
-                Settings.SessionMedals = true;
                 Assert.AreEqual(0, shown.Count, "nor in a session without medals");
             }
             finally

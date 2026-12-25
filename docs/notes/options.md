@@ -1,12 +1,17 @@
 # Options and localization
 
+"Mouse control" (Controls: Off / Steer / Aim, `Settings.MouseControl`) sets the two stored settings `mouseSteering` and
+`mouseAim`; M switches between Off and the mode used last. Reticle size (100 / 150 / 200 %), high contrast and colour are
+stored player options and also apply to the VR reticle.
+
 Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments citing `CLAUDE.md "<section>"` mean the section or bullet of that name here.
 
 ## UI and platforms
 
 - **Cosmetics** has Presentation, UI, and HUD and map. Presentation offers Fast and Fancy above its individual
   settings. Fast skips launch and arrival cameras, disables animated dialogue and hangar flights, and sets
-  Map animation speed to 4×. Fancy enables those effects and uses 1×. Both turn on Autoplay dialogue.
+  Map animation speed to 4×. Fancy enables those effects and uses 1×. Both turn on Autoplay dialogue and
+  Seamless planet travel.
   Resetting Cosmetics or all tabs applies Fancy. The system map uses the same Map animation speed label.
   Autopilot takes jumpgates is in UI and defaults on. Button hints default off. Gameplay Experience does
   not change these presentation or UI preferences.
@@ -15,6 +20,12 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   Applying a named preset replaces the preferences listed in `ExperiencePresets.Gameplay`.
   Keep enemy lock is disabled without Smart target lock. Time speedup near hostiles is disabled in Ship cruise
   and multiplayer. Both rows stay visible and keep their selected values.
+- **Random events** is a master save/session rule. While it is on, its indented child rules independently control pirate
+  outposts and bosses, the Pirate activity board, and large events. The children are disabled when the master is off;
+  missing child tags mean on for compatibility with older saves and sessions.
+- **Bar visitors** are capped by the existing lounge slots: the normal generator makes 3–5 agents, crew can add at most
+  one (six total), and event-mission visitors can use only remaining physical slots (seven in the built-in bars).
+  The reported crowding is therefore the designed upper bound, not an accumulation bug or a Random events side effect.
 - **Default settings** resets the selected tab or all tabs. The Gameplay reset applies its Remake preference
   defaults and turns off story-step reporting, speedrun timing, LiveSplit and Debug tools. Cosmetics reset
   restores Fancy presentation and the default UI preferences. Save-bound campaign rules are
@@ -170,7 +181,9 @@ default, clear of the safe area; at the top centre the flight HUD's lock plate a
 (#165, Sound tab, `Settings.MedalSound`: the remake's chime, the original's info blip, or none; the toast in
 `StationMenu`), the four battle music groups in story order
 (Sound tab, `MusicTracks`, "Music tracks off" in npcs-and-combat.md), mute in background (desktop,
-`Settings.MuteInBackground`: `Bootstrap` zeroes the listener volume while the window is unfocused), double-press fire
+`Settings.MuteInBackground`: `Bootstrap` zeroes the listener volume while the window is unfocused; and always in batch
+mode, `Application.isBatchMode`: a background test run or a server makes no sound, the user 2026-12-19: "mute while
+testing"), double-press fire
 for auto-fire (`Settings.KeyAutofire`, off by default: the touch fire button's 249 ms latch, `AutofireLatch`, on the
 keyboard / mouse / controller fire binding; the PC version had none), the voice language (the Language tab under the
 language buttons: As text / English / Deutsch, `Settings.VoiceLanguage` / `GermanVoices`; every voice goes through
@@ -792,19 +805,14 @@ verified on a Mac or an iPhone.
 - Frame rate option (`Settings.FrameRate`: 30 / 60 / 120 / Uncapped / V-Sync, default V-Sync; 60 on Android, the user's choice
   2026-10-22: a 120 Hz phone at 120 heats up and throttles; 60 on iOS too since 2026-11-14, `Settings.IosDefaults`) is
   applied by `Bootstrap.ApplyFrameRate`.
-- **Game experience** (remake, 2026-11-04, the Gameplay tab's first row, after a player's request: "a preset 'Vanilla'
-  toggle ... vanilla should be default"; `Settings.ExperienceKeys` / `ApplyExperience` / `CurrentExperience`): Original /
-  Cosmetic / Remake set the experience options at once; the row shows the one they match, else Custom (picking it sets
-  nothing; one changed option makes it Custom, like the graphics preset). **Original is every option's default**, so a
-  fresh install plays the original game: no hangar flights or animated dialogue, the original's lock, informer rule, ship
-  collision and Kaamo Club, no pirate events, capital ship enhancements, cloak rules, smarter NPCs, conversations running,
-  ship cruise, Khador Slipstream or bomb arming (weapons.md "Bomb arming"). Cosmetic = that plus hangar flights and animated dialogue; Remake = every addition on
-  (Mixed collision, the VIP Card bought at the club). The original's own launch camera and salvage markers are on in all
-  three (turned off, Custom). Not in it: utilities and HUD looks (tutorials, button hints, HUD mode / size / opacity, far
-  ship marker style, auto-play dialogue, which AUTO also switches, speedrun, story step, Discord, difficulty, mods).
-  **Every row reads off (or its first choice) = the original**: the launch camera and salvage markers became "Skip ..." /
-  "Hide ..." toggles, the target lock and informer rule toggles ("Smart target lock", "Lenient informer missions"), the
-  collision and VIP Card choices list Original / Off first; only the UI maps them, the stored keys keep their meaning.
+- **Game experience** on the Gameplay tab offers Original, Remake and Custom. Original and Remake apply
+  gameplay rules only (`Settings.ApplyScopedExperience(false, ...)`). Changing an individual rule selects
+  Custom. Restoring the previous values leaves Custom selected until you explicitly choose a preset
+  (`Settings.CurrentScopedExperience`). Choosing Custom keeps the current rules. Presentation options
+  have a separate experience selector on the Cosmetics tab. Selecting Original or Remake on the Gameplay tab resets
+  enabled mods’ gameplay settings to their defaults. Mod selection, difficulty and utility settings
+  such as speedrun and Discord remain separate. The launch camera and salvage marker options read "Skip ..."
+  and "Hide ..." in the UI. Their stored keys retain their original meaning.
   **Players from before keep their options**: `MigrateExperienceDefaults` (Bootstrap, once, key `experienceDefaults`) stores
   the old default of every experience option never set when the install was played before (any option stored or a save
   slot; Android's collision stays Original), so their row shows Remake-like values or Custom. A dedicated server's rules are
@@ -825,10 +833,19 @@ verified on a Mac or an iPhone.
 - **Station scale** (remake, experimental, 2026-11-15, Gameplay, below "Skip launch and arrival camera";
   `Settings.StationScale`, Original / 1.5x .. 6x): the orbit's stations, gates and other structures grown, the orbit
   around them with them, single player only, from the next orbit on; see "Station scale" in space-scene.md.
+- **Seamless planet travel** (remake, experimental, 2026-12-12, Cosmetics > Presentation; `Settings.SeamlessPlanetJump`,
+  on in both Fast and Fancy, so on by default; first in Gameplay > Game rules > Flight, moved on a contributor's review of
+  PR #423: it changes how a jump looks, not the rules): the planet jump as one flight of at most 8 s with no load; see
+  "Seamless planet travel" in navigation.md. "Seamless travel: hyperdrive voice" is on Sound > Effects
+  (`Settings.SeamlessJumpVoice`, in `SoundKeys`, off by default, the user, 2026-12-13; greyed out while the jump is off):
+  the ship computer's "Activating hyperdrive." as it starts.
+- **Wormhole** (remake, 2026-12-18, Cosmetics; `Settings.SeamlessWormhole`, Original / Remastered, seamless, on by
+  default): the ball of bent space flown through with no load; see "Spherical wormhole" in space-scene.md.
 - **Graphics preset** (remake, 2026-10-22, the Graphics tab's first row; `Settings.PresetKeys` / `ApplyPreset`,
   `OptionsCatalog.CurrentPreset`): Low / Medium / High (the original's texts 507-509) and Ultra (2026-10-23) set render
   scale, upscaler, MSAA, post-process AA, bloom, hangar shadows, hangar depth of field, lens flare, live mod skies (off on
-  Low only, mods-world.md "Chorus skies"), other ships' engines,
+  Low, and on every Android preset since #404; the explicit override remains, mods-world.md "Chorus skies"), other
+  ships' engines,
   levels of detail, texture quality, fire and smoke, fog, detail distance and texture filtering at once; the row
   shows the preset the options match (render scale and MSAA as applied, 0 = the platform asset's), else Custom (picking it
   sets nothing). High = the desktop defaults (100 %, no upscaler, MSAA off with SMAA, Remake bloom, the
@@ -924,6 +941,18 @@ Difficulty, economy, Hardcore, medals, Tutorials, the Kaamo rules and the indivi
 to the save. Gameplay Experience only changes the rule preferences that remain on its page. Multiplayer
 continues to use synchronized host/server rules for options with a network override. The single-player
 setup is not a replacement for server configuration.
+
+## Campaign gameplay rules
+
+New-game Game Options and the save-slot rule editor contain Reworked Most Wanted, Random encounters,
+Crew cargo on death, Enemy shields, Enemy fighters fire missiles, Enemies by system danger, EMP breaks cloaks,
+and Cloak shakes off pursuers. Crew cargo is shown only when Crew is enabled. The new-game screen uses the existing rule cards with a title, current value and description. These options use the same
+localized labels and values as before. Gameplay Experience seeds future campaigns through its preset values.
+Turning Remake Extras on or off in New Game also sets these eight campaign choices to the Remake or Original
+Gameplay Experience values respectively. Players can then override individual choices in All Rules.
+Existing campaigns keep their own values. Saves missing a choice inherit the current profile value; the next
+save records an explicit choice, including Off. Editing a campaign rule preserves wanted progress and crew data.
+Co-op combat overrides still take priority. A continuing co-op session seeds these combat rules from the host save.
 
 ## Gameplay Experience preset values
 

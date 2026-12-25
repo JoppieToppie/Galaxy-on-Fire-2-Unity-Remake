@@ -119,7 +119,7 @@ namespace GoF2Remake.World
                     int n = e.ships > 0 ? e.ships : Mathf.Clamp(3 + rank / 8, 3, 5);
                     for (int i = 0; i < n; i++)
                         raiders.Add(Raider(traffic, Near(at, forward * 6000f + Jitter(4000f))));
-                    EncounterWatch.Start(level, raiders, BattlePay(Es2Level(level)), false);
+                    EncounterWatch.Start(level, raiders, BattlePay(Es2Level(level)), false, centre: at);
                     break;
                 }
                 case CruiseEncounters.Trap:

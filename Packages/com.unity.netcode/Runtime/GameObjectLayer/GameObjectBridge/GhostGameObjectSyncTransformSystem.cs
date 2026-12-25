@@ -19,7 +19,7 @@ namespace Unity.Netcode
     /// Signals that the ghost might have smoothed transform values and to reset its transform to the authoritative, tick-accurate value when entering prediction.
     /// This applies to smoothing from any source, such as prediction smoothing or interpolation.
     /// </summary>
-    internal struct SmoothingEnabled : IComponentData
+    internal struct SmoothingPossible : IComponentData
     {
 
     }
@@ -32,13 +32,13 @@ namespace Unity.Netcode
         [ReadOnly] public NativeList<Entity> Entities;
         [ReadOnly] public ComponentLookup<LocalTransform> LocalTransformFromEntity;
         [ReadOnly] public ComponentLookup<PostTransformMatrix> PostTransformMatrixFromEntity;
-        [ReadOnly] public ComponentLookup<SmoothingEnabled> SmoothingEnabledFromEntity;
+        [ReadOnly] public ComponentLookup<SmoothingPossible> SmoothingPossibleFromEntity;
 
         [BurstCompile]
         public void Execute(int index, TransformAccess transform)
         {
             var ent = Entities[index];
-            if (!SmoothingEnabledFromEntity.HasComponent(ent))
+            if (!SmoothingPossibleFromEntity.HasComponent(ent))
                 // if there's no smoothing, then we don't need to set the simulation transform back on the GO
                 return;
             var trans = LocalTransformFromEntity[ent];
@@ -68,7 +68,7 @@ namespace Unity.Netcode
                 Entities = transformTracking.m_EntitiesForTransforms,
                 LocalTransformFromEntity = GetComponentLookup<LocalTransform>(true),
                 PostTransformMatrixFromEntity = GetComponentLookup<PostTransformMatrix>(true),
-                SmoothingEnabledFromEntity = GetComponentLookup<SmoothingEnabled>(isReadOnly: true)
+                SmoothingPossibleFromEntity = GetComponentLookup<SmoothingPossible>(isReadOnly: true)
             };
             Dependency = transformJob.Schedule(transformTracking.m_Transforms, Dependency);
         }
@@ -134,7 +134,7 @@ namespace Unity.Netcode
     /// Copy game object transforms to entities on the server so they are sent
     /// </summary>
     [UpdateInGroup(typeof(TransformSystemGroup), OrderFirst = true)] // this needs to update before GhostSendSystem and LocalToWorld
-    [UpdateBefore(typeof(HostTransformInterpolationSystem))]
+    [UpdateBefore(typeof(FullTickSmoothingSystem))]
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     internal partial class GhostObjectGameObjectToEntityTransformSystem : GhostObjectGameObjectToEntityTransformSystemBase
     {}
@@ -146,7 +146,47 @@ namespace Unity.Netcode
     [UpdateInGroup(typeof(GhostGameObjectSystemGroup), OrderFirst = true)]
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ServerSimulation)] // both host and standalone client. On host to set back the ghost to its authoritative transform after it was smoothed last frame. This shouldn't happen on server, as we still do want to allow updating transforms from outside the prediction loop
     internal partial class GhostObjectEntityToGameObjectTransformSystem : GhostObjectEntityToGameObjectTransformSystemBase
-    { }
+    {
+        bool m_RollbackParents;
+
+        protected override void OnCreate()
+        {
+            base.OnCreate();
+            // the host is the authority, its ParentingData is never rolled back
+            m_RollbackParents = World.IsClient() && !World.IsHost();
+        }
+
+        /// <summary>
+        /// A predicted ghost's <see cref="ParentingData"/> is rolled back with the rest of its state, but the GameObject hierarchy isn't. The prediction
+        /// loop would then replay with the restored, parent relative LocalTransform under the wrong parent, and a user reparent that already matches the
+        /// GameObject is a no-op, leaving the stale parent in ParentingData for <see cref="ClientApplyParentingToGameObjectSystem"/> to apply at the end
+        /// of the frame. So the GameObject parent is rolled back here too, before the loop.
+        /// </summary>
+        /// <remarks>
+        /// Runs before the transform job is scheduled so nothing has to be completed: with worldPositionStays false the parent change and the local
+        /// values the job writes are independent. The change filter skips frames with no snapshot or backup restore.
+        /// </remarks>
+        protected override void OnUpdate()
+        {
+            if (m_RollbackParents)
+            {
+                var entityManager = EntityManager;
+                foreach (var (parentData, link, ghostEntity) in SystemAPI.Query<RefRO<ParentingData>, RefRO<GhostGameObjectLink>>().WithAll<PredictedGhost>().WithChangeFilter<ParentingData>().WithEntityAccess())
+                {
+                    if (parentData.ValueRO.GetHasParent() && parentData.ValueRO.Parent == Entity.Null)
+                        continue;
+                    if (!ClientApplyParentingToGameObjectSystem.TryResolveParent(entityManager, parentData.ValueRO.Parent, out var parentTransform))
+                        continue;
+                    var ghostGameObject = Resources.EntityIdToObject(link.ValueRO.AssociatedGameObject) as GameObject;
+                    if (!ghostGameObject || ghostGameObject.transform.parent == parentTransform)
+                        continue;
+                    // RW only on an actual change, a RW query would bump the change version of every chunk and defeat the filter
+                    ClientApplyParentingToGameObjectSystem.ApplyParent(ref entityManager.GetComponentDataRW<ParentingData>(ghostEntity).ValueRW, ghostGameObject.transform, parentTransform);
+                }
+            }
+            base.OnUpdate();
+        }
+    }
 
 
     /// <summary>
@@ -244,10 +284,7 @@ namespace Unity.Netcode
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     [UpdateInGroup(typeof(PresentationSystemGroup))]
     [CreateAfter(typeof(GhostPredictionSmoothingSystem))]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    unsafe partial class GhostObjectEntityToGameObjectLocalToWorldSmoothedTransformSystem : SystemBase
+    public unsafe partial class GhostObjectEntityToGameObjectLocalToWorldSmoothedTransformSystem : SystemBase
     {
         protected override void OnUpdate()
         {

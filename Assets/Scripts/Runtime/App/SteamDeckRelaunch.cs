@@ -9,6 +9,12 @@
 // just carries on as before. Not in the Editor, a dedicated server (UNITY_SERVER, batch mode, -server) or other
 // platforms. GOF2_KEEP_STEAMDECK=1 turns the restart off (to test whether a newer Unity has fixed the player).
 // Without the restart, the player-side workaround is the Steam launch option  env -u SteamDeck %command%
+// The same restart also drops SteamVirtualGamepadInfo (#427: the Deck's controller ignored when started through Steam).
+// Steam points it at a file that names slot 0 the real Deck controller (28de:1205); the engine's SDL then reports
+// Steam's virtual pad as that controller, and Steam's own SDL_GAMECONTROLLER_IGNORE_DEVICES drops it, so the Input
+// System never gets a gamepad. Without it the virtual pad stays an Xbox 360 pad and works. It is read before game code
+// runs too, so it goes in the restart: on a launch with SteamDeck set, and on one without it (Desktop Mode) whose file
+// lists the Deck controller. Workaround without the restart:  env -u SteamVirtualGamepadInfo %command%
 
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR && !UNITY_SERVER
 using System;
@@ -25,6 +31,8 @@ namespace GoF2Remake
     {
         /// <summary>Set in the restarted process's environment: it was started by Steam on a Steam Deck.</summary>
         public const string Marker = "GOF2_STEAMDECK";
+        /// <summary>Steam's virtual gamepad slot list (#427), dropped in the restart.</summary>
+        public const string PadInfo = "SteamVirtualGamepadInfo";
 
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR && !UNITY_SERVER
         [DllImport("libc", SetLastError = true)]
@@ -34,7 +42,7 @@ namespace GoF2Remake
         static extern int unsetenv(string name);
 
         [DllImport("libc", SetLastError = true)]
-        static extern int execv(string path, string[] argv);
+        static extern int execv(string path, IntPtr[] argv);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Relaunch()
@@ -42,24 +50,45 @@ namespace GoF2Remake
             try
             {
                 string deck = Environment.GetEnvironmentVariable("SteamDeck");
-                if (string.IsNullOrEmpty(deck) || deck == "0") return;
+                bool deckSet = !string.IsNullOrEmpty(deck) && deck != "0";
+                string pads = Environment.GetEnvironmentVariable(PadInfo);
+                bool dropPads = !string.IsNullOrEmpty(pads) && (deckSet || ListsDeckController(pads));
+                if (!deckSet && !dropPads) return;
                 if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Marker))) return;   // already restarted once
                 if (Environment.GetEnvironmentVariable("GOF2_KEEP_STEAMDECK") == "1") return;
                 if (Application.isBatchMode || Multiplayer.DedicatedServer.Enabled) return;
 
-                string[] args = CommandLine();
+                byte[][] args = CommandLine();
                 if (args == null || args.Length == 0) return;
-                var argv = new string[args.Length + 1];   // execv wants a null-terminated array
-                Array.Copy(args, argv, args.Length);
-
-                if (setenv(Marker, "1", 1) != 0) return;
-                if (unsetenv("SteamDeck") != 0) { unsetenv(Marker); return; }
-                Debug.Log("SteamDeckRelaunch: SteamDeck is set (Unity's Steam Deck path stalls the render loop, #232), restarting without it");
-                execv("/proc/self/exe", argv);
-                // Only gets here when execv failed: put the environment back and run as before.
-                Debug.LogWarning($"SteamDeckRelaunch: execv failed (errno {Marshal.GetLastWin32Error()}), carrying on with SteamDeck set");
-                setenv("SteamDeck", deck, 1);
-                unsetenv(Marker);
+                var argv = new IntPtr[args.Length + 1];   // null-terminated array of NUL-terminated byte strings
+                try
+                {
+                    for (int i = 0; i < args.Length; i++)
+                    {
+                        argv[i] = Marshal.AllocHGlobal(args[i].Length + 1);
+                        Marshal.Copy(args[i], 0, argv[i], args[i].Length);
+                        Marshal.WriteByte(argv[i], args[i].Length, 0);
+                    }
+                    if (setenv(Marker, "1", 1) != 0) return;
+                    try
+                    {
+                        if (deckSet && unsetenv("SteamDeck") != 0) return;
+                        if (dropPads && unsetenv(PadInfo) != 0) return;
+                        Debug.Log($"SteamDeckRelaunch: restarting without{(deckSet ? " SteamDeck (#232)" : "")}{(dropPads ? " " + PadInfo + " (#427)" : "")}");
+                        execv("/proc/self/exe", argv);
+                        Debug.LogWarning($"SteamDeckRelaunch: execv failed (errno {Marshal.GetLastWin32Error()})");
+                    }
+                    finally
+                    {
+                        if (deckSet) setenv("SteamDeck", deck, 1);
+                        if (dropPads) setenv(PadInfo, pads, 1);
+                        unsetenv(Marker);
+                    }
+                }
+                finally
+                {
+                    foreach (IntPtr arg in argv) if (arg != IntPtr.Zero) Marshal.FreeHGlobal(arg);
+                }
             }
             catch (Exception e)
             {
@@ -68,25 +97,46 @@ namespace GoF2Remake
         }
 
         /// <summary>The original argv, argv[0] included: /proc/self/cmdline (exact, NUL-separated), else the runtime's copy.</summary>
-        static string[] CommandLine()
+        static byte[][] CommandLine()
         {
             try
             {
                 byte[] raw = File.ReadAllBytes("/proc/self/cmdline");
-                var list = new List<string>();
+                var list = new List<byte[]>();
                 int start = 0;
-                for (int i = 0; i < raw.Length; i++)
+                for (int i = 0; i <= raw.Length; i++)
                 {
-                    if (raw[i] != 0) continue;
-                    list.Add(Encoding.UTF8.GetString(raw, start, i - start));
+                    if (i < raw.Length ? raw[i] != 0 : start == i) continue;
+                    var arg = new byte[i - start];
+                    Array.Copy(raw, start, arg, 0, arg.Length);
+                    list.Add(arg);
                     start = i + 1;
                 }
-                if (start < raw.Length) list.Add(Encoding.UTF8.GetString(raw, start, raw.Length - start));
                 if (list.Count > 0) return list.ToArray();
             }
             catch (Exception) { }
-            return Environment.GetCommandLineArgs();
+            return Array.ConvertAll(Environment.GetCommandLineArgs(), arg => Encoding.UTF8.GetBytes(arg));
         }
 #endif
+
+        /// <summary>#427: whether the file SteamVirtualGamepadInfo names lists the Deck's own controller (Valve 28de:1205),
+        /// which makes the engine's SDL report Steam's virtual pad as it. False when the file can't be read.</summary>
+        internal static bool ListsDeckController(string path)
+        {
+            try { return System.IO.File.Exists(path) && DeckControllerIn(System.IO.File.ReadAllText(path)); }
+            catch (System.Exception) { return false; }
+        }
+
+        /// <summary>A virtualgamepadinfo.txt's text: a slot line with VID=0x28de and PID=0x1205 (any case, any order).</summary>
+        internal static bool DeckControllerIn(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            foreach (var line in text.Split('\n'))
+            {
+                string l = line.Replace(" ", "").ToLowerInvariant();
+                if (l.Contains("vid=0x28de") && l.Contains("pid=0x1205")) return true;
+            }
+            return false;
+        }
     }
 }

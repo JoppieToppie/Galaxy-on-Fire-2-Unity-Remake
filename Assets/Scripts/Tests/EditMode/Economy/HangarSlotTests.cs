@@ -147,7 +147,8 @@ namespace GoF2Remake.Tests
             Session.Credits = 10_000_000;
             h.Stock.ships.Add(3);
             Assert.IsTrue(h.BuyShip(3), "the Badger");
-            CollectionAssert.AreEqual(new[] { 1, 2 }, Session.Equipment.Where(e => Db.Item(e.item).TypeId == 0).OrderBy(e => e.slot).Select(e => e.item).ToArray(),
+            Assert.AreEqual(1, Shop.CargoOf(0));
+            CollectionAssert.AreEqual(new[] { (1, 1), (2, 2) }, Session.Equipment.Where(e => Db.Item(e.item).TypeId == 0).OrderBy(e => e.slot).Select(e => (e.item, e.slot)).ToArray(),
                                       "the first two slots' guns stay, the last one's goes to the hold");
         }
     }

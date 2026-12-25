@@ -8,6 +8,7 @@
 // the saved counters, so a reloaded save finds the same; the menu and the answer show the fees beside what is found.
 
 using System.Collections.Generic;
+using System.Linq;
 using GoF2Remake.Data;
 using GoF2Remake.UI;
 using NUnit.Framework;
@@ -195,6 +196,9 @@ namespace GoF2Remake.Tests
         public void TheCountersCarryOverBetweenSortings()
         {
             Session.Credits = 10000000;
+            Session.RunId = "waste-two-loads";
+            Session.WasteTons = Session.WasteDry = Session.WasteSinceRare = 0;
+            Session.Cargo.Clear();
             Shop.AddToCargo(WasteProcessing.Waste, WasteProcessing.RarePity);
             var all = WasteProcessing.Process(Db);
             Assert.AreEqual(WasteProcessing.RarePity, all.Tons);
@@ -205,6 +209,20 @@ namespace GoF2Remake.Tests
                 empty = t == Tier.None ? empty + 1 : 0;
                 Assert.LessOrEqual(empty, WasteProcessing.DryCap);
             }
+            var counters = (Session.WasteTons, Session.WasteDry, Session.WasteSinceRare);
+            Session.WasteTons = Session.WasteDry = Session.WasteSinceRare = 0;
+            Session.Cargo.Clear();
+            Session.Credits = 10000000;
+            const int split = 173;
+            Shop.AddToCargo(WasteProcessing.Waste, split);
+            var first = WasteProcessing.Process(Db);
+            Assert.AreEqual(split, Session.WasteTons);
+            Shop.AddToCargo(WasteProcessing.Waste, WasteProcessing.RarePity - split);
+            var second = WasteProcessing.Process(Db);
+            CollectionAssert.AreEqual(all.tons, first.tons.Concat(second.tons));
+            CollectionAssert.AreEquivalent(all.found.Select(f => (f.item, f.amount)),
+                first.found.Concat(second.found).GroupBy(f => f.item).Select(g => (g.Key, g.Sum(f => f.amount))));
+            Assert.AreEqual(counters, (Session.WasteTons, Session.WasteDry, Session.WasteSinceRare));
             Assert.AreEqual(WasteProcessing.RarePity, Session.WasteTons);
             Assert.That(Session.WasteDry, Is.InRange(0, WasteProcessing.DryCap));
             Assert.That(Session.WasteSinceRare, Is.InRange(0, WasteProcessing.RarePity - 1));

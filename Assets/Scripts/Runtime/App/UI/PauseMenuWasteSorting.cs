@@ -176,6 +176,7 @@ namespace GoF2Remake.UI
         {
             if (!IsOpen) return;
             if (Photo != null && Photo.Active) Photo.Exit();
+            if (options != null) { options.Root.RemoveFromHierarchy(); options = null; }
             LeaveReport();
             IsOpen = false;
             FrameGeneration.SetMenu("pause", false);

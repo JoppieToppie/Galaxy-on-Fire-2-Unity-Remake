@@ -92,6 +92,7 @@ namespace GoF2Remake.Data
             {
                 Directory.CreateDirectory(SaveGame.Folder);
                 string tmp = SaveGame.SlotPath(slot) + ".tmp";
+                if (string.IsNullOrEmpty(imported.save.runId)) imported.save.runId = Guid.NewGuid().ToString("N");
                 File.WriteAllText(tmp, JsonUtility.ToJson(imported.save, true));
                 File.Move(tmp, SaveGame.SlotPath(slot));
             }
@@ -107,6 +108,7 @@ namespace GoF2Remake.Data
         {
             var res = new Exported();
             res.folder = Path.Combine(parent ?? SaveTransfer.TransferFolder, $"Original saves {DateTime.Now:yyyy-MM-dd HHmm}");
+            string root = res.folder, work = root + "." + Guid.NewGuid().ToString("N");
             try
             {
                 for (int slot = 0; slot < SaveGame.SlotCount; slot++)
@@ -115,20 +117,33 @@ namespace GoF2Remake.Data
                     if (s == null) continue;
                     var economy = SaveGame.SaveEconomy(s);
                     var saved = Session.Economy;
-                    Database db;
-                    try { Session.Economy = economy; db = Database.Load(); }
+                    try
+                    {
+                        Session.Economy = economy;
+                        var db = Database.Load();
+                        var notes = new List<string>();
+                        var record = OriginalSaveConvert.ToRecord(s, db, notes);
+                        var recipes = OriginalSave.IngredientCounts(db);
+                        Directory.CreateDirectory(work);
+                        File.WriteAllBytes(Path.Combine(work, "gof2_save_game_" + slot), OriginalSave.Write(record, recipes, key));
+                        File.WriteAllBytes(Path.Combine(work, "gof2_save_game_preview_" + slot), OriginalSave.WritePreview(OriginalSaveConvert.Preview(record, db)));
+                        res.slots++;
+                        foreach (var n in notes) if (!res.notes.Contains(n)) res.notes.Add(n);
+                    }
                     finally { Session.Economy = saved; }
-                    var notes = new List<string>();
-                    var record = OriginalSaveConvert.ToRecord(s, db, notes);
-                    var recipes = OriginalSave.IngredientCounts(db);
-                    Directory.CreateDirectory(res.folder);
-                    File.WriteAllBytes(Path.Combine(res.folder, "gof2_save_game_" + slot), OriginalSave.Write(record, recipes, key));
-                    File.WriteAllBytes(Path.Combine(res.folder, "gof2_save_game_preview_" + slot), OriginalSave.WritePreview(OriginalSaveConvert.Preview(record, db)));
-                    res.slots++;
-                    foreach (var n in notes) if (!res.notes.Contains(n)) res.notes.Add(n);
+                }
+                if (res.slots > 0)
+                {
+                    for (int n = 2; Directory.Exists(res.folder) || File.Exists(res.folder); n++) res.folder = root + $" ({n})";
+                    Directory.Move(work, res.folder);
                 }
             }
-            catch (Exception e) { res.problem = "writing the files failed: " + e.Message; return res; }
+            catch (Exception e)
+            {
+                try { if (Directory.Exists(work)) Directory.Delete(work, true); } catch { }
+                res.problem = "writing the files failed: " + e.Message;
+                return res;
+            }
             if (res.slots == 0) { res.problem = "there are no saves to export"; return res; }
             Debug.Log($"OriginalSaveTransfer: {res.slots} saves exported to {res.folder}" + (res.notes.Count > 0 ? " (" + string.Join("; ", res.notes) + ")" : ""));
             return res;

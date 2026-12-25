@@ -112,7 +112,7 @@ namespace GoF2Remake.Modding
             {
                 string f = Path.Combine(Folder, "backdrop.json");
                 if (value == null || !value.HasValues) { try { if (File.Exists(f)) File.Delete(f); } catch { } return; }
-                File.WriteAllText(f, value.ToString(Formatting.Indented));
+                SafeWriteBytes(f, new System.Text.UTF8Encoding(false).GetBytes(value.ToString(Formatting.Indented)));
             }
         }
         public void AddSkin(int ship)
@@ -165,10 +165,9 @@ namespace GoF2Remake.Modding
         /// one of that name there goes).</summary>
         public void SetSkinTexture(string textureName, string sourceFile, string scope = null)
         {
-            RemoveSkinTexture(textureName, scope);
             string dir = scope == null ? Path.Combine(Folder, ModContent.TexturesFolder) : Path.Combine(Folder, ModContent.TexturesFolder, scope);
             Directory.CreateDirectory(dir);
-            File.Copy(sourceFile, Path.Combine(dir, textureName + ".png"), true);
+            ReplaceAsset(sourceFile, Path.Combine(dir, textureName + ".png"), ImageExtensions);
         }
         public void RemoveSkinTexture(string textureName, string scope = null)
         {

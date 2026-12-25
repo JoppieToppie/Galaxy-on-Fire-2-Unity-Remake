@@ -2,8 +2,7 @@
 // Movie mode's pick lists (asked for 2026-12-02: names and orders "selectable from list instead of typing ... only when
 // manual input is actually necessary"): a cue's command line read and changed one part at a time, so a list can set a
 // cue's ship, its order, its target or a spawn's ship type and side while the rest of the line stays as it was typed.
-// Plain text work on the commands' own words (EventShipOrders' "npc" orders, NetAdmin's "spawn"). A line with a quoted
-// name isn't taken apart (the lists then aren't shown: the line itself is edited).
+// Plain text work on the commands' own words (EventShipOrders' "npc" orders, NetAdmin's "spawn"). Quoted names stay intact across edits.
 
 using System;
 using System.Collections.Generic;
@@ -25,19 +24,25 @@ namespace GoF2Remake.Events
         // ---- npc [players] <ship> <order> ... --------------------------------------------------------------------
 
         /// <summary>The words of an "npc" cue, where its ship's name starts and where its order is. False: not such a line
-        /// (another command, no order yet, a quoted name).</summary>
+        /// (another command, no order yet).</summary>
         public static bool Npc(string command, out List<string> w, out int ship, out int order)
         {
-            w = Split(command);
+            w = EventCutscene.Words(MovieTimeline.Clean(command), keepQuotes: true);
             ship = order = -1;
-            if (w.Count < 3 || !Is(w[0], "npc") || command.IndexOf('"') >= 0) return false;
+            if (w.Count < 3 || !Is(w[0], "npc")) return false;
             ship = w[1].StartsWith("@") ? 2 : 1;
+            if (ship == 2 && w[1].Contains("["))
+            {
+                int close = w.FindIndex(1, word => word.Contains("]"));
+                if (close < 0) return false;
+                ship = close + 1;
+            }
             for (int i = ship + 1; i < w.Count && order < 0; i++) if (EventShipOrders.IsOrder(w[i])) order = i;
             return order > 0;
         }
 
         public static string NpcShip(string command) =>
-            Npc(command, out var w, out int ship, out int order) ? string.Join(" ", w.GetRange(ship, order - ship)) : "";
+            Npc(command, out var w, out int ship, out int order) ? string.Join(" ", w.GetRange(ship, order - ship)).Trim('"') : "";
 
         public static string NpcOrder(string command) => Npc(command, out var w, out _, out int order) ? w[order].ToLowerInvariant() : "";
 
@@ -45,7 +50,7 @@ namespace GoF2Remake.Events
         {
             if (!Npc(command, out var w, out int ship, out int order) || string.IsNullOrWhiteSpace(name)) return command;
             w.RemoveRange(ship, order - ship);
-            w.Insert(ship, name.Trim());
+            w.Insert(ship, EventCutscene.ShipToken(name.Trim()));
             return string.Join(" ", w);
         }
 
@@ -84,7 +89,7 @@ namespace GoF2Remake.Events
         public static string NpcTarget(string command)
         {
             if (!Npc(command, out var w, out _, out int order) || !TargetWords(w, order, out int start, out int count) || count == 0) return "";
-            return count == 1 ? "player" : w[start + 1];
+            return count == 1 ? "player" : w[start + 1].Trim('"');
         }
 
         public static string WithNpcTarget(string command, string target)
@@ -101,7 +106,7 @@ namespace GoF2Remake.Events
             if (target.Length == 0) return optional ? string.Join(" ", w) : command;
             var words = new List<string>();
             if (optional) words.Add("at");
-            if (Is(target, "player")) words.Add("player"); else { words.Add("ship"); words.Add(target); }
+            if (Is(target, "player")) words.Add("player"); else { words.Add("ship"); words.Add(EventCutscene.ShipToken(target)); }
             w.InsertRange(start, words);
             return string.Join(" ", w);
         }

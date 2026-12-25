@@ -93,6 +93,9 @@ namespace GoF2Remake.Modding
         public ProjectCampaign Campaign;
         /// <summary>flight.json: FlightRules for every ship the player flies (ModFlight), by field name; empty = none.</summary>
         public JObject FlightRules = new JObject();
+        public JObject PlayerInfrastructure = new JObject();
+        public JObject NpcFactionWarRules = new JObject();
+        public JObject AdvancedEconomyRules = new JObject();
         public const string CampaignFile = "campaign.json", InteriorsFile = "interiors.json";
         JObject manifest = new JObject();
         JObject builder = new JObject();
@@ -131,6 +134,7 @@ namespace GoF2Remake.Modding
         public readonly List<WeaponMount> Mounts = new List<WeaponMount>();
         /// <summary>A new ship whose default hardpoints haven't been placed yet (done once its model is built).</summary>
         public bool NeedsLayout;
+        bool mountsOmitted;
 
         public ProjectShip(JObject o)
         {
@@ -141,6 +145,7 @@ namespace GoF2Remake.Modding
         /// <summary>The hardpoints read again from the JSON (after Edit as JSON).</summary>
         public void ReadMounts()
         {
+            mountsOmitted = json["mounts"] == null;
             Mounts.Clear();
             if (json["mounts"] is JArray a)
                 foreach (var m in a.OfType<JObject>())
@@ -156,6 +161,7 @@ namespace GoF2Remake.Modding
 
         public static WeaponMount Copy(WeaponMount m) => new WeaponMount
         {
+            subsystemHp = m.subsystemHp, subsystemRadius = m.subsystemRadius, thrustWeight = m.thrustWeight,
             slotType = m.slotType, upsideDown = m.upsideDown, turretScale = m.turretScale,
             position_engine = m.position_engine != null ? (int[])m.position_engine.Clone() : new int[3],
             turretAngles = m.turretAngles != null ? (float[])m.turretAngles.Clone() : null,
@@ -174,10 +180,10 @@ namespace GoF2Remake.Modding
         public int OverrideIndex => IsOverride && int.TryParse(json["override"].ToString(), out int i) ? i : -1;
         public string LocalId => json["id"] is JValue v ? (string)v : null;
         /// <summary>The key builder.json files it under: "id:<id>" / "override:<n>".</summary>
-        public string Ref => IsOverride ? "override:" + OverrideIndex : "id:" + LocalId;
+        public string Ref => IsOverride ? "override:" + (OverrideIndex >= 0 ? OverrideIndex.ToString() : ProjectEntry.RefText(json["override"])) : "id:" + LocalId;
 
         string S(string k) => json[k] is JValue v && v.Type == JTokenType.String ? (string)v : null;
-        int I(string k, int d) => json[k] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float) ? Mathf.RoundToInt((float)v) : d;
+        int I(string k, int d) => json[k] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float) ? ProjectEntry.IntegerValue(v) : d;
         float F(string k, float d) => json[k] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float) ? (float)v : d;
 
         public string Name { get => S("name"); set { if (string.IsNullOrEmpty(value)) json.Remove("name"); else json["name"] = value; } }
@@ -234,6 +240,7 @@ namespace GoF2Remake.Modding
         }
         public int Armor { get => I("armor", 100); set => json["armor"] = value; }
         public int Cargo { get => I("cargo", 0); set => json["cargo"] = value; }
+        public float EmpResistance { get => F("empResistance", 0f); set => json["empResistance"] = Mathf.Clamp(value, 0f, 95f); }
         public int Handling { get => I("handling", 100); set => json["handling"] = value; }
         public int Price { get => I("price", 0); set => json["price"] = value; }
         public int HangarHeight { get => I("hangarHeight", 250); set => json["hangarHeight"] = value; }
@@ -284,8 +291,10 @@ namespace GoF2Remake.Modding
             if (!HullTexturesEditable) return;
             var o = json["materials"] is JArray a && a.Count == 1 && a[0] is JObject e ? e : new JObject { ["smoothness"] = 1 };
             if (string.IsNullOrEmpty(path)) o.Remove(role); else o[role] = path;
-            bool any = o["diffuse"] != null || o["normal"] != null || o["metallicSmoothness"] != null;
-            if (any) json["materials"] = new JArray(o); else json.Remove("materials");
+            bool onlyDefault = o.Count == 1 && o["smoothness"] is JValue smooth &&
+                (smooth.Type == JTokenType.Integer || smooth.Type == JTokenType.Float) && (double)smooth == 1;
+            if (o.Count == 0 || onlyDefault) json.Remove("materials");
+            else json["materials"] = new JArray(o);
         }
 
         static string SlotKey(int kind) => kind == 0 ? "primary" : kind == 1 ? "secondary" : kind == 2 ? "turret" : "equipment";
@@ -378,11 +387,12 @@ namespace GoF2Remake.Modding
             Model = GameModels.Ref(assembly);
             foreach (var k in new[] { "modelLength", "modelYaw", "modelPitch", "modelRoll", "modelOffset", "materials", "hangarHeight", "engineGlowRadius", "addParts" })
                 json.Remove(k);
-            Mounts.Clear();
+            ClearMounts();
             if (mounts != null) Mounts.AddRange(mounts.Select(Copy));
             NeedsLayout = false;   // the model's own hardpoints, not the builder's first guess from its box
             if (from == null) return;
             Armor = from.armor;
+            EmpResistance = from.empResistance;
             Cargo = from.cargo;
             Handling = Mathf.RoundToInt(from.handling);
             Price = from.price;
@@ -405,11 +415,13 @@ namespace GoF2Remake.Modding
             for (int k = 0; k < 4; k++) if (slots[SlotKey(k)] == null) slots[SlotKey(k)] = counts[k];
         }
 
+        public void ClearMounts() { mountsOmitted = false; Mounts.Clear(); }
+
         /// <summary>The entry as written to ships.json (the hardpoints from Mounts).</summary>
         public JObject ToJson()
         {
             var o = (JObject)json.DeepClone();
-            o["mounts"] = new JArray(Mounts.Select(MountJson));
+            if (!mountsOmitted || Mounts.Count > 0) o["mounts"] = new JArray(Mounts.Select(MountJson));
             return o;
         }
 
@@ -431,6 +443,12 @@ namespace GoF2Remake.Modding
             if (m.slotType == 3 && EngineGlowShape.Normalize(m.glowShape) != "round") e["glowShape"] = EngineGlowShape.Normalize(m.glowShape);
             if (m.outline != null && m.outline.Length >= 6) e["outline"] = Floats(m.outline, 1);
             if (m.builtIn) e["builtIn"] = true;
+            if (m.slotType == 2 || m.slotType == 3)
+            {
+                if (m.subsystemHp > 0) e["subsystemHp"] = m.subsystemHp;
+                if (m.subsystemRadius > 0f) e["subsystemRadius"] = m.subsystemRadius;
+                if (m.slotType == 3 && m.thrustWeight > 0f) e["thrustWeight"] = m.thrustWeight;
+            }
             if (m.slotType == 2 && !Mathf.Approximately(m.TurretScale, 1f)) e["turretScale"] = (float)Math.Round(m.TurretScale, 4);
             if (m.direction != null && m.direction.Length >= 3) e["direction"] = Floats(m.direction, 3);
             if (m.rotation != null && m.rotation.Length >= 3) e["rotation"] = Floats(m.rotation, 3);

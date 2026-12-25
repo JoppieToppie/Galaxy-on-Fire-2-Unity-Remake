@@ -154,7 +154,12 @@ namespace GoF2Remake.World
                 controls.Add(At(lane.gate, level));
                 controls.Add(At(lane.gate - outward * InsideDistance, level));
                 if (lane.via != null) controls.AddRange(lane.via);   // a mod hangar's own waypoints, at their own heights
-                if (lane.pillars != null) AvoidPillars(controls, over, lane.pillars, HalfWidth(hull, ship.localScale) + PillarMargin);
+                if (lane.pillars != null && !AvoidPillars(controls, over, lane.pillars, HalfWidth(hull, ship.localScale) + PillarMargin))
+                {
+                    padYaw = finalRotation?.eulerAngles.y ?? ship.eulerAngles.y;
+                    Finish();
+                    return;
+                }
             }
 
             // The corner: the lane ends 'r' short of 'over' (along its last horizontal direction), a quadratic curve with
@@ -166,12 +171,14 @@ namespace GoF2Remake.World
             var cornerStart = over - d * r;
             var cornerEnd = over - Vector3.up * r;
             controls.Add(cornerStart);
-            controls = Fillet(controls);
+            controls = Fillet(controls, lane.bays ? 0 : lane.via?.Length ?? 0);
 
             var pts = new List<Vector3>();
-            for (int i = 0; i <= LaneSamples; i++)
+            // Sample each control exactly for authored waypoints.
+            int samples = lane.via == null ? LaneSamples : Mathf.CeilToInt((float)LaneSamples / (controls.Count - 1)) * (controls.Count - 1);
+            for (int i = 0; i <= samples; i++)
             {
-                float t = (float)i / LaneSamples * (controls.Count - 1);
+                float t = (float)i * (controls.Count - 1) / samples;
                 int seg = Mathf.Min((int)t, controls.Count - 2);
                 pts.Add(CatmullRom(controls, seg, t - seg));
             }
@@ -240,7 +247,7 @@ namespace GoF2Remake.World
 
         /// <summary>From the last control point to 'end' round the pillars: a grid search (PillarRoute) keeping each pillar's
         /// radius + 'clearance' (the ship's half width and PillarMargin) clear, then straightened.</summary>
-        static void AvoidPillars(List<Vector3> controls, Vector3 end, Vector3[] pillars, float clearance)
+        static bool AvoidPillars(List<Vector3> controls, Vector3 end, Vector3[] pillars, float clearance)
         {
             var a = controls[controls.Count - 1];
             // The search takes a few ms (the hangar traffic plans a flight every 12-35 s): kept per pad, lane and width,
@@ -253,7 +260,9 @@ namespace GoF2Remake.World
                 if (routes.Count > 256) routes.Clear();
                 routes[key] = via;
             }
+            if (via == null) return false;
             foreach (var v in via) controls.Add(new Vector3(v.x, a.y, v.y));
+            return true;
         }
 
         /// <summary>Remake (the remodelled Vossk hangar's central column): from the last control point to 'end' past a round
@@ -344,7 +353,7 @@ namespace GoF2Remake.World
                         open.Add((c + (e - q).magnitude, n));
                     }
             }
-            if (from[goal] < 0) return via;   // no way round: the straight run
+            if (from[goal] < 0) return null;
             var cells = new List<Vector2>();
             for (int c = goal; c >= 0; c = from[c]) cells.Add(Cell(c % w, c / w));
             cells.Reverse();
@@ -357,6 +366,7 @@ namespace GoF2Remake.World
                 int next = at + 1;
                 for (int k = cells.Count - 1; k > at + 1; k--)
                     if (Clear(cells[at], cells[k], pillars, clearance, PillarSwing)) { next = k; break; }
+                if (!Clear(cells[at], cells[next], pillars, clearance, 1f)) return null;
                 if (next < cells.Count - 1) via.Add(cells[next]);
                 at = next;
             }
@@ -451,11 +461,11 @@ namespace GoF2Remake.World
         /// <summary>Rounds every bend of the control polyline with a wide quadratic curve (the bend's point as its control
         /// point) that starts and ends up to 90 % of the way along the neighbouring straights (45 % where the neighbour
         /// bends too), so the spline sweeps round instead of pivoting at the point (the Vossk ring's centre).</summary>
-        static List<Vector3> Fillet(List<Vector3> p)
+        static List<Vector3> Fillet(List<Vector3> p, int viaCount)
         {
             int n = p.Count;
             if (n < 3) return p;
-            bool Bends(int i) => i > 0 && i < n - 1 && Vector3.Angle(p[i] - p[i - 1], p[i + 1] - p[i]) > 2f;
+            bool Bends(int i) => i > 0 && i < n - 1 && (i < 3 || i >= 3 + viaCount) && Vector3.Angle(p[i] - p[i - 1], p[i + 1] - p[i]) > 2f;
             var result = new List<Vector3> { p[0] };
             for (int i = 1; i < n - 1; i++)
             {

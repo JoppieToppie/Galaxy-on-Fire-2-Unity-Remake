@@ -33,8 +33,10 @@ namespace GoF2Remake.Tests
         [Test]
         public void EachArmsPrefabAnimatesWithTheRoomsMaterial()
         {
-            DataUiTestKit.NeedsOriginal("Assets/Prefabs/main/bars");   // (the editor's per-mesh prefabs)
+            DataUiTestKit.NeedsOriginal("Assets/Models/main/bars/" + Bots[0] + ".fbx");
+            Assert.IsTrue(System.IO.Directory.Exists(DataUiTestKit.FullPath("Assets/Prefabs/main/bars")));
             var room = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/mat_20059_bar_vossk_diffuse.mat");
+            Assert.IsNotNull(room, "mat_20059");
             foreach (string bot in Bots)
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/main/bars/" + bot + ".prefab");
@@ -43,7 +45,9 @@ namespace GoF2Remake.Tests
                 Assert.IsNotNull(anim, bot);
                 Assert.AreEqual(bot + ".gof2mesh", anim.meta.name);
                 Assert.AreEqual(new[] { -1f, -1f, -1f }, anim.rotationMap.Select(m => m.sign).ToArray(), "the rotation signs of every game prefab");
-                foreach (var r in prefab.GetComponentsInChildren<Renderer>(true)) Assert.AreEqual(room, r.sharedMaterial, bot);
+                var renderers = prefab.GetComponentsInChildren<Renderer>(true);
+                Assert.IsNotEmpty(renderers, bot);
+                foreach (var r in renderers) Assert.AreEqual(room, r.sharedMaterial, bot);
             }
             var assembled = Resources.Load<GameObject>("Assembled/main/bars/bar_vossk");
             foreach (string bot in Bots) Assert.IsNotNull(assembled.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == bot), "assembled: " + bot);
@@ -71,7 +75,7 @@ namespace GoF2Remake.Tests
                 var s = bots.Tick(100f, () => 0.7f);
                 t += 100f;
                 if ((s & VosskBarBots.Start.SecondArm) != 0) { second++; Assert.AreEqual(0f, t % 20000f, "second arm on its 20 s beat"); }
-                if ((s & VosskBarBots.Start.EndArm) != 0) end++;
+                if ((s & VosskBarBots.Start.EndArm) != 0) { end++; Assert.AreEqual(0f, t % 22000f, "end arm on its 22 s beat"); }
             }
             Assert.AreEqual(11, second, "220 s / 20 s");
             Assert.AreEqual(10, end, "220 s / 22 s");

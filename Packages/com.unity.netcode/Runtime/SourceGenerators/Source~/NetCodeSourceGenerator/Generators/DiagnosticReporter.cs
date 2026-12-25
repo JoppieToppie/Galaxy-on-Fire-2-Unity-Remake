@@ -46,10 +46,19 @@ namespace Unity.Netcode.Generators
             return truncatedMessage;
         }
 
+        // Roslyn throws when a diagnostic is located in a syntax tree outside the compilation (e.g. code parsed by the generator itself)
+        Location ToReportableLocation(Location location)
+        {
+            if (location == null)
+                return Location.None;
+            if (location.IsInSource && !context.Compilation.ContainsSyntaxTree(location.SourceTree))
+                return Location.Create(location.SourceTree.FilePath, location.SourceSpan, location.GetLineSpan().Span);
+            return location;
+        }
+
         public void LogDebug(string message, Location location)
         {
-            if (location == null || (location.SourceTree != null && !context.Compilation.ContainsSyntaxTree(location.SourceTree)))
-                location = Location.None;
+            location = ToReportableLocation(location);
             var truncatedMessage = ValidateMessageLength(message);
             context.ReportDiagnostic(Diagnostic.Create(DiagnosticHelper.CreateInfoDescriptor(truncatedMessage), location));
             Debug.LogDebug(message);
@@ -70,6 +79,7 @@ namespace Unity.Netcode.Generators
 
         public void LogInfo(string message, Location location)
         {
+            location = ToReportableLocation(location);
             var truncatedMessage = ValidateMessageLength(message);
             context.ReportDiagnostic(Diagnostic.Create(DiagnosticHelper.CreateInfoDescriptor(truncatedMessage), location));
             Debug.LogInfo(message);
@@ -90,6 +100,7 @@ namespace Unity.Netcode.Generators
 
         public void LogWarning(string message, Location location)
         {
+            location = ToReportableLocation(location);
             var truncatedMessage = ValidateMessageLength(message);
             context.ReportDiagnostic(Diagnostic.Create(DiagnosticHelper.CreateWarningDescriptor(truncatedMessage), location));
             Debug.LogWarning(message);
@@ -110,6 +121,7 @@ namespace Unity.Netcode.Generators
 
         public void LogError(string message, Location location)
         {
+            location = ToReportableLocation(location);
             var truncatedMessage = ValidateMessageLength(message);
             context.ReportDiagnostic(Diagnostic.Create(DiagnosticHelper.CreateErrorDescriptor(truncatedMessage), location));
             Debug.LogError(message, location.ToString()); // will write the full non-truncated version

@@ -165,14 +165,16 @@ namespace GoF2Remake.Tests
             try
             {
                 Mod(true, ("scripts/main.lua", "ran = 0"),
-                          ("events/trial.gof2mission", Quest("local event = ...\nran = ran + 1\nSession.Credits = 4242\nevent.set([[from_lua]], 7)\nreturn event.get([[3 * 3]])", "nine")));
+                          ("events/trial.gof2mission", Quest("local event = ...\nran = ran + 1\nSession.Credits = 4242\nevent.set([[from_lua]], 7)\nreturn event.get([[3 * 3]])", "nine").Replace("set done = 1", "wait 30")));
                 Session.Credits = 0;
                 string started = EventRunner.Command("trial", null);
                 Assert.IsTrue(EventRunner.Running, started);
                 for (int i = 0; i < 5 && Session.Credits == 0; i++) EventRunner.Tick();
                 Assert.AreEqual(4242, Session.Credits, "the step ran: " + Errors());
                 Assert.AreEqual("", Errors());
-                Assert.IsTrue(EventRunner.Number("0", out _, out _));
+                var vars = EventRunner.Variables();
+                Assert.AreEqual(9d, vars["nine"]);
+                Assert.AreEqual(7d, vars["from_lua"]);
                 Assert.AreEqual("lua", NetCommands.RunOnServer("lua", "- " + Convert.ToBase64String(Encoding.UTF8.GetBytes("Session.Credits = 1")), null) == null ? "lua" : "ran",
                                 "\"lua\" is no server command");
                 Assert.AreEqual(4242, Session.Credits, "nothing typed in the chat runs code");

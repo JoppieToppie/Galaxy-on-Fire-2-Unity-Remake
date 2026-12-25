@@ -181,7 +181,9 @@ namespace GoF2Remake
             {
                 // FSR frame generation and Streamline are a start's choice: the other one runs now, or neither
                 if (WantsFsr) return (state & FsrArmed) == 0;
-                if ((state & FsrArmed) != 0) return Settings.FrameGeneration > 0 || Settings.Reflex > 0;
+                if ((state & FsrArmed) != 0) return Settings.FrameGeneration > 0 || Settings.Reflex > 0
+                    || Settings.NeuralRendering && NeuralOffered || Settings.NisSharpness > 0f && SharpeningOffered
+                    || Settings.DynamicVibrance && VibranceOffered;
                 return Offered && (state & Armed) == 0
                     && (Settings.FrameGeneration > 0 || Settings.Reflex > 0 || Settings.NeuralRendering && NeuralOffered
                         || Settings.NisSharpness > 0f && SharpeningOffered || Settings.DynamicVibrance && VibranceOffered);
@@ -411,7 +413,7 @@ namespace GoF2Remake
             // AMD Anti-Lag 2 (an AMD GPU: no Reflex there): its delay goes here too, ahead of the frame's input, and its
             // limiter takes the frame rate cap the same way.
             if ((state & AntiLagBit) != 0)
-                limits |= Gof2Sl_AntiLag(Settings.AntiLag ? 1 : 0, (uint)Mathf.Max(0, limitOverride >= 0 ? limitOverride : Bootstrap.FrameRateCap)) != 0;
+                limits |= Gof2Sl_AntiLag(Settings.AntiLag ? 1 : 0, Benchmark.Active ? 0u : (uint)Mathf.Max(0, limitOverride >= 0 ? limitOverride : Bootstrap.FrameRateCap)) != 0;
             StartWaitMs = (System.Diagnostics.Stopwatch.GetTimestamp() - waitFrom) * 1000f / System.Diagnostics.Stopwatch.Frequency;
             if (limits != ReflexLimits)
             {

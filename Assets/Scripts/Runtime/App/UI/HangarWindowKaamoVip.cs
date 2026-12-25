@@ -59,10 +59,13 @@ namespace GoF2Remake.UI
             searchField.AddToClassList("gof-field");
             searchField.AddToClassList("hangar-search");
             searchField.tabIndex = -1;
+            // Directional navigation must stay in the Store rows. A search is entered only by a tap or the explicit SEARCH
+            // action; otherwise iOS treats the controller's focus move as text entry and opens its keyboard.
+            searchField.focusable = false;
             SetSearchFocus(false);
             searchField.RegisterCallback<PointerDownEvent>(e =>
             {
-                if (e.button == 0) { EnableSearchEntry(); searchField.Focus(); }
+                if (e.button == 0) { EnableSearchEntry(); FocusSearchField(); }
             }, TrickleDown.TrickleDown);
             searchField.RegisterValueChangedCallback(e =>
             {
@@ -82,6 +85,7 @@ namespace GoF2Remake.UI
             {
                 if (e.relatedTarget is VisualElement to && Inside(to, searchField)) return;
                 SetSearchFocus(false);
+                searchField.focusable = false;
             });
             searchField.RegisterCallback<KeyDownEvent>(e =>
             {
@@ -121,6 +125,14 @@ namespace GoF2Remake.UI
         {
             searchField?.Blur();
             SetSearchFocus(false);
+            if (searchField != null) searchField.focusable = false;
+        }
+
+        void FocusSearchField()
+        {
+            if (searchField == null) return;
+            searchField.focusable = true;
+            searchField.Focus();
         }
 
         void SetSearchFocus(bool on)
@@ -178,7 +190,8 @@ namespace GoF2Remake.UI
             tabShip.tooltip = "1";
             tabShop.tooltip = "2";
             tabShips.tooltip = "3";
-            tabBlueprints.tooltip = on ? "4" : "3";
+            tabBlueprints.tooltip = HasFourthTab ? "4" : "3";
+            tabStorage.tooltip = "3";
             RefreshVipTexts();
         }
 
@@ -198,8 +211,8 @@ namespace GoF2Remake.UI
             if (!SearchTab) return;
             menu.PlayPush();
             EnableSearchEntry();
-            if (pad) { PadKeyboard.Open(screenRoot, searchField); return; }
-            searchField.schedule.Execute(() => { if (SearchTab && searchRequested) searchField.Focus(); });
+            if (pad) { searchField.focusable = true; PadKeyboard.Open(screenRoot, searchField); return; }
+            searchField.schedule.Execute(() => { if (SearchTab && searchRequested) FocusSearchField(); });
         }
 
         /// <summary>The sort button / R / the controller's left stick press: the next order.</summary>
@@ -217,16 +230,18 @@ namespace GoF2Remake.UI
             ? new[] { Tab.Ship, Tab.Shop, Tab.Ships, Tab.Blueprints }
             : new[] { Tab.Ship, Tab.Shop, Tab.Blueprints };
 
+        Tab[] CurrentTabOrder() => HasPlayerStorage ? new[] { Tab.Ship, Tab.Shop, Tab.Storage, Tab.Blueprints } : VisibleTabOrder(VipTools);
+
         /// <summary>Numeric shortcuts follow visible order; the ordinary three-tab layout keeps 1/2/3.</summary>
         public void SelectTabNumber(int number)
         {
-            var order = VisibleTabOrder(VipTools);
+            var order = CurrentTabOrder();
             if (number >= 1 && number <= order.Length) SetTab(order[number - 1]);
         }
 
         Tab StepTab(int step)
         {
-            var order = VisibleTabOrder(VipTools);
+            var order = CurrentTabOrder();
             int i = Array.IndexOf(order, tab);
             if (i < 0) i = 1;
             return order[(i + step + order.Length) % order.Length];

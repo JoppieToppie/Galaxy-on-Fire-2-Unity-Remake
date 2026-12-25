@@ -27,8 +27,13 @@ namespace GoF2Remake.Data
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class FlightStyles
     {
-        public const int Original = 0, Free = 1, Chorus = 2;
-        public const int Count = 3;
+        /// <summary>ViewAim (remake): the original's flight with a view-aim circle (ShipController.ViewAimActive): the mouse
+        /// moves a world direction, the ship turns its nose onto it; W / S move the throttle (0..100 %).</summary>
+        public const int Original = 0, Free = 1, Chorus = 2, ViewAim = 3;
+        public const int Count = 4;
+
+        /// <summary>A style flown through the original's FlightModel.Step (Original, ViewAim).</summary>
+        public static bool IsOriginal(int style) => !IsFree(style);
 
         /// <summary>A free-flight style: no throttle, the keys held (Free after EVERSPACE 2, Chorus after Chorus; both fly
         /// through FlightModel.StepFree and share free flight's tuning, mods' "free" bonuses included).</summary>
@@ -234,7 +239,7 @@ namespace GoF2Remake.Data
         // key goes in its tab's list. Not reset: the text language and the tilt calibration (taken on the device, not an
         // option); the Key bindings tab resets the bindings (GameControls), the in-game Difficulty and Debug tools rows are
         // the game's / Cheats' state.
-        public static readonly string[] SoundKeys = { "masterVolume", "musicVolume", "sfxVolume", "voiceVolume", "eachWeaponSound", "challengeComboSounds", "medalSound", "muteInBackground",
+        public static readonly string[] SoundKeys = { "masterVolume", "musicVolume", "sfxVolume", "voiceVolume", "eachWeaponSound", "challengeComboSounds", "medalSound", "muteInBackground", "seamlessJumpVoice",
             "musicTrack.battleLow", "musicTrack.battleMedium", "musicTrack.battleFull", "musicTrack.voidBattle", "musicTrack.specters1",
             "musicTrack.specters2", "musicTrack.wanted",
             "voiceChat", "voiceMode", "voiceChatVolume", "voiceMicVolume", "voiceSensitivity", "voiceMic", "voiceEffects", "voiceKeySounds", "voiceTalkingLabel" };
@@ -243,20 +248,25 @@ namespace GoF2Remake.Data
             "displayMode", "resolutionWidth", "resolutionHeight", "frameRate", "quality", "fireSmoke", "playerDamageSmoke", "fog", "detailDistance", "textureFiltering", "renderScale", "upscaler", "upscalerQuality", "dlssPreset", "fsr4Lite", "frameGeneration", "frameGenerationProvider", "frameGenerationTarget", "reflex", "antiLag", "neuralRendering", "neuralRenderingIntensity", "neuralRenderingTone", "neuralRenderingStructure", "neuralRenderingSkin", "neuralRenderingQuality", "nisSharpness", "sharpening", "muzzleLights", "fxLights", "dynamicVibrance", "dynamicVibranceIntensity", "dynamicVibranceSaturation",
             "hdr", "hdrPaperWhite", "hdrDetectLimits", "hdrPeak", "hdrBlack", "hdrTonemapping", "hdrAcesPreset", "hdrRangeReduction", "hdrHueShift",
             "msaa", "postAa", "textureQuality", "brightness", "bloom", "bloomStyle", "bloomStrength", "shutterAngle", "motionBlurSamples", "hangarShadows", "lods", "hangarDof", "hangarRobots", "barRobots", "lensFlare", "liveSkies", "skyStyle", "nebulaClouds", "npcPlayerEngines", "rebuiltPlanets", "hdResources", "remasteredEffects", "fov",
-            "cameraShake", "originalChaseCamera", "es2FreeFlightCamera", "uiWidth", "uiMargin", "screenCutout", "showFps", "fpsPosition", "gameCursor",
+            "cameraShake", "originalChaseCamera", "es2FreeFlightCamera", "uiWidth", "uiMargin", "screenCutout", "showFps", "fpsPosition", "gameCursor", "foldAwareLayout", "adaptToHeat",
             "recordResolution", "recordAspect", "recordFrameRate", "recordQuality", "recordSound", "recordInterface", "recordIndicator",
         };
         public static readonly string[] ControlsKeys =
         {
-            "tiltSteering", "tiltSensitivity", "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "invertPitch", "invertYaw", "invertDrillY", "invertDrillX", "invertTurretY", "invertTurretX", "invertOrbitY", "invertOrbitX", "cockpitInCycle", "gyroSteering", "gyroSensitivity", "mouseSteering", "mouseDeadzone", "mouseSensitivity", "vrGrabControls", "haptics", "stickDeadzone", "touchLeftHeight", "touchRightHeight", "floatingTouchStick", "touchOpacity", "padGlyphs", "nintendoLayout",
+            "flightStyle", "remakeFreeLook", "tiltSteering", "tiltSensitivity", "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "invertPitch", "invertYaw", "invertDrillY", "invertDrillX", "invertTurretY", "invertTurretX", "invertOrbitY", "invertOrbitX", "cockpitInCycle", "gyroSteering", "gyroSensitivity", "mouseSteering", "mouseAim", "mouseDeadzone", "mouseSensitivity", "reticleSize", "reticleHighContrast", "reticleColor", "vrGrabControls", "vrGrabHintShown", "vrStickDeadzone", "vrStickExponent", "vrStickSeparateYawRoll", "vrCockpitHorizon", "vrAimReticle", "vrPointWith", "vrDwellTime", "vrTargetWithEyes", "vrAimWithEyes", "vrFoveation", "haptics", "stickDeadzone", "touchLeftHeight", "touchRightHeight", "floatingTouchStick", "touchOpacity", "padGlyphs", "nintendoLayout",
         };
         public static readonly string[] CosmeticsKeys =
         {
-            "cosmeticExperienceCustom", "launchCamera", "hangarFlights", "shopByCategory", "kaamoSpecialUiFeatures", "originalUi", "dyingCargoMarkers", "autoAdvanceDialogue", "animatedDialogue", "inputHints", "hintScale", "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "interstellarDistance", "systemMapAnimationSpeed", "autoJumpgate", "showPlayerLevel", "chatOnRadio",
+            "kaamoKeepsEquipment", "cosmeticExperienceCustom", "launchCamera", "hangarFlights", "shopByCategory", "kaamoSpecialUiFeatures", "originalUi", "dyingCargoMarkers", "autoAdvanceDialogue", "animatedDialogue", "inputHints", "hintScale", "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "interstellarDistance", "systemMapAnimationSpeed", "seamlessPlanetJump", "seamlessWormhole", "autoJumpgate", "showPlayerLevel", "chatOnRadio",
         };
         public static readonly string[] GameplayKeys =
         {
-            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "spreadSecondaries", "targetLead", "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "crewCargoDrop", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit", "randomEncounters", "wantedRework",
+            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "autoShieldInjection", "bombArming", "ownBlastDamage", "spreadSecondaries", "targetLead", "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "smepFighterAi", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "crewCargoDrop", "randomEncounters", "wantedRework",
+        };
+        public static readonly string[] ToolsKeys =
+        {
+            "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming",
+            "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
         };
         public static readonly string[] LanguageKeys = { "voiceLanguage" };
         public static readonly string[] AccessibilityKeys = { "discordPresence", "uiScale", "uiTextScale", "uiFont", "highContrast", "reduceMotion", "colorblindMarkers", "cursorSize", "dialogueHighlights", "steadyMining" };

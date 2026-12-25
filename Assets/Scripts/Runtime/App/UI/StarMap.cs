@@ -42,6 +42,7 @@ using System.Collections.Generic;
 using GoF2Remake.Data;
 using GoF2Remake.Modding;
 using GoF2Remake.Visuals;
+using GoF2Remake.Vr;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
@@ -54,7 +55,7 @@ namespace GoF2Remake.UI
     {
         const float M = 0.05f;
         const int Layer = 31;
-        const float TapRadius = 60f, DragScale = 0.325f, ZoomMs = 32768f / 15f;
+        const float TapRadius = 60f, SelectionHysteresis = 20f, DragStartPixels = 12f, DragScale = 0.325f, ZoomMs = 32768f / 15f;
         const float HeaderBottom = 58f, FooterHeight = 74f;
 
         public static StarMap Current { get; private set; }
@@ -128,7 +129,9 @@ namespace GoF2Remake.UI
         class Item
         {
             public VisualElement root, ring, pulse, raceIcon, visited, gate, story, freelance, products;
-            public Label name, line1, line2;
+            public Label name, line1, line2, warCount, warTime;
+            public string baseName;
+            public VisualElement warIcon;
         }
 
         Database db;
@@ -209,6 +212,12 @@ namespace GoF2Remake.UI
                 name = tex.name + " (map glow)", useMipMap = true, autoGenerateMips = false,
                 wrapMode = tex.wrapMode, filterMode = tex.filterMode, anisoLevel = tex.anisoLevel,
             };
+            if (!rt.Create())
+            {
+                rt.Release();
+                UnityEngine.Object.Destroy(rt);
+                return gammaSuns[from] = from;
+            }
             BlitGammaSun(tex, rt);
             gammaBlits.Add((rt, tex));
             var copy = new Material(from) { name = from.name + " (map glow)" };
@@ -228,7 +237,7 @@ namespace GoF2Remake.UI
         void BlitGammaSun(Texture source, RenderTexture rt)
         {
             sunGammaBlit.SetFloat("_Power", SunGlowPower);
-            if (!rt.IsCreated()) rt.Create();
+            if (!rt.IsCreated() && !rt.Create()) return;
             var active = RenderTexture.active;
             Graphics.Blit(source, rt, sunGammaBlit);
             RenderTexture.active = active;
@@ -260,6 +269,18 @@ namespace GoF2Remake.UI
         readonly List<Transform> planetObjects = new List<Transform>(), orbitObjects = new List<Transform>();
         readonly List<Vector3> planetScales = new List<Vector3>();
         readonly List<Transform> planetDiscs = new List<Transform>();   // remake mods: a station's planetTexture facing the camera
+        // Remake mods (systems.json "mapScene", StarMapMapScene): the system view as one 3D scene, seen from its own camera.
+        Modding.ModWorld.MapScene mapSceneSpec;
+        GameObject mapScene;
+        Vector3 mapSceneCam, mapSceneTarget, mapSceneUp;   // the scene's camera nodes, in its root's space
+        readonly List<Transform> mapSceneAreas = new List<Transform>();   // per planet: the node its ring stands on (null: none)
+        readonly List<Renderer> mapSceneRenderers = new List<Renderer>();
+        // ... and the galaxy view's nebulae of those scenes ("map_galaxy"), fitted to their systems' suns
+        readonly List<(GameObject go, List<Renderer> renderers)> mapGalaxies = new List<(GameObject, List<Renderer>)>();
+        float mapGalaxyFade = -1f;
+        int mapSceneChildren = -1, mapWorldChildren = -1;   // (HoldMapScene: when another script hangs something new)
+        readonly List<Renderer> mapSceneHidden = new List<Renderer>();     // the galaxy's suns and background while it shows
+        float mapSceneFade = -1f, mapSceneNear;
         static readonly Dictionary<string, Material> modPlanetMaterials = new Dictionary<string, Material>();
         static int modPlanetRevision = -1;
         readonly List<Camera> disabledCameras = new List<Camera>();
@@ -283,7 +304,7 @@ namespace GoF2Remake.UI
         bool overview;
         float overviewT;
         Vector2 overviewMin, overviewMax;
-        float overviewZ;
+        float overviewNearZ, overviewFarZ;
         // Full Map and system zoom share the original base duration and selected animation multiplier.
         // Zoom clips retain their original 2.68 / 2.32 s duration and play only at 1x.
         const float OverviewMs = ZoomMs;
@@ -357,6 +378,7 @@ namespace GoF2Remake.UI
             RestoreScene();
             if (world != null) Destroy(world);
             if (runtimePanel != null) Destroy(runtimePanel);
+            if (containedSun != null) Destroy(containedSun);
             foreach (var o in gammaMade) if (o != null) Destroy(o);   // Modified: the map glow copies (GammaSun)
             if (Current == this) Current = null;
         }
@@ -453,14 +475,22 @@ namespace GoF2Remake.UI
                 if (autoCentre && selected >= 0 && suns[selected] != null && Project(suns[selected].position, out var sp))
                 {
                     // 1/30 of the offset per 60 Hz frame, applied frame-rate independently.
-                    var v = -(sp - PanelSize / 2f) / 30f;
-                    if (Mathf.Abs(v.x) <= 2f && Mathf.Abs(v.y) <= 2f) { autoCentre = false; centred = selected; }
-                    else pan += v * 30f * (1f - Mathf.Pow(29f / 30f, f));
+                    var v = sp - PanelSize / 2f;
+                    if (Mathf.Abs(v.x) <= 60f && Mathf.Abs(v.y) <= 60f) { autoCentre = false; centred = selected; }
+                    else
+                    {
+                        // A pixel is not a pan unit: the old gain grew as a mod sun approached the camera and
+                        // overshot at slow frame rates (#325). Ease the actual map-space offset instead.
+                        var at = suns[selected].localPosition;
+                        var to = new Vector2(at.x, at.y) / (20f * M) - start - pan;
+                        pan += to * (1f - Mathf.Pow(29f / 30f, f));
+                    }
                 }
                 else if (pointer < 0 && vel.sqrMagnitude > 0.25f)
                 {
-                    pan += vel * f;
-                    vel *= Mathf.Pow(0.9f, f);
+                    float decay = Mathf.Pow(0.9f, f);
+                    pan += vel * ((1f - decay) / (1f - 0.9f));
+                    vel *= decay;
                     if (vel.magnitude <= 0.5f) vel = Vector2.zero;
                 }
                 // Pan limits: a spring back inside [-500, 120] x [-400, 140] (camera / 20). Not while centring a system:
@@ -480,6 +510,7 @@ namespace GoF2Remake.UI
             }
             else
             {
+                if (autoRotate && selectedPlanet >= 0 && HasMapScene) { autoRotate = false; frontPlanet = selectedPlanet; }   // a map scene's areas don't turn
                 if (autoRotate && selectedPlanet >= 0)
                 {
                     float target = 32768f - planets[selectedPlanet].angle;
@@ -493,9 +524,10 @@ namespace GoF2Remake.UI
                 AddWhoosh(Mathf.Min(Mathf.Abs(yawVel + pitchVel) * 0.01f, 10f) * f);
                 if (pointer < 0 && (Mathf.Abs(yawVel) > 0.5f || Mathf.Abs(pitchVel) > 0.5f))
                 {
-                    yaw = Mathf.Repeat(yaw + yawVel * f, 65536f);
-                    pitch = Mathf.Clamp(pitch + pitchVel * f, -8192f, 8192f);
                     float decay = Mathf.Pow(0.9f, f);
+                    float distance = (1f - decay) / (1f - 0.9f);
+                    yaw = Mathf.Repeat(yaw + yawVel * distance, 65536f);
+                    pitch = Mathf.Clamp(pitch + pitchVel * distance, -8192f, 8192f);
                     yawVel *= decay;
                     pitchVel *= decay;
                 }
@@ -504,7 +536,9 @@ namespace GoF2Remake.UI
             spin += dtMs * 0.0002f;
             UpdateCamera();
             UpdateSystemTransforms();
+            UpdateMapGalaxies();
             UpdateWormhole();
+            HoldMapScene();
             UpdateOverlay();
         }
 

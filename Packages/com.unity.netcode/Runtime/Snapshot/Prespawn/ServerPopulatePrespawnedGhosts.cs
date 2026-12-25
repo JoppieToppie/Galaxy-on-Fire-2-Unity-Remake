@@ -11,6 +11,12 @@ using UnityEngine.Scripting.APIUpdating;
 
 namespace Unity.Netcode
 {
+#if UNITY_EDITOR
+    internal struct ServerPreSpawnAnalytics : IComponentData
+    {
+        public int PreSpawnCount;
+    }
+#endif
     /// <summary>
     /// Responsible for assigning a unique <see cref="GhostInstance.ghostId"/> to each pre-spawned ghost,
     /// and and adding the ghosts to the spawned ghosts maps.
@@ -84,6 +90,11 @@ namespace Unity.Netcode
             // Require any number of in-game tags, server can have one per client
             state.RequireForUpdate<NetworkStreamInGame>();
             state.RequireForUpdate<GhostCollection>();
+
+#if UNITY_EDITOR
+            var analyticsEntity = state.EntityManager.CreateSingleton<ServerPreSpawnAnalytics>();
+            EntitiesStaticInternalAccessBursted.SetHideInHierarchy(state.EntityManager, analyticsEntity);
+#endif
         }
 
         /// <inheritdoc/>
@@ -126,6 +137,12 @@ namespace Unity.Netcode
             var totalPrespawns = 0;
             for (int i = 0; i < subScenesWithGhosts.Length; ++i)
                 totalPrespawns += subScenesWithGhosts[i].PrespawnCount;
+#if UNITY_EDITOR
+            if (SystemAPI.TryGetSingletonRW<ServerPreSpawnAnalytics>(out var analytics))
+            {
+                analytics.ValueRW.PreSpawnCount += totalPrespawns;
+            }
+#endif
             var spawnedGhosts = new NativeList<SpawnedGhostMapping>(totalPrespawns, state.WorldUpdateAllocator);
             //Kick a job for each sub-scene that assign the ghost id to all scene prespawn ghosts.
             //It also fill the array of prespawned ghosts that is going to be used to populate the ghost maps in the send/receive systems.

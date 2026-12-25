@@ -25,7 +25,8 @@ namespace GoF2Remake
     {
         // The project's own values, the "default" of the render scale / MSAA options and the base of the LOD bias.
         static AnisotropicFiltering defaultAniso = AnisotropicFiltering.Enable;
-        static float defaultRenderScale = 1f, defaultLodBias = 1f, defaultDeadzone = Settings.DefaultDeadzone;
+        static float defaultRenderScale = 1f, defaultLodBias = 1f, defaultDeadzone = Settings.DefaultDeadzone, defaultShadowDistance;
+        static int defaultParticleRaycastBudget;
         static int defaultMsaa = 1, defaultMipLimit;
 #if !ENABLE_UPSCALER_FRAMEWORK
         static UpscalingFilterSelection defaultUpscaling = UpscalingFilterSelection.Auto;
@@ -63,6 +64,9 @@ namespace GoF2Remake
             defaultLodBias = QualitySettings.lodBias;
             defaultAniso = QualitySettings.anisotropicFiltering;
             defaultMipLimit = QualitySettings.globalTextureMipmapLimit;
+            defaultShadowDistance = QualitySettings.shadowDistance;
+            defaultParticleRaycastBudget = QualitySettings.particleRaycastBudget;
+            Vr.SteamFrameRuntime.ApplyPacing();
             defaultDeadzone = InputSystem.settings.defaultDeadzoneMin;
 
             ApplyAll();
@@ -70,11 +74,16 @@ namespace GoF2Remake
 #if UNITY_WSA && ENABLE_WINMD_SUPPORT && !UNITY_EDITOR
             UwpDisplay.Install();                 // UWP: the display's real pixel size (a 4K TV, an Xbox), not its view pixels
 #endif
-            Visuals.ClassicBloomPass.Install();   // the "Original" bloom option
-            Visuals.SharpenPass.Install();        // remake (#334): Options > Graphics "Sharpening" (AMD CAS)
-            Visuals.RadialBlurPass.Install();     // Modified: the original's boost blur (post effect 0x1400002), always on
+            if (!Vr.SteamFrameRuntime.IsBuild)
+            {
+                Visuals.ClassicBloomPass.Install();   // the "Original" bloom option
+                Visuals.SharpenPass.Install();        // remake (#334): Options > Graphics "Sharpening" (AMD CAS)
+                Visuals.RadialBlurPass.Install();     // Modified: the original's boost blur (post effect 0x1400002), always on
+                Visuals.HyperWarpPass.Install();      // Remake, experimental: the seamless planet jump's warp (World.HyperJump)
+            }
             Visuals.PreTransformGuard.Install();  // Android Vulkan: the scene never drawn straight to the pre-rotated back buffer
             FrameGeneration.Install();            // Windows D3D12, NVIDIA: DLSS Frame Generation and Reflex (Streamline)
+            DuoHeatResponse.Install();            // iOS Duo / Android: thermal hysteresis
             HitchLogger.Install();                // development builds: frame hitches to hitches.log
             UI.ScreenshotKey.Install();           // F12: a screenshot to the pictures library
             UI.IssueReport.Install();               // keeps the last log lines for an issue report (the pause menu's)
@@ -85,7 +94,7 @@ namespace GoF2Remake
             UI.StoryStepLabel.Install();          // the story step and station, bottom right (for bug screenshots)
             UI.SpeedrunOverlay.Install();         // the speedrun timer and its splits (Settings.SpeedrunTimer)
             Vr.VrMode.Start();                    // -vr / -vrsim: OpenXR and the VR rig per scene
-            if (Vr.VrMode.Headset) Vr.VrPad.Install();   // the VR controllers as a gamepad, the laser as a mouse
+            if (Vr.VrMode.Enabled) Vr.VrPad.Install();   // VR controllers / desktop mouse as a gamepad and virtual panel pointer
             Settings.Changed -= ApplyAll;
             Settings.Changed += ApplyAll;
             SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -112,6 +121,8 @@ namespace GoF2Remake
                 RenderPipelineManager.endCameraRendering -= UpscalerFramework.FlushContexts;
                 QualitySettings.vSyncCount = editorVSync;
                 QualitySettings.lodBias = defaultLodBias;
+                QualitySettings.shadowDistance = defaultShadowDistance;
+                QualitySettings.particleRaycastBudget = defaultParticleRaycastBudget;
                 QualitySettings.anisotropicFiltering = defaultAniso;
                 Texture.SetGlobalAnisotropicFilteringLimits(-1, -1);
                 QualitySettings.globalTextureMipmapLimit = defaultMipLimit;
@@ -145,9 +156,12 @@ namespace GoF2Remake
             ApplyVolume();
         }
 
-        /// <summary>The master volume, or silence while the window is in the background with "Mute in background" on.</summary>
+        /// <summary>The master volume, or silence while the window is in the background with "Mute in background" on, and in
+        /// a process that has no window at all (batch mode: a background test run, a server; as SplashMusic and UiSounds keep
+        /// quiet there. The user, 2026-12-19: "mute while testing": a play-mode run in the background played the levels'
+        /// music and shots aloud).</summary>
         static void ApplyVolume() =>
-            AudioListener.volume = Settings.MuteInBackground && !focused && !Application.isMobilePlatform ? 0f : Settings.MasterVolume;
+            AudioListener.volume = Application.isBatchMode || (Settings.MuteInBackground && !focused && !Application.isMobilePlatform) ? 0f : Settings.MasterVolume;
 
         static void ApplyAll()
         {
@@ -156,10 +170,16 @@ namespace GoF2Remake
             ApplyVolume();
             if (urp != null) urp.renderScale = AppliedRenderScale(PickedRenderScale, Android, IsTemporal(ActiveUpscaler));
             ApplyUpscaling();
-            QualitySettings.lodBias = defaultLodBias * Settings.DetailDistanceFactor;
+            QualitySettings.lodBias = Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.LodBias * Settings.DetailDistanceFactor : defaultLodBias * Settings.DetailDistanceFactor;
+            if (Vr.SteamFrameRuntime.IsBuild)
+            {
+                QualitySettings.shadowDistance = Vr.SteamFrameRuntime.ShadowDistance;
+                QualitySettings.particleRaycastBudget = Vr.SteamFrameRuntime.ParticleBudget;
+            }
             ApplyTextureFiltering();
             // Texture quality: the mipmap levels skipped (a change reloads the textures: only when it changes).
-            if (QualitySettings.globalTextureMipmapLimit != Settings.TextureQuality) QualitySettings.globalTextureMipmapLimit = Settings.TextureQuality;
+            int mipLimit = Settings.TextureQuality;
+            if (QualitySettings.globalTextureMipmapLimit != mipLimit) QualitySettings.globalTextureMipmapLimit = mipLimit;
             if (!Mathf.Approximately(InputSystem.settings.defaultDeadzoneMin, Settings.StickDeadzone))
                 InputSystem.settings.defaultDeadzoneMin = Settings.StickDeadzone;
             ApplyFog();
@@ -195,7 +215,7 @@ namespace GoF2Remake
         /// <summary>The MSAA samples URP gets for the ones picked (after the temporal upscalers' 1): as picked, at most 4x on
         /// phones ('mobile': 8x is a tile-based GPU's worst case, and many don't support it). (Android's 100 % with MSAA off
         /// got 2x from 2026.10.24 until AppliedRenderScale took over, #163.)</summary>
-        public static int AppliedMsaa(int picked, float pickedScale, bool mobile, bool temporal) => mobile ? Mathf.Min(picked, 4) : picked;
+        public static int AppliedMsaa(int picked, float pickedScale, bool mobile, bool temporal) => temporal ? 1 : mobile ? Mathf.Min(picked, 4) : picked;
 
         // ---- upscaler ----------------------------------------------------------------------------------------
 
@@ -218,7 +238,7 @@ namespace GoF2Remake
             // STP, DLSS and FSR 2+ are temporal: URP's temporal anti-aliasing path, which needs MSAA off
             // (UniversalCameraData.IsTemporalAAEnabled). Only set when it changes (a change can rebuild render targets).
             bool temporal = IsTemporal(upscaler);
-            int msaa = AppliedMsaa(temporal ? 1 : Settings.Msaa > 0 ? Settings.Msaa : defaultMsaa, PickedRenderScale, Application.isMobilePlatform, temporal);
+            int msaa = AppliedMsaa(Settings.Msaa > 0 ? Settings.Msaa : defaultMsaa, PickedRenderScale, Application.isMobilePlatform, temporal);
             if (urp.msaaSampleCount != msaa) urp.msaaSampleCount = msaa;
             // The Post-process AA option (SMAA / FXAA / off) on the screen cameras; after the MSAA and the upscaler, which
             // decide whether the station camera can take TAA.
@@ -335,6 +355,10 @@ namespace GoF2Remake
         public static void ApplyFrameRate()
         {
             if (!Application.isPlaying) return;
+#if GOF2_STEAM_FRAME_VR
+            Vr.SteamFrameRuntime.ApplyPacing();
+            return;
+#else
             bool mobile = Application.isMobilePlatform;
             // A benchmark run measures what the device can do: no limit, no V-Sync (Data.Benchmark).
             switch (Benchmark.Active ? FrameRate.Uncapped : Settings.FrameRate)
@@ -349,6 +373,7 @@ namespace GoF2Remake
                     break;
                 default: Limit(Settings.FrameRateLimit(Settings.FrameRate)); break;
             }
+#endif
         }
 
         static void Limit(int fps)
@@ -377,6 +402,7 @@ namespace GoF2Remake
 
         /// <summary>Who holds the frame rate cap changed (FrameGeneration: Reflex's limiter took it, or gave it back).</summary>
         public static void RefreshFrameRate() => ApplyFrameRate();
+        public static void ApplyAllForDuoHeat() => ApplyAll();
 
         // ---- window ------------------------------------------------------------------------------------------
 
@@ -553,6 +579,7 @@ namespace GoF2Remake
             bool available;
             try { available = HDROutputSettings.main != null && HDROutputSettings.main.available; }
             catch (System.Exception) { return; }
+            if (!available || !HDROutputSettings.main.HDRModeChangeRequested) hdrRequested = -1;
             bool active = available && (hdrRequested >= 0 ? hdrRequested == 1 : HDROutputSettings.main.active);
             // A display Unity can't switch at runtime (an older phone: the 2026.11.21 build stayed in HDR on a OnePlus 7T,
             // untonemapped and very dark) keeps the HDR it started in, so it gets the tonemapping too.
@@ -627,10 +654,11 @@ namespace GoF2Remake
             foreach (var v in Object.FindObjectsByType<Volume>(FindObjectsInactive.Exclude))
             {
                 if (!v.isGlobal || v.sharedProfile == null) continue;
+                if (v == hdrVolume) continue;
                 var p = v.profile;
                 if (p.TryGet(out Bloom bloom))
                 {
-                    bloom.active = Settings.Bloom;
+                    bloom.active = !Vr.SteamFrameRuntime.IsBuild && Settings.Bloom;
                     // The strength option scales the profile asset's own intensity ('p' is this volume's runtime copy).
                     if (v.sharedProfile.TryGet(out Bloom own)) bloom.intensity.value = own.intensity.value * Settings.BloomStrength;
                     // Phones (tile-based GPUs): each bloom mip is a pass with a store and a load; fewer, smaller, cheaper ones.

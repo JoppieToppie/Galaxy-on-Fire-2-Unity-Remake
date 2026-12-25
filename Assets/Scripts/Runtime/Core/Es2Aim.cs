@@ -110,7 +110,9 @@ namespace GoF2Remake.Flight
             float disc = b * b - 4f * a * pp;
             if (disc < 0f) return straight;
             float sq = (float)System.Math.Sqrt(disc);
-            float t1 = (-b - sq) / (2f * a), t2 = (-b + sq) / (2f * a);
+            float q = -0.5f * (b < 0f ? b - sq : b + sq);
+            if (q == 0f) return straight;
+            float t1 = q / a, t2 = pp / q;
             float t = t1 > 0f && (t1 < t2 || t2 <= 0f) ? t1 : t2;
             return t > 0f ? t : straight;
         }

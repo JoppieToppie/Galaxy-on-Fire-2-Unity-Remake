@@ -42,6 +42,13 @@ namespace GoF2Remake.Data
         /// the Cronus: the row was added before the flag existed).</summary>
         public int khadorCronusGift = -1;
         public List<ItemStack> equipment, cargo;
+        public bool deathLoaner;
+        // Creation-only intent: consumed before the server completes a new pilot identity.
+        public bool originStartAsPirate;
+        public List<DeathRecovery> deathRecoveries;
+        public string lastDeathPenaltyId;
+        public string reputationRevision;
+        public List<string> factionWarRewardReceipts;
         public List<StationStock> recentStations;
         public List<int> seenItems, visitedStations, attackedStations;
         /// <summary>Remake: stations and systems renamed during play (PlaceNames, /rename).</summary>
@@ -65,6 +72,7 @@ namespace GoF2Remake.Data
         public float storyStepStart;
         public bool storyRadioPending;
         public int freelanceCompleted, storyCounter, voidInvasionSystem = -1, voidInvasionStation = -1, invasionDepartures;
+        public List<RacialMissionCount> racialFreelanceCompleted;
         public List<int> unsaleable;
         // version 3: the bar (agents live in recentStations)
         public FreelanceMission freelanceMission;
@@ -73,9 +81,12 @@ namespace GoF2Remake.Data
         public bool informerKilled, informerFailed;
         public List<string> wingmen;
         public List<int> wingmanShips;   // remake mods: a mod crew's ships (Session.WingmanShips)
+        public List<int> wingmanRaces;
         public int wingmanRace;
         public float wingmanContractMs;
+        public List<int> wingmanContractPrices;
         public int[] wingmanPortrait;
+        public string playerIdentityRace, playerIdentityPortrait;
         public int wingmenHired;
         public List<CrewMember> crew;   // remake (SavedGameRules.Crew): Session.CrewMembers
         public int crewLost;
@@ -134,6 +145,7 @@ namespace GoF2Remake.Data
         public List<string> fixedLootTaken;
         // (remake, no version of its own: older saves have none) the script mods' game.saved tables (Session.ScriptData)
         public List<Modding.SaveScriptData> scriptData;
+        public string npcFactionWar;
         // (remake, no version of its own: older saves have none) the repeatable quests finished, "name|playing seconds"
         public List<string> graphQuestRepeats;
         // (remake, no version of its own: older saves have none) the Kaamo Club VIP Card bought (KaamoClub.VipDiscount)
@@ -263,8 +275,13 @@ namespace GoF2Remake.Data
         /// saves kept them) the player's old options.</summary>
         static RuleSet RulesOf(SaveData save)
         {
-            if (save.savedGameRules == 0) return Settings.LegacySaveRules();
-            return !string.IsNullOrEmpty(save.gameRules) ? SavedGameRules.Renamed(RuleSet.Parse(save.gameRules)) : SavedGameRules.FromLegacyMask(save.savedGameRules - 1);
+            // Before campaign rules were stored in a save, blueprint autocomplete was part of the
+            // old game experience and could not be disabled per save. Do not let the current
+            // profile's newer toggle rewrite that history when an old slot is opened.
+            var rules = save.savedGameRules == 0 ? Settings.LegacySaveRules() | SavedGameRules.BlueprintAutocomplete
+                : !string.IsNullOrEmpty(save.gameRules) ? SavedGameRules.Renamed(RuleSet.Parse(save.gameRules))
+                : SavedGameRules.FromLegacyMask(save.savedGameRules - 1);
+            return Settings.CaptureCampaignOptions(rules);
         }
 
         public static bool TryReadCampaignRules(int slot, out string snapshot, out CampaignRules rules)
@@ -290,7 +307,8 @@ namespace GoF2Remake.Data
                     && rules.Difficulty != Session.DifficultyHard && rules.Difficulty != Session.DifficultyExtreme)
                 || rules.UpgradeLimit < 0 || rules.UpgradeLimit > SessionRules.MaxKaamoLevel) return false;
 
-            var editable = SavedGameRules.RemakeContent | SavedGameRules.BlueprintAutocomplete | SavedGameRules.CloakBay;
+            var editable = SavedGameRules.RemakeContent | SavedGameRules.NoPirateOutposts | SavedGameRules.NoPirateActivityBoard
+                         | SavedGameRules.NoLargeEvents | SavedGameRules.BlueprintAutocomplete | SavedGameRules.CloakBay | Settings.CampaignOptionTags;
             string path = PathOf(slot);
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -300,7 +318,8 @@ namespace GoF2Remake.Data
                 json["savedAtUtc"] = DateTime.UtcNow.ToString("o");
                 json["difficulty"] = rules.Difficulty;
                 json["savedGameRules"] = 1;
-                json["gameRules"] = ((before.Rules - editable) | (rules.Rules & editable)).ToString();
+                var edited = Settings.CaptureCampaignOptions(rules.Rules, before.Rules);
+                json["gameRules"] = ((before.Rules - editable) | (edited & editable)).ToString();
                 json["kaamoUpgradeLimit"] = rules.UpgradeLimit;
                 json["stackKaamoUpgrades"] = rules.UpgradeLimit == before.UpgradeLimit ? before.StackUpgrades : rules.UpgradeLimit > 1;
                 json["kaamoVipRule"] = rules.UpgradeLimit > 0 && rules.VipAvailable ? 1 : 2;
@@ -332,7 +351,12 @@ namespace GoF2Remake.Data
             return best;
         }
 
-        public static bool Save(int slot)
+        public static bool Save(int slot) => Save(slot, null);
+
+        /// <summary>Save the current live progress at a valid respawn station without changing the dying orbit or its scene.</summary>
+        public static bool SaveProtectedDeath(int station) => Save(AutoSaveSlot, station);
+
+        static bool Save(int slot, int? protectedRespawn)
         {
             // Multiplayer: a session is a separate free-play game; it never overwrites the single-player saves (also not
             // after its connection went, while its game is still loaded); the co-op campaign's host saves its own (HostSaves).
@@ -344,6 +368,12 @@ namespace GoF2Remake.Data
             // Hardcore: only the auto-save (no slot to go back to after a death).
             if (Session.Hardcore && slot != AutoSaveSlot) return false;
             var s = Capture();
+            if (protectedRespawn.HasValue)
+            {
+                s.previousStation = s.station;
+                s.station = s.lastDockedStation = protectedRespawn.Value;
+                s.lastArrivalHullPercent = 100;
+            }
             if (HostSaves) { s.difficulty = hostDifficulty; s.economy = hostEconomy; s.savedGameRules = 1; s.gameRules = hostRules.ToString(); }   // the game's own, not the session's
             Modding.ModSaves.Record(s, Database.Shared);   // Record only reads prices
             try
@@ -352,8 +382,9 @@ namespace GoF2Remake.Data
                 if (slot == AutoSaveSlot) { KeepReplacedAutoSave(s); KeepAutoSaveHistory(); }
                 string tmp = PathOf(slot) + ".tmp";
                 File.WriteAllText(tmp, JsonUtility.ToJson(s, true));
-                if (File.Exists(PathOf(slot))) File.Delete(PathOf(slot));
-                File.Move(tmp, PathOf(slot));
+                // Replace in one filesystem operation: deleting first left the slot absent if the game stopped
+                // between the delete and rename. The temporary file is in the same directory/volume.
+                File.Move(tmp, PathOf(slot), true);
                 SaveFolder.AfterLocalChange();   // remake: the chosen save folder catches up (a no-op without one)
                 return true;
             }
@@ -388,16 +419,28 @@ namespace GoF2Remake.Data
 
         static void KeepAutoSaveHistory()
         {
+            int count = Modding.ModContent.RemakeFeatureValue("autosaveHistoryCount", AutoSaveHistoryCount);
+            if (count == 0) return;
             var prev = Preview(AutoSaveSlot);
             if (prev == null || prev.hardcore) return;
             try
             {
                 Directory.CreateDirectory(HistoryDir);
-                string to = Path.Combine(HistoryDir, $"autosave_{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
-                File.Copy(PathOf(AutoSaveSlot), to, true);
+                var stamp = DateTime.Now;
+                stamp = stamp.AddTicks(-(stamp.Ticks % TimeSpan.TicksPerMillisecond));   // filename precision
+                var history = AutoSaveHistory();
+                // Several saves can land in one millisecond (or the wall clock can go backwards). Keep both the
+                // existing filename format and strictly increasing order, without overwriting an older backup.
+                if (history.Length > 0 && DateTime.TryParseExact(Path.GetFileNameWithoutExtension(history[0]).Substring("autosave_".Length),
+                    "yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var latest) && latest >= stamp)
+                    stamp = latest.AddMilliseconds(1);
+                string to = Path.Combine(HistoryDir, "autosave_" + stamp.ToString("yyyyMMdd-HHmmss-fff",
+                    System.Globalization.CultureInfo.InvariantCulture) + ".json");
+                File.Copy(PathOf(AutoSaveSlot), to, false);
                 File.SetLastWriteTime(to, DateTime.Now);   // the Load list's time
                 var all = AutoSaveHistory();
-                for (int i = AutoSaveHistoryCount; i < all.Length; i++) File.Delete(all[i]);
+                for (int i = count; i < all.Length; i++) File.Delete(all[i]);
             }
             catch (Exception e) { Debug.LogWarning($"SaveGame: couldn't keep the auto-save history: {e.Message}"); }
         }
@@ -437,6 +480,7 @@ namespace GoF2Remake.Data
         public static int DeleteRun(string runId)
         {
             if (string.IsNullOrEmpty(runId)) return 0;
+            SaveFolder.MarkDead(runId);
             int deleted = 0;
             for (int i = 0; i < SlotCount; i++)
             {
@@ -446,7 +490,7 @@ namespace GoF2Remake.Data
                 catch (Exception e) { Debug.LogWarning($"SaveGame: couldn't delete slot {i}: {e.Message}"); }
             }
             Debug.Log($"SaveGame: hardcore death, {deleted} save(s) of the run deleted");
-            if (deleted > 0) SaveFolder.AfterLocalChange();   // gone from the save folder too
+            SaveFolder.AfterLocalChange();   // gone from the save folder too
             return deleted;
         }
 
@@ -460,8 +504,13 @@ namespace GoF2Remake.Data
                 string to = BinPath(slot);
                 if (File.Exists(to)) File.Delete(to);
                 File.Move(PathOf(slot), to);
-                File.SetLastWriteTimeUtc(to, DateTime.UtcNow);   // the pruning keeps the newest deletions
-                PruneBin();
+                // The slot is gone even if the archive cannot be maintained.
+                try
+                {
+                    File.SetLastWriteTimeUtc(to, DateTime.UtcNow);
+                    PruneBin();
+                }
+                catch (Exception e) { Debug.LogWarning($"SaveGame: slot {slot} archived, cleanup failed: {e.Message}"); }
                 Debug.Log($"SaveGame: slot {slot} deleted (moved to {to})");
                 SaveFolder.AfterLocalChange();
                 return true;
@@ -488,8 +537,9 @@ namespace GoF2Remake.Data
         {
             if (NetSession.Active) return false;   // multiplayer: no single-player save into the session
             if (s == null) return false;
+            var db = Database.Shared;   // Apply the current mod revision before remapping saved stations.
             Modding.ModSaves.Fix(s);   // modded items moved to their numbers now, or removed and refunded (mods turned off)
-            DropUnknownItems(s, Database.Shared);
+            DropUnknownItems(s, db);
             Apply(s);
             Modding.ModScripts.RestoreSaved(true);   // the script mods' game.saved is this save's; "gameLoaded"
             Session.ArrivedByLoad = true;   // ModStation::setGameLoaded: the station asks no docking fine
@@ -591,6 +641,7 @@ namespace GoF2Remake.Data
 
         static SaveData CaptureNow()
         {
+            GameHooks.BeforeSave?.Invoke();
             Modding.ModScripts.CaptureSaved();   // the script mods' game.saved tables into Session.ScriptData
             static List<SaveData.KnownPrice> Prices(Dictionary<int, (int price, int system)> d)
             {
@@ -605,7 +656,7 @@ namespace GoF2Remake.Data
                 campaign = (int)Session.Campaign,
                 difficulty = Session.Difficulty,
                 savedGameRules = 1,
-                gameRules = Session.GameRules.ToString(),
+                gameRules = Settings.CaptureCampaignOptions(Session.GameRules).ToString(),
                 stackKaamoUpgrades = Session.StackKaamoUpgrades,
                 kaamoUpgradeLimit = Session.KaamoUpgradeLimit,
                 kaamoVipRule = Settings.KaamoVipMode == Settings.KaamoVipCard ? 1 : 2,
@@ -614,6 +665,7 @@ namespace GoF2Remake.Data
                 graphQuests = new List<GraphQuestState>(Session.GraphQuests),
                 graphQuestsDone = new List<string>(Session.GraphQuestsDone),
                 fixedLootTaken = new List<string>(Session.FixedLootTaken),
+                npcFactionWar = Session.NpcFactionWarJson,
                 scriptData = Session.ScriptData.Select(kv => new Modding.SaveScriptData { id = kv.Key, json = kv.Value }).ToList(),
                 graphQuestRepeats = Session.GraphQuestRepeats.Select(kv => kv.Key + "|" + kv.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
                 modCampaign = Session.ModCampaign ?? "",
@@ -638,6 +690,11 @@ namespace GoF2Remake.Data
                 lastDockedStation = Session.LastDockedStation,
                 khadorCronusGift = Session.KhadorCronusGift ? 1 : 0,
                 ship = Session.ShipIndex,
+                deathLoaner = Session.DeathLoaner,
+                lastDeathPenaltyId = Session.LastDeathPenaltyId,
+                reputationRevision = Session.ReputationRevision,
+                factionWarRewardReceipts = new List<string>(Session.FactionWarRewardReceipts),
+                deathRecoveries = new List<DeathRecovery>(Session.DeathRecoveries),
                 credits = Session.Credits,
                 equipment = Session.Equipment.ConvertAll(e => e.Clone()),
                 cargo = Session.Cargo.ConvertAll(e => e.Clone()),
@@ -662,6 +719,7 @@ namespace GoF2Remake.Data
                 storyStepStart = Session.StoryStepStart,
                 storyRadioPending = Session.StoryRadioPending,
                 freelanceCompleted = Session.FreelanceCompleted,
+                racialFreelanceCompleted = new List<RacialMissionCount>(Session.RacialFreelanceCompleted),
                 storyCounter = Session.StoryCounter,
                 voidInvasionSystem = Session.VoidInvasionSystem,
                 voidInvasionStation = Session.VoidInvasionStation,
@@ -671,8 +729,9 @@ namespace GoF2Remake.Data
                 passengers = Session.Passengers,
                 usedMissionTypes = Session.UsedMissionTypes,
                 informerKilled = Session.InformerKilled,
-                wingmen = Session.Wingmen, wingmanShips = Session.WingmanShips, wingmanRace = Session.WingmanRace, wingmanContractMs = Session.WingmanContractMs,
+                wingmen = Session.Wingmen, wingmanShips = Session.WingmanShips, wingmanRaces = Session.WingmanRaces, wingmanRace = Session.WingmanRace, wingmanContractMs = Session.WingmanContractMs, wingmanContractPrices = Session.WingmanContractPrices,
                 wingmanPortrait = Session.WingmanPortrait, wingmenHired = Session.WingmenHired,
+                playerIdentityRace = Session.PlayerIdentityRace, playerIdentityPortrait = Session.PlayerIdentityPortrait,
                 crew = Session.CrewMembers, crewLost = Session.CrewLost, career = Career.State, contactRep = Contacts.Save(),
                 unlockedBlueprints = new List<int>(Session.UnlockedBlueprints), shipMods = Session.ShipMods,
                 blueprints = Session.Blueprints, pendingProducts = Session.PendingProducts, goodsProduced = Session.GoodsProduced,
@@ -770,6 +829,7 @@ namespace GoF2Remake.Data
                                 return "a broken bar visitor";
                 }
             if (s.kaamoShips != null && s.kaamoShips.Exists(k => k == null || !Ship(k.ship))) return "an unknown ship in the Kaamo Club";
+            if (s.crew != null && s.crew.Count > 48) return "too many crew pilots";
             if (s.crew != null)
                 foreach (var c in s.crew)
                 {
@@ -837,9 +897,19 @@ namespace GoF2Remake.Data
                 return d;
             }
             Session.ResetNewGame();
+            Session.PlayerIdentityRace = s.playerIdentityRace;
+            Session.PlayerIdentityPortrait = s.playerIdentityPortrait;
             Session.Hardcore = s.hardcore;
             Session.NoMedals = s.noMedals;
-            if (!string.IsNullOrEmpty(s.runId)) Session.RunId = s.runId;   // an older save keeps the new id ResetNewGame made
+            Session.NpcFactionWarJson = s.npcFactionWar;
+            if (!string.IsNullOrEmpty(s.runId)) Session.RunId = s.runId;
+            else
+            {
+                // Pre-v15 saves need the same sorting seed on every load.
+                using var sha = System.Security.Cryptography.SHA256.Create();
+                var digest = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(s)));
+                Session.RunId = BitConverter.ToString(digest, 0, 16).Replace("-", "").ToLowerInvariant();
+            }
             Session.PlaySeconds = s.playSeconds;
             Session.Campaign = (Campaign)s.campaign;
             Session.Difficulty = s.difficulty;
@@ -847,13 +917,19 @@ namespace GoF2Remake.Data
             Session.GameRules = campaignRules.Rules & SavedGameRules.All;
             Session.StackKaamoUpgrades = campaignRules.StackUpgrades;
             Session.KaamoUpgradeLimit = campaignRules.UpgradeLimit;
-            Settings.KaamoVipMode = campaignRules.VipAvailable && Session.KaamoUpgradesEnabled ? Settings.KaamoVipCard : Settings.KaamoVipOff;
+            Settings.KaamoVipMode = campaignRules.VipAvailable && campaignRules.UpgradeLimit != 0 ? Settings.KaamoVipCard : Settings.KaamoVipOff;
             Session.Economy = SaveEconomy(s);
             Session.CampaignMission = s.campaignMission;
+            Session.SkipRespawnDockingFine = false;
             Session.StationIndex = s.station;
             Session.PreviousStationIndex = s.previousStation;
             Session.LastDockedStation = s.lastDockedStation;
             Session.ShipIndex = s.ship;
+            Session.DeathLoaner = s.deathLoaner;
+            Session.LastDeathPenaltyId = s.lastDeathPenaltyId;
+            Session.ReputationRevision = s.reputationRevision;
+            Session.FactionWarRewardReceipts = s.factionWarRewardReceipts ?? new List<string>();
+            Session.DeathRecoveries = s.deathRecoveries ?? new List<DeathRecovery>();
             Session.Credits = s.credits;
             Session.Equipment = s.equipment ?? new List<ItemStack>();
             Session.Cargo = s.cargo ?? new List<ItemStack>();
@@ -888,7 +964,7 @@ namespace GoF2Remake.Data
             Session.XpBonus = s.xpBonus;
             Session.LevelSeen = -1;   // no level-up notice for the loaded level
             Session.PirateKills = s.pirateKills;
-            if (s.standing != null && s.standing.Length == 2) Session.Standing = s.standing;
+            if (s.standing != null && s.standing.Length == 2) Session.Standing = new[] { Mathf.Clamp(s.standing[0], -100, 100), Mathf.Clamp(s.standing[1], -100, 100) };
             Session.ModRaceStanding = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var e in (s.modRaceStanding != null && s.modRaceStanding.Count > 0 ? s.modRaceStanding : s.factionStanding) ?? new List<string>())
             {
@@ -957,6 +1033,7 @@ namespace GoF2Remake.Data
             Session.StoryStepStart = s.storyStepStart;
             Session.StoryRadioPending = s.storyRadioPending;
             Session.FreelanceCompleted = s.freelanceCompleted;
+            Session.RacialFreelanceCompleted = s.racialFreelanceCompleted ?? new List<RacialMissionCount>();
             Session.StoryCounter = s.storyCounter;
             Session.VoidInvasionSystem = s.voidInvasionSystem;
             Session.VoidInvasionStation = s.voidInvasionStation;
@@ -978,7 +1055,9 @@ namespace GoF2Remake.Data
                 Session.Wingmen = s.wingmen ?? new List<string>();
                 Session.WingmanShips = s.wingmanShips ?? new List<int>();   // (a ship no longer there: the game's way, Traffic.SpawnWingmen)
                 Session.WingmanRace = s.wingmanRace;
+                Session.WingmanRaces = s.wingmanRaces ?? new List<int>();
                 Session.WingmanContractMs = s.wingmanContractMs;
+                Session.WingmanContractPrices = s.wingmanContractPrices ?? new List<int>();
                 if (s.wingmanPortrait != null && s.wingmanPortrait.Length == 5) Session.WingmanPortrait = s.wingmanPortrait;
                 Session.WingmenHired = s.wingmenHired;
                 Session.CrewMembers = s.crew != null ? s.crew.FindAll(c => c != null) : new List<CrewMember>();

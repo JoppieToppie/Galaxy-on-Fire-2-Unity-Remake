@@ -51,7 +51,11 @@ namespace GoF2Remake.Flight
         /// <summary>'world' may touch the volumes (or the contact cube): within their bounding sphere and the obstacle active.
         /// Measured once per 'frame'.</summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-        public bool MayTouch(Vector3 world, int frame)
+        public bool MayTouch(Vector3 world, int frame) => MayReach(world, 0f, frame);
+
+
+        /// <summary>Conservative sphere overlap using the same per-frame obstacle bounds.</summary>
+        internal bool MayReach(Vector3 world, float radius, int frame)
         {
             if (broadFrame != frame)
             {
@@ -62,9 +66,18 @@ namespace GoF2Remake.Flight
                 if (cubeHalf > 0f) reach = cubeHalf * 1.7321f;   // Touches is false outside the cube
                 else if (volumes != null)
                     foreach (var v in volumes) reach = Mathf.Max(reach, v.centre.magnitude + (v.sphere ? v.radius : v.half.magnitude));
+                // Exact mesh parts can extend beyond the legacy steering volumes. Sync moving kinematic hulls before
+                // reading their world bounds, or protrusions can be culled by a stale broad-phase sphere.
+                if (hull != null && hull.NavigationActive)
+                {
+                    HullCollision.Sync();
+                    foreach (var c in hull.colliders) if (c != null && c.enabled)
+                        reach = Mathf.Max(reach, (c.bounds.center - transform.position).magnitude + c.bounds.extents.magnitude);
+                }
                 broadReach = reach + 50f;   // what the obstacle can move in the rest of the frame, generously
             }
-            return broadActive && (world - broadCentre).sqrMagnitude <= broadReach * broadReach;
+            float combined = broadReach + Mathf.Max(0f, radius);
+            return broadActive && (world - broadCentre).sqrMagnitude <= combined * combined;
         }
 
         /// <summary>Remake (a fleet battle's capital ships turn, CapitalShip): the volumes were made for 'baseRotation' and
@@ -98,8 +111,82 @@ namespace GoF2Remake.Flight
         /// <summary>projectCollisionOnSurface: 'world' moved out of every volume containing it.</summary>
         public Vector3 PushOut(Vector3 world) => ToWorld(CollisionVolume.ProjectOut(Local(world), volumes));
 
+
+        /// <summary>
+        /// Station contact for the player's full clearance sphere. The original station volumes are a coarse safety shell
+        /// around the detailed mesh; testing only the ship centre let small ships slip through gaps between adjacent boxes.
+        /// This tests the sphere against each box / sphere volume, including rounded box edges.
+        /// </summary>
+        public bool TouchesSphere(Vector3 world, float radius, out int index)
+        {
+            index = -1;
+            var p = Local(world);
+            if (cubeHalf > 0f && (Mathf.Abs(p.x) >= cubeHalf + radius || Mathf.Abs(p.y) >= cubeHalf + radius || Mathf.Abs(p.z) >= cubeHalf + radius)) return false;
+            float r2 = radius * radius;
+            for (int i = 0; i < volumes.Count; i++)
+            {
+                var v = volumes[i];
+                var d = p - v.centre;
+                if (v.sphere)
+                {
+                    float reach = v.radius + radius;
+                    if (d.sqrMagnitude < reach * reach) { index = i; return true; }
+                }
+                else
+                {
+                    var closest = new Vector3(Mathf.Clamp(d.x, -v.half.x, v.half.x),
+                                              Mathf.Clamp(d.y, -v.half.y, v.half.y),
+                                              Mathf.Clamp(d.z, -v.half.z, v.half.z));
+                    if ((d - closest).sqrMagnitude < r2 || v.Contains(p)) { index = i; return true; }
+                }
+            }
+            return false;
+        }
+
+
+        /// <summary>Push the player's clearance sphere out of all intersecting station volumes, with two passes for overlaps.</summary>
+        public Vector3 PushOutSphere(Vector3 world, float radius)
+        {
+            var p = Local(world);
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < volumes.Count; i++)
+                {
+                    var v = volumes[i];
+                    var d = p - v.centre;
+                    if (v.sphere)
+                    {
+                        float reach = v.radius + radius, len = d.magnitude;
+                        if (len >= reach) continue;
+                        p = v.centre + (len > 1e-5f ? d / len : Vector3.up) * reach;
+                    }
+                    else
+                    {
+                        var closest = new Vector3(Mathf.Clamp(d.x, -v.half.x, v.half.x),
+                                                  Mathf.Clamp(d.y, -v.half.y, v.half.y),
+                                                  Mathf.Clamp(d.z, -v.half.z, v.half.z));
+                        var delta = d - closest;
+                        float len = delta.magnitude;
+                        if (len >= radius) continue;
+                        if (len > 1e-5f) p = v.centre + closest + delta * (radius / len);
+                        else
+                        {
+                            int axis = 0;
+                            float best = v.half.x - Mathf.Abs(d.x);
+                            for (int a = 1; a < 3; a++)
+                            {
+                                float distance = v.half[a] - Mathf.Abs(d[a]);
+                                if (distance < best) { best = distance; axis = a; }
+                            }
+                            float sign = Mathf.Abs(d[axis]) > 1e-5f ? Mathf.Sign(d[axis]) : 1f;
+                            p[axis] = v.centre[axis] + sign * (v.half[axis] + radius);
+                        }
+                    }
+                }
+            return ToWorld(p);
+        }
+
         /// <summary>Remake (Flight.LineOfFire, without hull meshes: the Original ship collision): a ray from 'from' along 'dir'
-        /// (unit) runs into these volumes: it enters one it isn't in, sampled along its way, or it heads inward through the face
+        /// (unit) runs into these volumes: it enters one it isn't in, or it heads inward through the face
         /// of the one it starts in nearest its start (a turret on the hull firing into its own ship; along the face or out of it
         /// is free).</summary>
         public bool RayInto(Vector3 from, Vector3 dir)
@@ -107,17 +194,14 @@ namespace GoF2Remake.Flight
             if (!Active) return false;
             var p0 = Local(from);
             var d = rotates ? baseRotation * (Quaternion.Inverse(transform.rotation) * dir) : dir;
-            float reach = 0f;
-            foreach (var v in volumes) reach = Mathf.Max(reach, (v.centre - p0).magnitude + (v.sphere ? v.radius : v.half.magnitude));
-            int start = -1;
-            for (int i = 0; i < volumes.Count; i++)
-                if (volumes[i].Contains(p0)) { start = i; if (Vector3.Dot(d, OutwardNormal(volumes[i], p0)) < -0.1f) return true; }
-            const int Samples = 24;
-            for (int k = 1; k <= Samples; k++)
+            foreach (var v in volumes)
             {
-                var p = p0 + d * (reach * k / Samples);
-                for (int i = 0; i < volumes.Count; i++)
-                    if (i != start && volumes[i].Contains(p) && !volumes[i].Contains(p0)) return true;
+                float entry = v.RayEntry(p0, d);
+                if (entry == 0f || v.Contains(p0))
+                {
+                    if (Vector3.Dot(d, OutwardNormal(v, p0)) < -0.1f) return true;
+                }
+                else if (entry < float.MaxValue) return true;
             }
             return false;
         }
@@ -144,11 +228,12 @@ namespace GoF2Remake.Flight
         {
             var q = p - v.centre;
             if (v.sphere) return q.sqrMagnitude > 1e-8f ? q.normalized : Vector3.up;
-            var f = new Vector3(v.half.x > 0f ? q.x / v.half.x : 0f, v.half.y > 0f ? q.y / v.half.y : 0f, v.half.z > 0f ? q.z / v.half.z : 0f);
-            float ax = Mathf.Abs(f.x), ay = Mathf.Abs(f.y), az = Mathf.Abs(f.z);
-            if (ax >= ay && ax >= az) return new Vector3(Mathf.Sign(f.x), 0f, 0f);
-            if (ay >= az) return new Vector3(0f, Mathf.Sign(f.y), 0f);
-            return new Vector3(0f, 0f, Mathf.Sign(f.z));
+            int axis = 0;
+            for (int i = 1; i < 3; i++)
+                if (v.half[i] - Mathf.Abs(q[i]) < v.half[axis] - Mathf.Abs(q[axis])) axis = i;
+            var normal = Vector3.zero;
+            normal[axis] = Mathf.Sign(q[axis]);
+            return normal;
         }
 
         /// <summary>getProjectionVector: the unit vector away from the touched volume (or the owner).</summary>

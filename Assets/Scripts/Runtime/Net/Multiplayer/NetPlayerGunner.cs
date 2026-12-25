@@ -28,15 +28,16 @@ namespace GoF2Remake.Multiplayer
             Transform best = null;
             foreach (Transform t in turretModel.transform)
                 if (best == null || (t.localPosition - at).sqrMagnitude < (best.localPosition - at).sqrMagnitude) best = t;
-            return best != null ? best.gameObject : null;
+            return best != null && (best.localPosition - at).sqrMagnitude <= 0.01f ? best.gameObject : null;
         }
         internal void SendGunnerAim(Vector3 direction, bool fire) => GunnerAimUpRpc(direction, fire);
 
         /// <summary>Take the seat at 'pilot''s turret on 'mount' (NetGunner.Check: both docked at one station, that turret
         /// free), or leave the seat (NetGunner.None: only while docked).</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void GunnerSeatUpRpc(ulong pilot, int mount)
+        void GunnerSeatUpRpc(ulong pilot, int mount, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Squad)) return;
             if (pilot == NetGunner.None)
             {
@@ -60,16 +61,17 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The gunner's aim and trigger (~15 a second), passed to the pilot's game: only from a seated gunner, a
         /// finite direction (normalized here), at its rate.</summary>
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
-        void GunnerAimUpRpc(Vector3 direction, bool fire)
+        void GunnerAimUpRpc(Vector3 direction, bool fire, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Gunner)) return;
             var pilot = gunnerOf.Value != NetGunner.None ? NetSquad.Find(gunnerOf.Value) : null;
             if (pilot == null) return;   // a late one after the seat ended
             if (!NetGunner.ValidAim(direction)) { NetRateLimit.Reject(OwnerClientId, "a gunner's aim"); return; }
-            pilot.GunnerAimRpc(gunnerTurret.Value, direction.normalized, fire);
+            pilot.GunnerAimRpc(OwnerClientId, gunnerTurret.Value, direction.normalized, fire);
         }
 
         [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
-        void GunnerAimRpc(int mount, Vector3 direction, bool fire) => NetGunner.OnAim(mount, direction, fire);
+        void GunnerAimRpc(ulong gunner, int mount, Vector3 direction, bool fire) => NetGunner.OnAim(gunner, mount, direction, fire);
     }
 }

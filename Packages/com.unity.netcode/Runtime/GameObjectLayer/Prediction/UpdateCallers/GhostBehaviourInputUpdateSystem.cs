@@ -20,7 +20,7 @@ namespace Unity.Netcode
             // OR could also gather the list of existing input component types and add a "Any" filter on the query for each of these types.
 
             CommandSendSystemGroup.SetBuilderToGhostsWithInputQuery(ref builder);
-            builder.WithAll<GhostGameObjectLink, GhostBehaviour.GhostBehaviourTracking>();
+            builder.WithAll<GhostGameObjectLink, GhostBehaviour.GhostBehaviourTracking, GhostBehaviour.GhostBehaviourHasUpdate>();
             m_GhostsToRunOn = GetEntityQuery(builder);
         }
 

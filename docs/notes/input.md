@@ -37,7 +37,7 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   slot took, #24: the stick still pushed left for Roll's "left" was taken again for "right"). Defaults: the PC keys
   above and the controller buttons
   (LS steer, RB / LB throttle, A boost, Y level out and fast-forward (hold), RT / LT fire, D-pad right / up / down switch
-  secondary / camera / auto turret, B unlock target, X action, View autopilot menu, D-pad left actions menu, RS / LS
+  secondary / camera / turret control (toggles auto fire for an auto-only loadout), B unlock target, X action, View autopilot menu, D-pad left actions menu, RS / LS
   press cloak / time extender, RS ← / → dodge: a binding like any other (it was a fixed flick that the cloak's
   right-stick-press binding switched off; a stick binding is ignored in free look, where the stick turns the camera).
   Overrides in PlayerPrefs `controls_bindings`
@@ -325,12 +325,14 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   cockpit, and they wanted the orbit view at once): holding the camera button 0.5 s (F3, D-pad up, the touch camera
   button: `FreeLookCamera.CameraDown` / `CameraUp`, a tap cycles on release) or the "Cockpit view on / off" binding
   (`GameControls.CockpitView`, F2, no controller default) switches between the chase and cockpit view (`ToggleCockpit`),
-  and the cycle runs from whichever is the ship view: it -> turrets -> free look -> it; the HUD hints show COCKPIT (F2)
+  and a tap on F3 or D-pad up cycles from the chosen ship view to free look and back. The touch camera button
+  also cycles through manual turrets. On keyboard or controller use T or D-pad down for turret control.
+  The HUD hints show COCKPIT (F2)
   or COCKPIT (HOLD) with D-pad up. The ship view picked last is kept for the next flights (PlayerPrefs
   `flight_camera_cockpit`, `FreeLookCamera.Base`); a turret view or free look ending by itself goes back to it. The
   dodge works in it (`FreeLookCamera.ShipView`). Not offered in VR (it flies from the seat). Local only: multiplayer is
   unaffected. Back in the cycle as an option (a player's wish, 2026-11-13; Options > Controls "Camera button: include the
-  cockpit view", `Settings.CockpitInCameraCycle`, off by default): standard -> cockpit -> turrets -> free look -> standard
+  cockpit view", `Settings.CockpitInCameraCycle`, off by default): standard -> cockpit -> free look -> standard on keyboard and controller
   (`FreeLookCamera.NextMode`); the hold and F2 work as before.
 - **Free look with the mouse** (remake): with mouse steering the cursor stays captured in free look and plain mouse movement
   orbits the camera (`FreeLookCamera.mouseLook`, the mouse delta), the ship's mouse steering pauses; the middle button held
@@ -387,8 +389,18 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   sensitivity 2.7) steers like the stick; remake: a round dead zone around the centre (Options > Controls "Mouse
   steering dead zone", `Settings.MouseDeadzone`, 0-30 % of the vertical range, default 8 %; the original has none) where
   the ship flies straight, the steering rescaled from 0 at its edge to full at the limit
-  (`ShipController.ReadMouseSteer`, `MouseInDeadzone`); a small dot marks the offset once it leaves the dead zone (one
-  crosshair only). Remake: "Mouse sensitivity" (`Settings.MouseSensitivity`, 0.1-3, default 1, `Settings.MouseMove`)
+  (`ShipController.ReadMouseSteer`, `MouseInDeadzone`). In Original flight the mouse carries the crosshair itself, as in
+  the original (`PlayerEgo::update` writes `crosshairPos` = the screen centre + the offset, `PlayerEgo::draw` draws it
+  there; a player's report 2026-12-24: the remake left it on the nose and moved a dot): `MouseCrosshairActive`,
+  `CrosshairWorldPoint`, used by the HUD (`UpdateCrosshair`, with the throttle gauge and the lock ring) and the lock boxes
+  of ships, crates, asteroids and landmarks (`Radar::draw` reads `crosshairPos`). The guns keep firing along the nose
+  (`crosshairShootPos`, computed but never drawn in the original); remake: the small dot marks it once it is apart from
+  the crosshair (`FlightHud.UpdateNoseDot`). The autopilot, computer control, free look and the turret view keep the nose
+  or the gun; beam weapons' own aim keeps the nose. Free flight's virtual joystick carries the crosshair the same way, but its guns
+  and beams follow it (EVERSPACE 2, `GunsFollowCrosshair`, see `free-flight.md`); Chorus flight keeps the nose crosshair,
+  its dot marks the offset; Mouse aim has its own reticle. The options show both settings as one, "Mouse control" (Off /
+  Steer / Aim, `Settings.MouseControl`). Test: `MouseCrosshairFlightTests` (play mode). Remake: "Mouse sensitivity"
+  (`Settings.MouseSensitivity`, 0.1-3, default 1, `Settings.MouseMove`)
   scales the mouse's movement for the steering, free flight's virtual stick, the mining drill and free look. The
   original's Sensitivity doesn't apply to the mouse (the fixed 2.7 above), and its PC cursor moved at the system's
   pointer speed; the Input System reads the raw counts, so a high-DPI mouse reached full deflection on a flick and

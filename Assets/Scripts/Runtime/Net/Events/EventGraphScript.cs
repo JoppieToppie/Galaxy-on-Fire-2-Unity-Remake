@@ -151,6 +151,7 @@ namespace GoF2Remake.Events
             readonly Stack<EventGraphData.Node> callers = new Stack<EventGraphData.Node>();   // the sub-graph nodes being inlined
             readonly HashSet<EventGraphData.Node> visited = new HashSet<EventGraphData.Node>();
             readonly HashSet<EventGraphData.Node> evaluating = new HashSet<EventGraphData.Node>();
+            readonly HashSet<string> reservedNames = new HashSet<string>();
             readonly HashSet<string> variableNames = new HashSet<string>();
             readonly StringBuilder sb = new StringBuilder();
             int indent, randomBranches;
@@ -254,6 +255,15 @@ namespace GoF2Remake.Events
                     declared++;
                 }
                 if (declared > 0) Raw("");
+                // Set, Repeat and Lua can also assign names without blackboard declarations.
+                reservedNames.UnionWith(variableNames);
+                foreach (var node in graph.nodes)
+                {
+                    string field = node.kind switch { "EventSetNode" => "Variable", "EventRepeatNode" => "Counter", "EventLuaNode" => "Result", _ => null };
+                    if (field == null) continue;
+                    string name = Get(node, field, false);
+                    if (!string.IsNullOrWhiteSpace(name)) reservedNames.Add(NormalizeName(name));
+                }
                 // The handlers first: they listen from the start.
                 foreach (var on in graph.nodes)
                 {
@@ -261,6 +271,12 @@ namespace GoF2Remake.Events
                     visited.Add(on);
                     marking = on;
                     var trigger = (EventTrigger)Int(on, "Trigger");
+                    if ((uint)trigger >= TriggerWords.Length)
+                    {
+                        Error(on, "Unknown trigger.");
+                        marking = null;
+                        continue;
+                    }
                     string station = inputs.TryGetValue((on.id, "Orbit"), out var orbit)
                         ? (orbit.node.kind == "EventGetOrbitNode" ? Orbit(orbit.node) : Fail(on, "Orbit: only a Get Orbit node goes here."))
                         : "";

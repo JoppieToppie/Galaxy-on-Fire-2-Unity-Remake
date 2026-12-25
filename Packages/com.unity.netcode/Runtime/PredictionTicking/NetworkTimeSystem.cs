@@ -193,6 +193,7 @@ namespace Unity.Netcode.NetcodeTime
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation|WorldSystemFilterFlags.ThinClientSimulation)]
     [UpdateInGroup(typeof(InitializationSystemGroup))]
     [UpdateAfter(typeof(UpdateWorldTimeSystem))]
+    [UpdateBefore(typeof(UpdateNetworkTimeSystem))] // that one reads this frame's target tick for NetworkTime.IsOffFrame
     [MovedFrom(true, "Unity.NetCode")]
     public partial struct NetworkTimeSystem : ISystem, ISystemStartStop
     {
@@ -229,7 +230,10 @@ namespace Unity.Netcode.NetcodeTime
             InterpolationDelayMaxDeltaTicksFraction = 0.1f,
             InterpolationDelayCorrectionFraction = 0.1f,
             InterpolationTimeScaleMin = 0.85f,
-            InterpolationTimeScaleMax = 1.1f
+            InterpolationTimeScaleMax = 1.1f,
+#pragma warning disable CS0618
+            PredictionLoopUpdateMode = PredictionLoopUpdateMode.AlwaysRun,
+#pragma warning restore CS0618
         };
 
         [Conditional("ENABLE_UNITY_COLLECTIONS_CHECKS")]

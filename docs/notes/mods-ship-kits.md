@@ -19,7 +19,7 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   answers a variant name); `ModShipBuilder.Build`'s kitScale / kitYaw keep the kit's size. `Session.ShipBuilds` (by the ship's
   key, save v17 `shipBuilds` "key|build"), `ModShipKits.PlayerBuild` (normalized: every slot a part the type may fit, the tier
   clamped) -> `PlayerHull.Assembly` (the hangar turntable, flight). The hangar's **Customize ship** button (under Inspect ship,
-  only for a kit ship, `StationMenu.BeginCustomize`) opens `UI.ShipCustomizePanel` over Inspect ship's orbit view (the
+  for kit ships and ships a mod customizes via `ModShipKits.CustomizationOf`, `StationMenu.BeginCustomize`) opens `UI.ShipCustomizePanel` over Inspect ship's orbit view (the
   orbit turned aside so the ship stands in the middle of the screen right of the panel, `StationLevel.InspectFrameX`;
   the footer's Back hidden, it lay under Apply; the rows scroll in a list sized to the screen, `FitToScreen`, so the
   stats, buttons and help stay on it): a row per
@@ -247,8 +247,7 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   `ItemInfoWindow`); the Customize panel's stats line (`StationMenu.CustomStatsText`) and Apply's `FitToSlots`; the tier is
   cosmetic. The ES2 kits' numbers are the converter's design (ES2's modules carry none): bodies hull / cargo / equipment by
   size, rears speed / acceleration by nozzles, wings turning / armour by span and gun / missile slots +-1 around the type's
-  base by their sockets, turret slots by their turret sockets. Not yet: other players' builds in multiplayer (they see the
-  default build), decals.
+  base by their sockets, turret slots by their turret sockets.
 - **Liveries, decals and engine trails** (remake, 2026-10-25, the user's request: "include everything the Supporter Pack
   adds", then "reproduce them accurately"; kit fields `liveries` / `liveryAxes` / `decals` / `trails`, skins' `colors` /
   `livery` / `decal`, Build `livery` / `decal` / `trail` / `boostTrail`; the guide's "Customizable ships").

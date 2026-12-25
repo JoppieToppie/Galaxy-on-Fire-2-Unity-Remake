@@ -24,6 +24,14 @@ namespace GoF2Remake.Events
         public static bool NoDocking => (flags & Docking) != 0 && EventHost.ScreensActive;
         public static bool NoKhador => (flags & Khador) != 0 && EventHost.ScreensActive;
 
+        internal static void ResetSession()
+        {
+            flags = 0;
+            EventFlight.Apply(-1);
+            EventRespawn.Apply("off");
+            EventScreen.Clear();
+        }
+
         internal static void Apply(int value) => flags = value;
     }
 }

@@ -66,7 +66,18 @@ namespace GoF2Remake.Vr
                 if (known == null) { Add(r.panelSettings); known = entries[entries.Count - 1]; }
                 if (known.renderer == null || (!Runs(known.renderer) && Runs(r))) known.renderer = r;
             }
-            entries.RemoveAll(e => e.settings == null);
+            for (int i = entries.Count - 1; i >= 0; i--)
+            {
+                var e = entries[i];
+                if (e.settings != null) continue;
+                // The panel owned a full-screen texture and a material. Removing just its entry leaked both on
+                // every scene change that destroyed a cloned PanelSettings (FPS, story step, events).
+                if (e.texture != null) { e.texture.Release(); Gone(e.texture); }
+                if (e.material != null) Gone(e.material);
+                if (e.quad != null) Gone(e.quad);
+                crops.Remove(e.settings);   // a destroyed Unity object still has its managed dictionary key
+                entries.RemoveAt(i);
+            }
             foreach (var e in entries)
                 if (e.quad != null) e.quad.transform.localPosition = new Vector3(e.crop.center.x - 0.5f, e.crop.center.y - 0.5f, -0.001f * Order(e));
         }
@@ -130,6 +141,11 @@ namespace GoF2Remake.Vr
         public static Material ScreenMaterial(int queue)
         {
             var m = FromTemplate("VrScreen", "Universal Render Pipeline/Unlit");
+            var stereoShader = Resources.Load<Shader>("GoF2Vr/VrStereoUnlit");
+            if (stereoShader != null) m.shader = stereoShader;
+            // OpenXR single-pass instanced rendering needs the instanced stereo variant for every generated quad.
+            // This covers the laser, map, cockpit displays and radar dots alike.
+            m.enableInstancing = true;
             m.SetFloat("_Surface", 1f);   // transparent
             m.SetFloat("_Blend", 0f);     // alpha
             m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -197,7 +213,9 @@ namespace GoF2Remake.Vr
                 var picked = panel.Pick(new Vector2(uv.x * size.x, (1f - uv.y) * size.y));
                 if (picked == null || picked == panel.visualTree) continue;
                 var b = picked.worldBound;
-                if (b.width > size.x * 0.9f && b.height > size.y * 0.9f) continue;   // a full-screen layer (gesture zone, backdrop)
+                // The map's full-screen gesture surface is the map itself, not a backdrop: it must receive desktop mouse
+                // clicks after being projected through the floating screen.
+                if (picked.name != "mapTouch" && b.width > size.x * 0.9f && b.height > size.y * 0.9f) continue;
                 return true;
             }
             return false;
@@ -229,8 +247,10 @@ namespace GoF2Remake.Vr
                 }
                 if (e.texture != null) { e.texture.Release(); Gone(e.texture); }
                 if (e.material != null) Gone(e.material);
+                if (e.quad != null) Gone(e.quad);
             }
             entries.Clear();
+            crops.Clear();
         }
     }
 }

@@ -67,7 +67,7 @@ namespace Unity.Netcode.Tracing
             DiffInfo.Dispose();
         }
 
-        public bool ProcessDiff(TickData serverTickData)
+        public bool ProcessDiff(TickData serverTickData, bool clientFullTicksOnly = false)
         {
             var clientTickData = this;
 
@@ -120,7 +120,8 @@ namespace Unity.Netcode.Tracing
                     {
                         // couldn't find system in client, checking if that system did any relevant changes vs the previous system
                         // Netcode-position traces are the tool's own anchors — one-sided by design, never flagged missing.
-                        if (serverSystemData.TracePosition != TracePosition.netcode)
+                        // Without partial ticks enabled, a partial client tick is basically an empty shell with no meaningful systems, the tick itself is predicted in a later frame. With them it's simulated and checked like any tick.
+                        if (serverSystemData.TracePosition != TracePosition.netcode && !(clientFullTicksOnly && NetworkTime.IsPartialTick))
                         {
                             var missingSystemAggregate = new DiffAggregate
                             {

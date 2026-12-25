@@ -10,6 +10,12 @@ namespace GoF2Remake.Data
 {
     public static partial class Settings
     {
+        static string GetString(string key, string fallback)
+        {
+            if (defaultReads >= 0) { defaultReads++; return fallback; }
+            return PlayerPrefs.GetString(Prefix + key, fallback);
+        }
+
         /// <summary>Voice chat in multiplayer sessions (Vivox): off = no sign-in to the voice service at all.</summary>
         public static bool VoiceChat { get => GetBool("voiceChat", true); set => SetBool("voiceChat", value); }
         /// <summary>How the microphone opens: 0 push to talk (held), 1 push to talk (a press starts, the next ends), 2 open
@@ -31,10 +37,10 @@ namespace GoF2Remake.Data
         /// <summary>The microphone by the voice service's device name; "" = the system's default.</summary>
         public static string VoiceMic
         {
-            get => PlayerPrefs.GetString(Prefix + "voiceMic", "");
+            get => GetString("voiceMic", "");
             set { PlayerPrefs.SetString(Prefix + "voiceMic", value ?? ""); PlayerPrefs.Save(); RaiseChanged(); }
         }
-        public static int CrewCargoDrop { get => Mathf.Clamp(Mathf.RoundToInt(Get("crewCargoDrop", CrewCargoHalf)), CrewCargoAll, CrewCargoNone); set => Set("crewCargoDrop", Mathf.Clamp(value, CrewCargoAll, CrewCargoNone)); }
+        public static int CrewCargoDrop { get => CampaignOption(Session.GameRules, "crewCargoDrop"); set => Set("crewCargoDrop", Mathf.Clamp(value, CrewCargoAll, CrewCargoNone)); }
         public static int HudMode { get => Mathf.Clamp(Mathf.RoundToInt(Get("hudMode", HudFull)), HudFull, HudOff); set => Set("hudMode", Mathf.Clamp(value, HudFull, HudOff)); }
         /// <summary>Remake (docs/UI-DESIGN.md "HUD"): the flight HUD's panels (status bars, readouts, lock plate, messages,
         /// hints, crosshair) at 70..150 % of their size, apart from the menus' Interface size (FlightHud.ApplyHudLook).</summary>
@@ -169,7 +175,7 @@ namespace GoF2Remake.Data
         /// imported into the Fonts folder, "system:<family> - <style>" an installed one.</summary>
         public static string UiFont
         {
-            get => uiFont ??= PlayerPrefs.GetString(Prefix + "uiFont", "");
+            get => defaultReads >= 0 ? GetString("uiFont", "") : (uiFont ??= GetString("uiFont", ""));
             set
             {
                 value ??= "";
@@ -216,7 +222,7 @@ namespace GoF2Remake.Data
         /// "attempt:&lt;id&gt;", "file:&lt;name&gt;.lss"). Read uncached: the overlay asks twice a second at most.</summary>
         public static string SpeedrunCompare
         {
-            get => PlayerPrefs.GetString(Prefix + "speedrunCompare", "pb");
+            get => GetString("speedrunCompare", "pb");
             set
             {
                 value = string.IsNullOrEmpty(value) ? "pb" : value;
@@ -233,14 +239,14 @@ namespace GoF2Remake.Data
         /// <summary>Language code of Localization/text_{code}.json.</summary>
         public static string Language
         {
-            get => PlayerPrefs.GetString(Prefix + "language", "en");
+            get => GetString("language", "en");
             set { PlayerPrefs.SetString(Prefix + "language", value); PlayerPrefs.Save(); RaiseChanged(); }
         }
         /// <summary>Remake: the voice language apart from the text: "auto" = German voices with the German text (the
         /// original's voice bank switch), else English; "en" / "de" fixed. Only English and German were recorded.</summary>
         public static string VoiceLanguage
         {
-            get => PlayerPrefs.GetString(Prefix + "voiceLanguage", "auto");
+            get => GetString("voiceLanguage", "auto");
             set { PlayerPrefs.SetString(Prefix + "voiceLanguage", value); PlayerPrefs.Save(); RaiseChanged(); }
         }
         /// <summary>Whether the German voice lines play (VoiceLanguage, "auto" follows the text language).</summary>
@@ -251,7 +257,7 @@ namespace GoF2Remake.Data
             get
             {
                 bool launch = GetBool("launchCamera", true);
-                if (!AutoAdvanceDialogue) return -1;
+                if (!AutoAdvanceDialogue || !SeamlessPlanetJump) return -1;   // (on in both)
                 if (!launch && !AnimatedDialogue && !HangarFlights && SystemMapAnimationSpeed == 4) return 0;
                 if (launch && AnimatedDialogue && HangarFlights && SystemMapAnimationSpeed == 1) return 1;
                 return -1;
@@ -263,15 +269,21 @@ namespace GoF2Remake.Data
             bool fancy = choice == 1;
             LaunchCamera = AnimatedDialogue = HangarFlights = fancy;
             AutoAdvanceDialogue = true;
+            SeamlessPlanetJump = true;   // (Fast and Fancy both: no loading screen between planets)
             SystemMapAnimationSpeed = fancy ? 1 : 4;
         }
         public static void ResetExperienceToRemake(bool cosmetics)
         {
             Reset(cosmetics ? CosmeticsKeys : GameplayKeys);
-            if (!cosmetics) DisableDefaultTools();
             ApplyScopedExperience(cosmetics, 1);
             if (cosmetics) ApplyPresentationPreset(1);
         }
+        public static void ResetTools()
+        {
+            Reset(ToolsKeys);
+            DisableDefaultTools();
+        }
+
         static void DisableDefaultTools()
         {
             SetQuiet("showStoryStep", 0f);
@@ -284,11 +296,12 @@ namespace GoF2Remake.Data
         {
             GameHooks.ResetControls?.Invoke();
             var all = new List<string>();
-            foreach (var group in new[] { SoundKeys, GraphicsKeys, ControlsKeys, GameplayKeys, CosmeticsKeys, AccessibilityKeys, LanguageKeys }) all.AddRange(group);
+            foreach (var group in new[] { SoundKeys, GraphicsKeys, ControlsKeys, GameplayKeys, CosmeticsKeys, ToolsKeys, AccessibilityKeys, LanguageKeys }) all.AddRange(group);
             Reset(all);
             DisableDefaultTools();
             ApplyScopedExperience(true, 1);
             ApplyPresentationPreset(1);
+            ApplyControlExperience(1);
             ApplyScopedExperience(false, 1);
             Modding.ModGameOptions.ResetSettings();   // the mods' gameplay settings (gameoptions.json "setting")
         }

@@ -32,7 +32,7 @@
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?label=release"></a>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/total"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20UWP-blue">
-  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0a12-black?logo=unity">
+  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0b2-black?logo=unity">
   <a href="../../LICENSE.md"><img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-green"></a>
   <br>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?style=flat&logo=github"></a>
@@ -307,7 +307,7 @@ Android أيضًا). أو ضع التعديل (مجلدًا أو ملف `.zip`) 
 
 ### المتطلبات
 
-- **Unity 7000.0.0a12** (نسخة ألفا، تُثبَّت عبر Unity Hub). أضف وحدات دعم البناء للمنصات التي تبني لها: *Windows Build
+- **Unity 7000.0.0b2** (نسخة بيتا، تُثبَّت عبر Unity Hub). أضف وحدات دعم البناء للمنصات التي تبني لها: *Windows Build
   Support (IL2CPP)* و*Linux Build Support (IL2CPP)* و*Android Build Support*، ووحدات *Dedicated Server* لبناء الخوادم.
 - **Git** مع **[Git LFS](https://git-lfs.com)**. النماذج والنسيج والأصوات نحو 2.1 غيغابايت في LFS، وتُجلب من خادم LFS
   الخاص بالمشروع (المضبوط في [.lfsconfig](../../.lfsconfig)).
@@ -324,7 +324,7 @@ git lfs install
 git clone https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake.git
 ```
 
-1. افتح المجلد المنسوخ في Unity Hub (*Add > Add project from disk*) بـ Unity 7000.0.0a12. يستغرق الاستيراد الأول وقتًا.
+1. افتح المجلد المنسوخ في Unity Hub (*Add > Add project from disk*) بـ Unity 7000.0.0b2. يستغرق الاستيراد الأول وقتًا.
 2. افتح `Assets/Scenes/Splash.unity` (أو `MainMenu.unity` لتخطي الشعارات) واضغط **Play**.
 
 المشاهد هي `Splash` (فهرس البناء 0) و`MainMenu` و`Space` (مستوى الطيران) و`Station` (الالتحام). الأصول المولَّدة (القوالب

@@ -62,17 +62,18 @@ This file holds only what every task needs. Everything about one area of the gam
 
 ## Environment
 
-- Unity **7000.0** (alpha 7000.0.0a23, from 6000.7.0b3 on 2026-10-06, a8 on 2026-10-10, a9 on 2026-10-14, a10 on 2026-10-16, a12 on 2026-10-23, a16 on 2026-11-06, a20 on 2026-11-20, a22 on 2026-11-28, a23 on 2026-12-02; .NET CoreCLR instead of Mono), **URP 17.7**, Windows.
-- **Embedded `Packages/com.unity.netcode`** (Netcode for Entities 7.1.0, which Netcode for GameObjects 3.1 pulls in; copied
-  without its docs and tests): a9's built-in Entities 6.7 dropped the DOTS Hierarchy window, so the registry package's
-  `Editor/Authoring/HierarchyDrawers.cs` didn't compile; its `DotsHierarchyItemDecorator` is removed there. Delete the folder
-  once a newer Netcode for Entities compiles on the Editor in use.
-- **Embedded `Packages/com.unity.xr.openxr`** (OpenXR 1.19.0, unpacked from the Editor's own
-  `Data/Resources/PackageManager/Editor/com.unity.xr.openxr-1.19.0.tgz` without its docs, samples and tests,
-  2026-12-02): a23's built-in XR Management 7.0 made `XRManagerSettings.loaders` an error, and OpenXR's
-  `Runtime/TestTooling/MockOpenXREnvironmentSettings.cs` still uses it (1.19.0 and the registry's 7.0.0-pre.1 alike), so
-  nothing in the project compiled. The copy's only change is those two lines (`TryRemoveLoader` / `TryAddLoader`, marked
-  `GoF2`). Delete the folder once an OpenXR package compiles on the Editor in use.
+- Unity **7000.0** (beta 7000.0.0b2, from 6000.7.0b3 on 2026-10-06, a8 on 2026-10-10, a9 on 2026-10-14, a10 on 2026-10-16, a12 on 2026-10-23, a16 on 2026-11-06, a20 on 2026-11-20, a22 on 2026-11-28, a23 on 2026-12-02, b2 on 2026-12-21; .NET CoreCLR instead of Mono), **URP 17.7**, Windows.
+- **Embedded `Packages/com.unity.netcode`** (Netcode for Entities 7.2.0 since 2026-12-22, the version b2 bundles and Netcode
+  for GameObjects 3.2.1 asks for; copied without its docs, tests and agent files). First embedded with a9, whose Entities
+  dropped the DOTS Hierarchy window that 7.1.0 still used; 7.2.0 guards that itself, so the one local change left is
+  `[SerializeField]` on `GhostSendSystemData.m_ImportanceScalingMultiplier` (`Runtime/Snapshot/GhostSendSystem.cs`: the
+  component's layout in a player build). An embedded copy overrides the version a package asks for without a warning:
+  update it together with Netcode for GameObjects, and delete the folder once a release has that attribute. 7.2.0 also
+  switches on the unified mode of Netcode for GameObjects (`UNIFIED_NETCODE`): the embedded copy's assembly definitions keep
+  it off (GOF2-SECURITY-PATCH.md there, `NoEntitiesBootstrap`).
+- **Try a player build after touching start-up code or packages** (`PlayerAssetsBuild.LinuxDevelopment`, docs/notes/player-assets.md):
+  the Editor always has a scene, a player's `SubsystemRegistration` has none, so `RenderSettings` there is a crash no Editor
+  test sees (`OriginalSkies.ResetStatics`, 2026-12-14 to 22).
 - **After a Unity update** (a20, 2026-11-20): URP comes with the Editor, and `GoF2/Hull` is a marked-up copy of URP's
   Lit shader (`Assets/Shaders/Hull.shader`, `HullLitForwardPass.hlsl`, `HullInput.hlsl`): when URP changes under it the
   hulls stop compiling (a20: `UniversalFragmentPBR` lost its last argument, the geometric normal moved into
@@ -81,14 +82,15 @@ This file holds only what every task needs. Everything about one area of the gam
   `LitInput.hlsl`): every line of URP's the copy lacks, other than those a `GoF2` line replaces, is to bring over. The
   native plugins' `CMakeLists.txt` name the Editor's `PluginAPI` folder by version. From a20 the Editor validates a
   material when it imports it: URP's Lit editor keeps `_EMISSION` only with `globalIlluminationFlags`
-  `RealtimeDirectEmission` (the mod templates, `ModAssetsBuilder` / `ModAssetsGuard`).
+  `RealtimeDirectEmission` (the mod templates, `ModAssetsBuilder` / `ModAssetsGuard`; every material the mods' code makes
+  glow, `ModMaterials.Glowing`).
 - **Scripting backend:** IL2CPP for Windows / Linux (Standalone; the Editor modules "Windows / Linux Build Support (IL2CPP)";
   Linux builds from Windows use `com.unity.toolchain.win-x86_64-linux` + `com.unity.sdk.linux-x86_64`, which the first Linux
   IL2CPP build added) and Android; native callbacks must be static `[AOT.MonoPInvokeCallback]` methods (`WinConsole`). A
   build folder made with Mono needs clearing before an IL2CPP build. Never ship the `*_BackUpThisFolder_ButDontShipItWithYourGame`
   folder (IL2CPP's debug data) in a release.
 - **Input System package only.** Active Input Handling is set to the new system. Never use `UnityEngine.Input` or the legacy Input Manager.
-- Packages include `com.unity.pipeline` (Unity CLI bridge; 1.0.1 with a23. Its commands are grouped from 1.0 on,
+- Packages include `com.unity.pipeline` (Unity CLI bridge; 1.2.0 with b2, 1.0.1 with a23. Its commands are grouped from 1.0 on,
   `unity command` lists the groups: `editor status`, `editor.playmode start` / `stop`, `script eval --code "..."` /
   `--file <path>`, `script recompile`, `console get --level error --tail N`, `test run --mode editor|playmode` /
   `test status`, `capture game_view --output-path <path outside Assets>`; the old `editor_play`, `eval_file`,

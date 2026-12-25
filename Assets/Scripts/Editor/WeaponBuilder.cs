@@ -32,7 +32,7 @@ namespace GoF2Remake.EditorTools
         {
             var table = new Dictionary<int, List<string>>();
             string path = Path.Combine(Path.GetDirectoryName(Application.dataPath), "Reference/research/fmod_event_ids.txt");
-            if (!File.Exists(path)) { Debug.LogWarning("GoF2: " + path + " missing, run Reference/tools/audio/build_event_table.py"); return table; }
+            if (!File.Exists(path)) { Debug.LogError("GoF2: " + path + " missing, run Reference/tools/audio/build_event_table.py"); return null; }
             foreach (var line in File.ReadAllLines(path))
             {
                 if (line.StartsWith("#")) continue;
@@ -88,10 +88,11 @@ namespace GoF2Remake.EditorTools
             var json = AssetDatabase.LoadAssetAtPath<TextAsset>($"{ImportSettings.Root}/Resources/GoF2Data/weapon_fx.json");
             if (json == null) { Debug.LogError("GoF2: run Reference/tools/weapons/build_weapon_fx.py first"); return; }
             var entries = JsonUtility.FromJson<Wrapper>("{\"list\":" + json.text + "}").list;
+            var events = LoadEventTable();
+            if (events == null) return;
             Directory.CreateDirectory(OutDir);
             var clips = AssetDatabase.FindAssets("t:AudioClip", new[] { ImportSettings.Root + "/Audio" })
                 .Select(AssetDatabase.GUIDToAssetPath).ToList();
-            var events = LoadEventTable();
             int made = 0;
             // Sentry guns aren't in the projectile tables: they deploy an object that fires the look of items 2 / 20 / 14.
             foreach (int s in new[] { 211, 212, 213 })

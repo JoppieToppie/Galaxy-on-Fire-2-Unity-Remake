@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Unity.NetCode.TestsUtils.Runtime.Tests")]
 [assembly: InternalsVisibleTo("Unity.NetCode.Authoring.Hybrid")]
 [assembly: InternalsVisibleTo("Unity.NetCode.Physics")]
+[assembly: InternalsVisibleTo("Unity.NetCode.Physics.Hybrid")]
 [assembly: InternalsVisibleTo("Unity.NetCode.BurstCompatibilityCodeGenTests")]
 [assembly: InternalsVisibleTo("Unity.NetcodeSamples.EditModeTests")]
 [assembly: InternalsVisibleTo("Unity.NetcodeSamples.PlayModeTests")]

@@ -173,5 +173,53 @@ namespace GoF2Remake.Tests
             yield return null;
             Assert.AreEqual(-1, map != null ? Get<int>(map, "pointer") : Get<int>(menu, "dragPointer"));
         }
+
+        [UnityTest]
+        public IEnumerator DialogueButtonsAdvanceAndSkipThroughTheTouchInputPath()
+        {
+            using var animated = new GoF2Remake.Tests.SettingsScope<bool>(() => GoF2Remake.Data.Settings.AnimatedDialogue, v => GoF2Remake.Data.Settings.AnimatedDialogue = v);
+            using var auto = new GoF2Remake.Tests.SettingsScope<bool>(() => GoF2Remake.Data.Settings.AutoAdvanceDialogue, v => GoF2Remake.Data.Settings.AutoAdvanceDialogue = v);
+            GoF2Remake.Data.Settings.AnimatedDialogue = false;
+            GoF2Remake.Data.Settings.AutoAdvanceDialogue = false;
+            yield return StationReady();
+            var menu = Find<StationMenu>();
+            var view = Get<DialogueView>(menu, "storyDialogue");
+            var root = Get<VisualElement>(view, "root");
+            var touch = InputSystem.AddDevice<Touchscreen>();
+            var pages = new List<DialogueLine>
+            {
+                new DialogueLine { speaker = 0, text = "First page" },
+                new DialogueLine { speaker = 0, text = "Second page" },
+            };
+            bool closed = false;
+            try
+            {
+                view.Show(pages, _ => closed = true);
+                yield return new WaitForSecondsRealtime(0.9f);
+                yield return Tap(root.Q<Button>("dialogueNext"));
+                Assert.AreEqual(1, Get<int>(view, "page"), "a real touch advances after the opening grace interval");
+                yield return Tap(root.Q<Button>("dialogueNext"));
+                Assert.IsTrue(closed, "Close works too");
+                closed = false;
+                view.Show(pages, _ => closed = true);
+                yield return new WaitForSecondsRealtime(0.9f);
+                yield return Tap(root.Q<Button>("dialogueSkip"));
+                Assert.IsTrue(Get<bool>(view, "ConfirmOpen"), "Skip opens its confirmation");
+                yield return Tap(root.Q<Button>("dialogueConfirmYes"));
+                Assert.IsTrue(closed, "the player can leave the dialogue");
+            }
+            finally { InputSystem.RemoveDevice(touch); }
+
+            IEnumerator Tap(VisualElement target)
+            {
+                var point = ScreenPoint(target);
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Began, position = point });
+                yield return new WaitForSecondsRealtime(0.1f);
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, phase = UnityEngine.InputSystem.TouchPhase.Ended, position = point });
+                yield return null;
+                yield return null;
+            }
+        }
+
     }
 }

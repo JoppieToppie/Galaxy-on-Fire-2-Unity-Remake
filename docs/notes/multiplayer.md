@@ -33,9 +33,9 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   Betty at Dis. Tests `StartKitsTests`. The network objects
   live in DontDestroyOnLoad and each player shows only what is where they are.
   The host spawns NetState and its own NetPlayer and loads `Station`; a client connects (10 x 1 s) and loads `Station` when
-  NetState reaches it (`NetGame.EnterWorld`); each connecting player gets a NetPlayer. Nothing is saved in a session
-  (`SaveGame.Save` refuses), so it never touches the single-player saves; a dedicated server keeps player profiles
-  instead (see **Player profiles**).
+  NetState reaches it (`NetGame.EnterWorld`); each connecting player gets a NetPlayer. Most session players cannot save to local slots (`SaveGame.Save`). The co-op campaign host can save at the station and gets an automatic save in slot 0 on docking
+  (`SaveGame.HostSaves`, see [Co-op campaign](multiplayer-coop.md)). Dedicated servers keep player profiles
+  (see **Player profiles**).
 - **Co-op campaign** (the main menu's own Co-op campaign button): the host's story for a crew (4 players by default) instead of the finished world; see
   docs/notes/multiplayer-coop.md.
 - **The finished game's world** (`Session.UseCompletedWorld`, `Session.CompletedWorld`; set by `NetGame.PrepareSession` and
@@ -127,6 +127,12 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   nobody joins the lobby, it is only the listing): a heartbeat every 15 s, the player count updated as it changes,
   deleted with the session (a game that died drops out after Lobby's 30 s). Errors in plain words (`OnlineError`: no
   game with that code, no internet, else the service's message).
+- **An online session is bound to its join code** (`NetDirectSecurity.Relay`, 2026-12-22): the host signs a hash of the
+  code into its challenge and the joiner compares it with the code it joined by, so no other session can pass the
+  challenge on. From 2026-12-07 it was the Relay allocation's connection data, of which Relay gives the joiner another
+  copy than the host's own: every online join was refused ("The host identity does not match this secure session.").
+  No Editor test joins over Relay: checked with two copies of a Linux development build on one PC (a `-server -relay`
+  with its own `XDG_CONFIG_HOME`, a client in headless gamescope driven through `-remote`), by code and from the browser.
 - **Version check and passwords** (Netcode's connection approval, `NetGame.Approve`): every connecting game sends
   `NetGame.Protocol` (the code's fingerprint, `BuildVersion.Fingerprint`: the Editor's `BuildFingerprint` hashes the runtime
   scripts, `Resources/GoF2Net` prefabs, `Resources/GoF2Data` JSON and the resolved versions of the multiplayer packages
@@ -173,8 +179,10 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   which applies them to its own ship. Destroyed by a player: "X was destroyed by Y." for everyone
   (`NetState.DestroyedByRpc`). A destroyed player's game over says "Tap to respawn at the station." and docks them at the
   station they last docked at (`Session.LastDockedStation`, set by `StationLevel`, saved as `lastDockedStation`), repaired
-  (no save is loaded). Players can only hurt each other in an arena match (below) or on a
-  server started with `-freepvp` (`NetState.FreePvp`, `NetGame.FreePvp`): elsewhere another player's ship is
+  (no save is loaded). PvP is available in arena or free-for-all matches, between opposing sides in a faction siege
+  (`NetFactionsClient.SiegePvp`), when either pilot is a pirate or wanted, when an admin enables a session-wide
+  free-for-all with `/pvp on` (`NetState.FreeForAll`), or on a server started with
+  `-freepvp` (`NetState.FreePvp`, `NetGame.FreePvp`). Otherwise another player's ship is
   `playerProof` (shots pass) and the owner's `HitRpc` / `EmpRpc` drop a player's hit unless the sender is in the same
   orbit and may fight (`NetPlayer.PvpWith`).
 - **Join / leave notices** (`NetPlayer`): a join shows in the others' chat only after the player has stayed 15 s, and not
@@ -261,8 +269,8 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
 - **Off while a session runs**: the game pausing (the pause menu and dialogs keep `Time.timeScale` at 1; fast-forward is a cruise mode, see "Navigation";
   the flight controls stop instead while a menu, conversation or map is open, `Navigation.InputHalted`; the pause menu
   doesn't mute the sound), the Time Extender (the world can't slow for one player; nothing sells or drops it in a
-  session, `Shop.NotInSession`), saving and loading (the station's
-  Save / Load entries are hidden, `SaveGame`).
+  session, `Shop.NotInSession`), loading and normally saving. The station keeps Save game available to the co-op campaign host
+  (`SaveGame.HostSaves`), who also gets the slot 0 docking save.
 - Testing: the Editor as host (set `Application.runInBackground = true` during Play, or Play mode stalls unfocused; an
   edited script recompiles and ends the session) and a Windows development build (the Windows build profile, into
   `Build/Windows`) as client: `GoF2Remake.exe -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -mpjoin 127.0.0.1

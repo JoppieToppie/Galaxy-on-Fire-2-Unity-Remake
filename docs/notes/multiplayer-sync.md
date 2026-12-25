@@ -160,6 +160,14 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   host's arrives; lists are applied between frames (`NetStock.Flush`). The host's lists carry the stations' docking extras
   that aren't one player's (`NetStock.HostExtras`: energy cells at 10 / 100 / 101). Not
   shared: the owned Kaamo Club's storage.
+  - **What a pilot really had** (`NetSaleLedger`, 2026-12-24, servers with profiles): a sale is the seller's own game's,
+    the server only hears "sold n units", so a changed game could fill the shared stock or finish an operation's delivery
+    alone. The units that join the stock now come out of a ledger per profile: the goods in its saved game at the first
+    trade of the visit (docking uploads it), plus units bought here and what the server moved itself, each sold once.
+    Only units that came with the ship count for a delivery goal (`NetWorld.OnSold`), not those bought here and sold
+    back; the pilot is told once a visit. An upload during the visit doesn't refill it; the first one after flying
+    does. Goods a game got at the station itself since docking (a facility's output, a blueprint) are paid for but don't
+    reach the stock until the next docking. The host's own sales, and servers without profiles, count as reported.
 - **Bandwidth** (2026-11-01, the user's request "reduce used bandwidth drastically"): measured with `NetTrafficMeter`
   (Editor only, `Assets/Scripts/Editor/NetTraffic`: Netcode's message hooks, counted per NetworkVariable component, RPC
   method or message type, both ways, plus the batches; its assembly bears a name Netcode's InternalsVisibleTo lists).

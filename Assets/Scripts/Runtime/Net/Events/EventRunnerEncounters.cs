@@ -88,10 +88,13 @@ namespace GoF2Remake.Events
                 var pick = PickEncounter(graphs, space, team, now);
                 if (pick == null) continue;
                 double again = now + Math.Max(5f, pick.repeatMinutes > 0f ? pick.repeatMinutes : EncounterDefaultRepeat) * 60.0;
-                foreach (ulong t in team) encounterAgain[t + "|" + pick.name] = again;
                 string why = StartMission(pick.name, team, p.Station, p);
                 if (why != null) Debug.LogWarning($"Event: encounter {pick.name}: {why}");
-                else Debug.Log($"Event: encounter {pick.name} for {string.Join(" ", team)} at {p.Station}");
+                else
+                {
+                    foreach (ulong t in team) encounterAgain[t + "|" + pick.name] = again;
+                    Debug.Log($"Event: encounter {pick.name} for {string.Join(" ", team)} at {p.Station}");
+                }
                 return;   // one a check
             }
         }
@@ -106,6 +109,7 @@ namespace GoF2Remake.Events
             if (i < 0 || i == 10 || i == 100 || i == 101 || i == 108 || (i >= 102 && i <= 104)) return false;
             if (EventHost.Local)
             {
+                if (!LocalPilot.Instance.ReadyForEncounter) return false;
                 if (Freelance.Active || Session.EndingPending || PirateEventRules.InStoryline(i)) return false;
                 if (World.OrbitLayout.IsEmptyOrbit(i, Session.WorldIndex)) return false;
                 return true;
@@ -122,9 +126,9 @@ namespace GoF2Remake.Events
             foreach (var g in graphs)
             {
                 if (g.where != "any" && (g.where == "space") != space) continue;
-                if (team.Count < g.minPlayers) continue;
+                if (team.Count < g.minPlayers || team.Count > g.maxPlayers) continue;
                 bool soon = false;
-                foreach (ulong t in team) if (encounterAgain.TryGetValue(t + "|" + g.name, out double at) && now < at) { soon = true; break; }
+                foreach (ulong t in team) if (!g.AllowsPilot(t) || (encounterAgain.TryGetValue(t + "|" + g.name, out double at) && now < at)) { soon = true; break; }
                 if (soon) continue;
                 if (EventHost.Local && g.starts.Trim().Length > 0)
                 {

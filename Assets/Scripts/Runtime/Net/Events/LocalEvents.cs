@@ -45,10 +45,16 @@ namespace GoF2Remake.Events
         void Update()
         {
             if (!EventHost.Local) return;   // a session started: its server ticks
+            _ = EventHost.Now;   // Track pauses between runs too.
             if (InGameScene)
             {
                 if (EventRunner.RestorePending) EventRunner.RestoreLocal();
-                if (Time.timeScale > 0f) { EventRunner.CheckQuestStarts(); EventRunner.CheckEncounters(); }
+                if (Time.timeScale > 0f)
+                {
+                    LocalNpcActivity.Tick();
+                    EventRunner.CheckQuestStarts();
+                    EventRunner.CheckEncounters();
+                }
             }
             EventRunner.Tick();
         }

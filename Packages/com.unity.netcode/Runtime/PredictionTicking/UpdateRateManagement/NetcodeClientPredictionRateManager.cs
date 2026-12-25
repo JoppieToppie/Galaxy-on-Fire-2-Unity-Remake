@@ -18,8 +18,11 @@ namespace Unity.Netcode
         private EntityQuery m_UniqueInputTicksQuery;
 
         private EntityQuery m_GhostQuery;
+        private EntityQuery m_NetworkTimeSystemDataQuery;
+        private EntityQuery m_PredictedGhostQuery;
 
         private NetworkTick m_LastFullPredictionTick;
+        private NetworkTick m_LastPredictedTargetTick; // target of the last loop that ran, only for WillPredictInternal. Unlike m_LastFullPredictionTick only reset when the server time goes away
 
         private int m_TickIdx;
         private NetworkTick m_TargetTick;
@@ -32,6 +35,7 @@ namespace Unity.Netcode
 
         private uint m_MaxBatchSize;
         private uint m_MaxBatchSizeFirstTimeTick;
+        private bool m_RunPartialTicks; // NetcodeConfig.PartialTickModeSelection, project wide and read once at world creation like HostWorldModeSelection
         private DoubleRewindableAllocators* m_OldGroupAllocators = null;
 
         public struct TickComparer : IComparer<NetworkTick>
@@ -67,6 +71,36 @@ namespace Unity.Netcode
                 Options = EntityQueryOptions.IgnoreComponentEnabledState
             };
             m_GhostQuery = group.World.EntityManager.CreateEntityQuery(builder);
+            m_NetworkTimeSystemDataQuery = group.World.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<NetworkTimeSystemData>());
+            m_PredictedGhostQuery = group.World.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<PredictedGhost>(), ComponentType.ReadOnly<GhostInstance>());
+
+            var config = NetcodeConfig.Global;
+            m_RunPartialTicks = config != null && config.PartialTickModeSelection == NetcodeConfig.PartialTickMode.PartialTicks;
+        }
+
+        /// <summary>
+        /// Time-based half of the loop's first <see cref="ShouldGroupUpdate"/> decision, for <see cref="NetworkTime.IsOffFrame"/>: is a full tick that wasn't predicted yet due this frame.
+        /// Rollbacks (snapshot or late input arriving later this frame) aren't known here and can still run the loop when this returns false.
+        /// </summary>
+        internal bool WillPredictInternal()
+        {
+            if (m_RunPartialTicks)
+                return true; // every frame runs at least a partial tick
+            if (!m_NetworkTimeSystemDataQuery.TryGetSingleton<NetworkTimeSystemData>(out var timeData))
+                return false;
+            m_ClientTickRateQuery.TryGetSingleton<ClientTickRate>(out var clientTickRate);
+#pragma warning disable CS0618
+            if (clientTickRate.PredictionLoopUpdateMode == PredictionLoopUpdateMode.RequirePredictedGhost && m_PredictedGhostQuery.IsEmptyIgnoreFilter)
+                return false;
+#pragma warning restore CS0618
+            m_ClientServerTickRateQuery.TryGetSingleton<ClientServerTickRate>(out var tickRate);
+            tickRate.ResolveDefaults();
+            NetcodeClientRateManager.ResolveFrameTicks(tickRate, timeData, out var targetTick, out var fraction, out _, out _);
+            if (!targetTick.IsValid)
+                return false;
+            if (fraction < 1f)
+                targetTick.Decrement();
+            return !m_LastPredictedTargetTick.IsValid || targetTick.IsNewerThan(m_LastPredictedTargetTick);
         }
         public bool ShouldGroupUpdate(ComponentSystemGroup group)
         {
@@ -88,15 +122,22 @@ namespace Unity.Netcode
                 // Nothing to predict yet, because the connection is not in game yet and no snapshot has
                 // being received so far (still waiting for the first snapshot)
                 if (!m_CurrentTime.ServerTick.IsValid)
+                {
+                    // fresh start for the next loop: the next connection's first target can be lower than the last one the loop ran (fast reconnect with a fresh RTT estimate),
+                    // and IsNewerThan would then treat new ticks as already predicted
+                    m_LastFullPredictionTick = NetworkTick.Invalid;
+                    m_LastPredictedTargetTick = NetworkTick.Invalid;
                     return false;
+                }
 
                 // If there is not predicted ghost (so no continuation or rollback to do)
                 if(appliedPredictedTicks.IsEmpty)
                 {
                     uniqueInputTicks.Clear();
                     appliedPredictedTicks.Clear();
-                    //early exit if the prediction mode require ghosts are present, thus the appliedPredictedTicks should be non empty.
+#pragma warning disable CS0618
                     if (clientTickRate.PredictionLoopUpdateMode == PredictionLoopUpdateMode.RequirePredictedGhost)
+#pragma warning restore CS0618
                     {
                         m_LastFullPredictionTick = NetworkTick.Invalid;
                         return false;
@@ -179,10 +220,14 @@ namespace Unity.Netcode
                     m_LastFullPredictionTick = NetworkTick.Invalid;
                     return false;
                 }
+                // FullTicksOnly: the frame's partial tick is skipped, so a partial frame whose target tick is already predicted has nothing to run either.
+                // Keep m_LastFullPredictionTick: it's what makes the next new full tick a continuation instead of a first time tick.
+                if (m_NumAppliedPredictedTicks == 1 && !m_RunPartialTicks)
+                    return false;
 
                 networkTime.Flags |= NetworkTimeFlags.IsInPredictionLoop | NetworkTimeFlags.IsFirstPredictionTick;
                 networkTime.Flags &= ~(NetworkTimeFlags.IsFinalPredictionTick|NetworkTimeFlags.IsFinalFullPredictionTick|NetworkTimeFlags.IsFirstTimeFullyPredictingTick);
-                networkTime.NumPredictedTicksExpected = m_TargetTick.TicksSince(oldestTick) + (m_CurrentTime.IsPartialTick ? 1 : 0);
+                networkTime.NumPredictedTicksExpected = m_TargetTick.TicksSince(oldestTick) + (m_CurrentTime.IsPartialTick && m_RunPartialTicks ? 1 : 0);
 
                 group.World.EntityManager.SetComponentEnabled<Simulate>(m_GhostQuery, false);
 
@@ -224,10 +269,14 @@ namespace Unity.Netcode
                 if (predictingTick == m_LastFullPredictionTick)
                     m_MaxBatchSize = m_MaxBatchSizeFirstTimeTick;
 
-                if (predictingTick == m_CurrentTime.ServerTick)
-                    networkTime.Flags |= NetworkTimeFlags.IsFinalPredictionTick;
                 if (predictingTick == m_TargetTick)
+                {
+                    m_LastPredictedTargetTick = predictingTick;
                     networkTime.Flags |= NetworkTimeFlags.IsFinalFullPredictionTick;
+                    // also the final tick when no partial tick follows: full tick frames, or FullTicksOnly where the trailing partial tick is skipped
+                    if (!m_CurrentTime.IsPartialTick || !m_RunPartialTicks)
+                        networkTime.Flags |= NetworkTimeFlags.IsFinalPredictionTick;
+                }
                 if (!m_LastFullPredictionTick.IsValid || predictingTick.IsNewerThan(m_LastFullPredictionTick))
                 {
                     networkTime.Flags |= NetworkTimeFlags.IsFirstTimeFullyPredictingTick;
@@ -243,7 +292,7 @@ namespace Unity.Netcode
                 return true;
             }
 
-            if (m_TickIdx == m_NumAppliedPredictedTicks && m_CurrentTime.IsPartialTick)
+            if (m_TickIdx == m_NumAppliedPredictedTicks && m_CurrentTime.IsPartialTick && m_RunPartialTicks)
             {
 #if UNITY_EDITOR || NETCODE_DEBUG
                 if(networkTime.IsFinalPredictionTick)
@@ -261,6 +310,12 @@ namespace Unity.Netcode
                 ++m_TickIdx;
                 networkTime.PredictedTickIndex++;
                 return true;
+            }
+            if (m_CurrentTime.IsPartialTick)
+            {
+                // FullTicksOnly: the trailing partial tick is skipped, the last full tick carried IsFinalPredictionTick. Put the frame's own tick back.
+                networkTime.ServerTick = m_CurrentTime.ServerTick;
+                networkTime.ServerTickFraction = m_CurrentTime.ServerTickFraction;
             }
 #if UNITY_EDITOR || NETCODE_DEBUG
             if (!networkTime.IsFinalPredictionTick)

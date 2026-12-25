@@ -42,8 +42,7 @@ namespace GoF2Remake.Tests
         static List<object> Table(string code) =>
             (List<object>)DataUiTestKit.ParseJson(DataUiTestKit.ReadAsset($"Assets/Localization/text_{code}.json"));
 
-        static int englishCount = -1;
-        static int EnglishCount => englishCount >= 0 ? englishCount : englishCount = Table("en").Count;
+        static int EnglishCount => Table("en").Count;
 
         [Test]
         public void TheTablesAreTheFourteenLanguages()
@@ -141,38 +140,33 @@ namespace GoF2Remake.Tests
             string root = DataUiTestKit.FullPath("Assets/Scripts");
             string tests = Path.Combine(root, "Tests") + Path.DirectorySeparatorChar;
             foreach (var f in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
-                if (!Path.GetFullPath(f).StartsWith(tests)) sb.Append(File.ReadAllText(f)).Append('\n');
+            {
+                if (Path.GetFullPath(f).StartsWith(tests)) continue;
+                // Preserve strings containing // (URLs) while removing line and block comments.
+                var code = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(f),
+                    @"(@""(?:""""|[^""])*""|""(?:\\.|[^""\\\n])*"")|//[^\n]*|(?s:/\*.*?\*/)", m => m.Groups[1].Success ? m.Value : " ");
+                sb.Append(code).Append('\n');
+            }
             return sources = sb.ToString();
         }
 
-        static List<string> builtPrefixes, builtSuffixes;
-
-        /// <summary>The literal starts ("mbKind" + kind) and ends (key + "Desc") the code joins keys from: the Mod Builder
-        /// names its race, slot-type, room and part texts by a prefix and the name.</summary>
-        static void BuiltKeyParts(out List<string> prefixes, out List<string> suffixes)
+        // Dynamic key families used by the builder, crew and bounty dialogue. Other concatenations
+        // in the source (file names, UI element IDs) cannot establish that a translation is used.
+        static readonly string[] BuiltPrefixes =
         {
-            if (builtPrefixes == null)
-            {
-                string src = Sources();
-                builtPrefixes = System.Text.RegularExpressions.Regex.Matches(src, "\"([A-Za-z_]{3,})\"\\s*\\+")
-                    .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
-                builtSuffixes = System.Text.RegularExpressions.Regex.Matches(src, "\\+\\s*\"([A-Z][A-Za-z]{2,})\"")
-                    .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
-            }
-            prefixes = builtPrefixes;
-            suffixes = builtSuffixes;
-        }
+            "mbFxMode_", "mbItemType", "mbKind", "mbKitStat_", "mbModRaceRel", "mbPart_", "mbRoom",
+            "mbShape_", "mbSound_", "mbStart_", "mbTex_", "mbType", "race", "crew_", "huntCrime", "huntTaunt", "wanted"
+        };
 
         [TestCaseSource(nameof(ExtraFiles))]
         public void ExtraTableHasNoKeyTheCodeDoesNotUse(string file)
         {
-            // As of 2026-10-14 every table carries 7 stale keys (exportSavesHelp, exportSavesHelpFolder, importSavesHelp,
-            // importSavesHelpFolder, modsTitle, mpGuest, resupplyAmmoFull).
             string src = Sources();
-            BuiltKeyParts(out var prefixes, out var suffixes);
-            var unused = Extra(file).Keys.Where(k => src.IndexOf("\"" + k + "\"", System.StringComparison.Ordinal) < 0
-                                                   && !prefixes.Any(p => k.Length > p.Length && k.StartsWith(p, System.StringComparison.Ordinal))
-                                                   && !suffixes.Any(s => k.Length > s.Length && k.EndsWith(s, System.StringComparison.Ordinal)))
+            bool Literal(string key) => src.IndexOf("\"" + key + "\"", System.StringComparison.Ordinal) >= 0;
+            bool Derived(string key, string suffix) => key.EndsWith(suffix, System.StringComparison.Ordinal)
+                && Literal(key.Substring(0, key.Length - suffix.Length));
+            var unused = Extra(file).Keys.Where(k => !Literal(k) && !Derived(k, "Help") && !Derived(k, "Desc")
+                && !BuiltPrefixes.Any(p => k.Length > p.Length && k.StartsWith(p, System.StringComparison.Ordinal)))
                                      .OrderBy(k => k).ToList();
             Assert.IsEmpty(unused, $"{file}: keys no code asks for");
         }

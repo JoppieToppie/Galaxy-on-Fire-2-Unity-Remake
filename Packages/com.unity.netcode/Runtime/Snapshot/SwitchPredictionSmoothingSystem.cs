@@ -13,7 +13,7 @@ namespace Unity.Netcode
     /// A struct that is temporarily added to a ghosts entity when it switching between predicted / interpolated mode.
     /// Added by <see cref="GhostPredictionSwitchingSystem"/> while processing the <see cref="GhostPredictionSwitchingQueues"/>.
     /// </summary>
-#pragma warning disable 0618 // Write groups are obsolete; will be removed in Entities 7.0
+#pragma warning disable 0618 // Write groups are obsolete. They will be removed in a future release.
     [WriteGroup(typeof(LocalToWorld))]
 #pragma warning restore 0618
     [MovedFrom(true, "Unity.NetCode")]
@@ -63,6 +63,7 @@ namespace Unity.Netcode
         ComponentTypeHandle<PostTransformMatrix> m_PostTransformMatrixType;
         ComponentTypeHandle<SwitchPredictionSmoothing> m_SwitchPredictionSmoothingHandle;
         ComponentTypeHandle<LocalToWorld> m_LocalToWorldHandle;
+        ComponentTypeHandle<NetcodeFullTickSmoothLocalToWorld> m_FullTickSmoothingHandle;
 
         /// <inheritdoc/>
         [BurstCompile]
@@ -84,6 +85,7 @@ namespace Unity.Netcode
             m_PostTransformMatrixType = state.GetComponentTypeHandle<PostTransformMatrix>(true);
             m_SwitchPredictionSmoothingHandle = state.GetComponentTypeHandle<SwitchPredictionSmoothing>();
             m_LocalToWorldHandle = state.GetComponentTypeHandle<LocalToWorld>();
+            m_FullTickSmoothingHandle = state.GetComponentTypeHandle<NetcodeFullTickSmoothLocalToWorld>(true);
         }
 
         /// <inheritdoc/>
@@ -98,6 +100,7 @@ namespace Unity.Netcode
             m_PostTransformMatrixType.Update(ref state);
             m_SwitchPredictionSmoothingHandle.Update(ref state);
             m_LocalToWorldHandle.Update(ref state);
+            m_FullTickSmoothingHandle.Update(ref state);
 
             state.Dependency = new SwitchPredictionSmoothingJob
             {
@@ -106,6 +109,7 @@ namespace Unity.Netcode
                 PostTransformMatrixType = m_PostTransformMatrixType,
                 SwitchPredictionSmoothingType = m_SwitchPredictionSmoothingHandle,
                 LocalToWorldType = m_LocalToWorldHandle,
+                FullTickSmoothingType = m_FullTickSmoothingHandle,
                 DeltaTime = deltaTime,
                 AppliedVersion = SystemAPI.GetSingleton<GhostUpdateVersion>().LastSystemVersion,
                 CommandBuffer = commandBuffer.AsParallelWriter(),
@@ -120,6 +124,7 @@ namespace Unity.Netcode
             [ReadOnly] public ComponentTypeHandle<PostTransformMatrix> PostTransformMatrixType;
             public ComponentTypeHandle<SwitchPredictionSmoothing> SwitchPredictionSmoothingType;
             public ComponentTypeHandle<LocalToWorld> LocalToWorldType;
+            [ReadOnly] public ComponentTypeHandle<NetcodeFullTickSmoothLocalToWorld> FullTickSmoothingType;
             public float DeltaTime;
             public uint AppliedVersion;
             public EntityCommandBuffer.ParallelWriter CommandBuffer;
@@ -136,19 +141,23 @@ namespace Unity.Netcode
                 NativeArray<SwitchPredictionSmoothing> switchPredictionSmoothings = chunk.GetNativeArray(ref SwitchPredictionSmoothingType);
                 NativeArray<LocalToWorld> localToWorlds = chunk.GetNativeArray(ref LocalToWorldType);
                 NativeArray<Entity> chunkEntities = chunk.GetNativeArray(EntityType);
+                // This transition is a decaying offset applied on top of whatever the ghost's base visual is. Normally that's LocalTransform, but predicted ghosts
+                // interpolated by FullTickSmoothingSystem (OrderFirst in this group, so it already ran) display their interpolated LocalToWorld instead,
+                // and LocalToWorldSystem never touches those. Building on it keeps the handover seamless in both directions.
+                var baseIsFullTickSmoothed = chunk.Has(ref FullTickSmoothingType);
 
                 for (int i = 0, count = chunk.Count; i < count; ++i)
                 {
-                    var currentPosition = transforms[i].Position;
-                    var currentRotation = transforms[i].Rotation;
+                    var currentPosition = baseIsFullTickSmoothed ? localToWorlds[i].Position : transforms[i].Position;
+                    var currentRotation = baseIsFullTickSmoothed ? localToWorlds[i].Rotation : transforms[i].Rotation;
 
                     var smoothing = switchPredictionSmoothings[i];
                     if (smoothing.SkipVersion != AppliedVersion)
                     {
                         if (smoothing.CurrentFactor == 0)
                         {
-                            smoothing.InitialPosition = transforms[i].Position - smoothing.InitialPosition;
-                            smoothing.InitialRotation = math.mul(math.inverse(smoothing.InitialRotation), transforms[i].Rotation);
+                            smoothing.InitialPosition = currentPosition - smoothing.InitialPosition;
+                            smoothing.InitialRotation = math.mul(math.inverse(smoothing.InitialRotation), currentRotation);
                         }
 
                         smoothing.CurrentFactor = math.saturate(smoothing.CurrentFactor + DeltaTime / smoothing.Duration);

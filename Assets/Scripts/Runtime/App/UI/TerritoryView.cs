@@ -85,6 +85,11 @@ namespace GoF2Remake.UI
 
         void AskToll(int station)
         {
+            if (NetFactionsClient.RetryStation == station)
+            {
+                NetFactionsClient.RetryStation = -1;
+                tollAsked = false;
+            }
             if (tollAsked || !level.LaunchCameraOver || level.Traffic == null || NetPlayer.Local == null) return;
             int toll = NetFactionsClient.TollAmount;   // a percentage toll: its share of the credits now
             string tag = NetPlayer.Local.FactionTag;
@@ -95,7 +100,7 @@ namespace GoF2Remake.UI
                 "This station belongs to [{0}] {1}. Pay {2} to pass in peace? Refuse, and its fighters attack you."), owner, name, ItemInfo.Credits(toll));
             level.Traffic.Ask(text, Localization.Get(134), Localization.Get(135), () =>
             {
-                if (!NetFactionsClient.PayToll(station))
+                if (!NetFactionsClient.PayToll(station, toll) && Session.Credits < toll)
                     level.Traffic.Ask(Localization.Get(203).Replace("#C", ItemInfo.Credits(toll - Session.Credits)), null, null, null, null);
             }, null);
         }

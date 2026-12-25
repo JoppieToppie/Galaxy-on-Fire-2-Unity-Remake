@@ -14,11 +14,13 @@ namespace GoF2Remake.UI
 {
     public partial class FlightHud
     {
-        /// <summary>Globals::mouseCursorActivated: with the option on, the keyboard and mouse in use and the ship flyable, the
-        /// cursor is captured and the mouse steers (ShipController.mouseSteering); a ring marks the mouse crosshair
-        /// (PlayerEgo+0x94, the centre + the offset), the normal crosshair keeps showing the aim (+0xa0).</summary>
         /// <summary>A line on the HUD's message plate (single player's event notices, EventHost).</summary>
-        public void ShowMessage(string text) => miningView?.ShowMessage(text);
+        public bool ShowMessage(string text) => miningView != null && miningView.ShowMessage(text);
+        /// <summary>Globals::mouseCursorActivated: with the option on, the keyboard and mouse in use and the ship flyable, the
+        /// cursor is captured and the mouse steers (ShipController.mouseSteering). In Original flight the mouse carries the
+        /// crosshair (PlayerEgo+0x94, the centre + the offset; UpdateCrosshair) and the dot marks the nose, where the guns
+        /// fire (+0xa0, which the original never draws); in Free flight too, but its guns follow the crosshair (EVERSPACE 2);
+        /// in Chorus flight the dot is the virtual joystick's.</summary>
         void UpdateMouseSteering()
         {
             if (ship == null || level == null) return;
@@ -64,15 +66,30 @@ namespace GoF2Remake.UI
                 safeArea.Add(mouseReticle);
             }
             if (mouseReticle == null) return;
+            mouseReticle.EnableInClassList("mouse-reticle--nose", ship.MouseCrosshairActive);
             UpdateStickRing(on && ship.Model.FreeFlight, ship.MouseOffset.magnitude / Mathf.Max(1f, Screen.height * ShipController.StickRadius));
+            if (ship.MouseCrosshairActive) return;   // the dot is the nose's (UpdateNoseDot)
             // Only once the mouse steers away from the centre (beyond ~4 % of the half screen height and the dead zone).
             bool show = on && !ship.MouseInDeadzone && ship.MouseOffset.magnitude > Screen.height * 0.02f;
             mouseReticle.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             if (!show || root.panel == null) return;
             var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) + ship.MouseOffset;
-            var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(centre.x, Screen.height - centre.y));
+            PlaceMouseReticle(RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(centre.x, Screen.height - centre.y)));
+        }
+        void PlaceMouseReticle(Vector2 p)
+        {
             var parent = mouseReticle.parent.worldBound;
             mouseReticle.style.translate = new Translate(p.x - parent.x, p.y - parent.y);
+        }
+        /// <summary>Remake: while the mouse carries the crosshair a dot shows where the ship points, once the
+        /// two are apart (~2 % of the screen height); the original draws only the crosshair.</summary>
+        void UpdateNoseDot(Camera cam, bool on, Vector3 nose, Vector3 aim)
+        {
+            if (!on || mouseReticle == null || mouseReticle.panel == null) return;
+            Vector3 n = cam.WorldToScreenPoint(nose), a = cam.WorldToScreenPoint(aim);
+            bool show = n.z > 0f && ((Vector2)(n - a)).magnitude > Screen.height * 0.02f;
+            mouseReticle.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (show) PlaceMouseReticle(RuntimePanelUtils.CameraTransformWorldToPanel(mouseReticle.panel, nose, cam));
         }
         /// <summary>Free flight's mouse: a faint circle round the centre, the virtual joystick's reach
         /// (ShipController.StickRadius); it fades in as the aim dot nears it ('reach': the dot's offset of the radius, from
@@ -107,6 +124,67 @@ namespace GoF2Remake.UI
             stickRing.style.height = 2f * r;
             stickRing.style.borderTopLeftRadius = stickRing.style.borderTopRightRadius =
                 stickRing.style.borderBottomLeftRadius = stickRing.style.borderBottomRightRadius = r;
+        }
+        /// <summary>View aim (FlightStyles.ViewAim, ShipController.ViewAimActive): a light blue circle fixed in the middle of
+        /// the screen (the user's choice): the camera looks along the aim (ChaseCamera.PlaceViewAim, the
+        /// turret view's follow, the cockpit), so the middle is where the mouse points; the ship's (or the turret's) crosshair
+        /// comes to it.</summary>
+        void UpdateViewAim()
+        {
+            if (viewAimRing != null && viewAimRing.parent == null) viewAimRing = null;   // a UI reload rebuilt the tree
+            if (viewAimRing == null && crosshair != null && crosshair.parent != null)
+            {
+                viewAimRing = new VisualElement { pickingMode = PickingMode.Ignore };
+                viewAimRing.AddToClassList("view-aim");
+                viewAimRing.AddToClassList("mouse-aim-reticle");
+                var inner = new VisualElement { pickingMode = PickingMode.Ignore };
+                inner.AddToClassList("view-aim__inner");
+                viewAimRing.Add(inner);
+                crosshair.parent.Insert(crosshair.parent.IndexOf(crosshair), viewAimRing);
+            }
+            if (viewAimRing == null) return;
+            bool on = ship != null && ship.ViewAimActive && (ship.MouseAimActive || ship.ViewAimStyle)
+                && (nav == null || !nav.Autopilot) && viewAimRing.panel != null;
+            viewAimRing.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            viewAimRing.EnableInClassList("reticle-high-contrast", Settings.ReticleHighContrast);
+            // Reticle colour: the stylesheet's (and its high-contrast class's) for the default, else the picked one.
+            var ringColor = Settings.ReticleColor == 0 ? new StyleColor(StyleKeyword.Null)
+                : new StyleColor(Vr.VrAimReticle.ReticleColor(Settings.ReticleColor, Settings.ReticleHighContrast));
+            viewAimRing.style.borderTopColor = ringColor; viewAimRing.style.borderBottomColor = ringColor;
+            viewAimRing.style.borderLeftColor = ringColor; viewAimRing.style.borderRightColor = ringColor;
+            var innerRing = viewAimRing.Q<VisualElement>(className: "view-aim__inner");
+            if (innerRing != null)
+            {
+                var c = Vr.VrAimReticle.ReticleColor(Settings.ReticleColor, Settings.ReticleHighContrast);
+                innerRing.style.backgroundColor = Settings.ReticleColor == 0 ? new StyleColor(StyleKeyword.Null) : new StyleColor(new Color(c.r, c.g, c.b, 0.35f));
+            }
+            float scale = Settings.ReticleSizePercent * 0.01f;
+            viewAimRing.style.width = 96f * scale;
+            viewAimRing.style.height = 96f * scale;
+            viewAimRing.style.marginLeft = -48f * scale;
+            viewAimRing.style.marginTop = -48f * scale;
+            if (!on) return;
+            // The middle of the screen, where the camera looks along the aim; ES2's free-flight camera follows the ship's
+            // nose instead (ChaseCamera.Es2Mode), so there the aimed point is projected: the one the nose and the guns turn
+            // to (a point 100 m from the ship along the aim sat a few degrees under it).
+            var cam = Camera.main;
+            var chase = cam != null ? cam.GetComponent<ChaseCamera>() : null;
+            // The panel's y runs down the screen: projected without the flip the reticle went down as the aim went up.
+            var p = RuntimePanelUtils.ScreenToPanel(viewAimRing.panel, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+            if (chase != null && chase.Es2Mode)
+            {
+                var aimed = ship.ViewAimPoint(cam, ChaseCamera.AimOrigin(ship.transform));
+                if (cam.WorldToScreenPoint(aimed).z > 0f) p = RuntimePanelUtils.CameraTransformWorldToPanel(viewAimRing.panel, aimed, cam);
+            }
+            var parent = viewAimRing.parent.worldBound;
+            viewAimRing.style.left = p.x - parent.x;   // unchanged values cost no layout
+            viewAimRing.style.top = p.y - parent.y;
+            // Mouse aim locks what the reticle is on, so the lock ring goes there (UpdateCrosshair put it on the nose).
+            if (ship.MouseAimActive && lockRingElement != null && lockRingElement.parent != null)
+            {
+                var ring = lockRingElement.parent.worldBound;
+                lockRingElement.style.translate = new Translate(p.x - ring.x, p.y - ring.y);
+            }
         }
         /// <summary>Layout::drawFade: the campaign level's full-screen fade.</summary>
         void UpdateFade()
@@ -196,7 +274,7 @@ namespace GoF2Remake.UI
         {
             if (nav == null) return;
             if (nav.MenuOpen) CloseAutopilotMenu();
-            else if (nav.CanOpenActions && nav.MenuEntries(true).Count > 0) OpenAutopilotMenu(true);
+            else if (nav.CanOpenActions && HasActionsEntries) OpenAutopilotMenu(true);
         }
     }
 }

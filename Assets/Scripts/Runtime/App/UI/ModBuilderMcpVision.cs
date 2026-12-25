@@ -239,7 +239,7 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>Answers with a screenshot once the camera has settled ('clean': the panels hidden for it), or with text.</summary>
-        static void Answer(Call c, bool capture, bool clean, string text, JObject extra = null)
+        static void Answer(Call c, bool capture, bool clean, string text, JObject extra = null, int maxWidth = 1280)
         {
             if (!capture) { if (extra != null) { extra["done"] = text; c.Json(extra, text); } else c.Text(text); return; }
             int frame = Time.frameCount;
@@ -247,19 +247,23 @@ namespace GoF2Remake.UI
             {
                 var screen = ModBuilderScreen.Open;
                 if (clean) screen?.ExternalCleanView(true);
+                void RestorePanels()
+                {
+                    if (clean && screen != null && screen.Alive) screen.ExternalCleanView(false);
+                }
                 // The panels' opacity eases over the screens' USS transitions: a moment for them to be gone.
                 int f2 = Time.frameCount;
                 float t2 = Time.realtimeSinceStartup;
                 c.Wait(() => Time.frameCount > f2 + 1 && (!clean || Time.realtimeSinceStartup - t2 > 0.45f), () =>
                 {
                     var pump = ModBuilderMcpPump.Instance;
-                    if (pump == null) { screen?.ExternalCleanView(false); c.Fail("Not ready."); return; }
-                    pump.Capture(1280, (png, w, h) =>
+                    if (pump == null) { RestorePanels(); c.Fail("Not ready."); return; }
+                    pump.Capture(maxWidth, (png, w, h) =>
                     {
-                        if (clean && screen != null && screen.Alive) screen.ExternalCleanView(false);
+                        RestorePanels();
                         c.Image(png, text + (extra != null ? "\n" + extra.ToString(Newtonsoft.Json.Formatting.None) : ""));
                     });
-                });
+                }, onTimeout: RestorePanels);
             });
         }
 
@@ -371,12 +375,29 @@ namespace GoF2Remake.UI
             holder.SetActive(false);
             var load = ModGltf.Load(ModManager.BuilderProject, bytes, new GLTFast.UninterruptedDeferAgent());
             System.Threading.Tasks.Task<bool> place = null;
+            bool released = false;
+            async void ReleaseModel()
+            {
+                if (released) return;
+                released = true;
+                try
+                {
+                    await load;
+                    if (place != null) await place;
+                }
+                catch (Exception) { /* a failed load still owns the holder */ }
+                finally
+                {
+                    Object.Destroy(holder);
+                    if (load.IsCompletedSuccessfully) load.Result?.Dispose();
+                }
+            }
             c.Wait(() =>
             {
                 if (!load.IsCompleted) return false;
                 if (place == null)
                 {
-                    if (load.IsFaulted || load.Result == null) return true;
+                    if (!load.IsCompletedSuccessfully || load.Result == null) return true;
                     place = ModGltf.InstantiateMain(load.Result, holder.transform);
                 }
                 return place.IsCompleted;
@@ -384,16 +405,12 @@ namespace GoF2Remake.UI
             {
                 try
                 {
-                    if (load.IsFaulted || load.Result == null || place == null || place.IsFaulted || !place.Result) { c.Fail("The .glb couldn't be read: " + (load.Exception?.InnerException?.Message ?? "not a usable glTF")); return; }
+                    if (!load.IsCompletedSuccessfully || load.Result == null || place == null || !place.IsCompletedSuccessfully || !place.Result) { c.Fail("The .glb couldn't be read: " + (load.Exception?.InnerException?.Message ?? "not a usable glTF")); return; }
                     holder.SetActive(true);
                     Draw(holder, true);
                 }
-                finally
-                {
-                    Object.Destroy(holder);
-                    if (load.IsCompletedSuccessfully) load.Result?.Dispose();
-                }
-            });
+                finally { ReleaseModel(); }
+            }, onTimeout: ReleaseModel);
         }
 
         // ---- textures ---------------------------------------------------------------------------------------------
@@ -599,7 +616,8 @@ namespace GoF2Remake.UI
             if (screen == null) { c.Fail(why); return; }
             string err = screen.ExternalHardpoint(a, out var done);
             if (err != null) { c.Fail(err); return; }
-            if (((string)a["op"] ?? "list") != "list") screen.ExternalSaveNow();
+            if (((string)a["op"] ?? "list") != "list" && !screen.ExternalSaveNow())
+            { c.Fail("Changed in the builder but not saved yet. The save will be retried."); return; }
             c.Json(done, $"hardpoint {(string)a["op"] ?? "list"}");
         }
 
@@ -617,8 +635,14 @@ namespace GoF2Remake.UI
             if (screen == null) { c.Fail(why); return; }
             string err = screen.ExternalTestFly();
             if (err != null) { c.Fail(err); return; }
-            c.Wait(() => ModBuilder.TestFlying && SceneManager.GetActiveScene().name == "Space" && SceneManager.GetActiveScene().isLoaded,
-                   () => { int f = Time.frameCount; c.Wait(() => Time.frameCount > f + 30, () => c.Json(Status(), "test flight")); });
+            string Rejection() => (screen as ModBuilderView)?.LaunchError;
+            c.Wait(() => Rejection() != null || ModBuilder.TestFlying && SceneManager.GetActiveScene().name == "Space" && SceneManager.GetActiveScene().isLoaded,
+                   () =>
+                   {
+                       if (Rejection() is string error) { c.Fail(error); return; }
+                       int f = Time.frameCount;
+                       c.Wait(() => Time.frameCount > f + 30, () => c.Json(Status(), "test flight"));
+                   });
         }
 
         static void EndTestFly(JObject a, Call c)
@@ -662,7 +686,8 @@ namespace GoF2Remake.UI
             if (screen == null) { c.Fail(why); return; }
             string err = op(screen, out var done);
             if (err != null) { c.Fail(err); return; }
-            if (((string)a["op"] ?? "list") != "list") screen.ExternalSaveNow();
+            if (((string)a["op"] ?? "list") != "list" && !screen.ExternalSaveNow())
+            { c.Fail("Changed in the builder but not saved yet. The save will be retried."); return; }
             c.Json(done, $"{label} {(string)a["op"] ?? "list"}");
         }
 
@@ -673,7 +698,7 @@ namespace GoF2Remake.UI
             string err = screen.ExternalRoomMarker(a, out var done);
             if (err != null) { c.Fail(err); return; }
             if (((string)a["op"] ?? "list") == "list") { c.Json(done, "room markers"); return; }
-            screen.ExternalSaveNow();
+            if (!screen.ExternalSaveNow()) { c.Fail("Changed in the builder but not saved yet. The save will be retried."); return; }
             // The room is rebuilt with the marker (a scene reload): answered once it is back.
             int f = Time.frameCount;
             c.Wait(() => Time.frameCount > f + 3 && ModBuilderScreen.Open != null && ModBuilderScreen.Open.Alive && !ModBuilderScreen.Open.ReloadBusy,
@@ -712,18 +737,21 @@ namespace GoF2Remake.UI
             if (!Playing(c)) return;
             float seconds = Mathf.Clamp(Num(a, "seconds", 0.15f), 0.05f, 30f);
             var done = new List<string>();
+            var holds = new List<Action>();
             foreach (var t in (a["actions"] as JArray) ?? new JArray())
             {
-                string err = McpInput.HoldAction((string)t, seconds);
+                string err = McpInput.ResolveAction((string)t, seconds, out var hold);
+                if (err == null) holds.Add(hold);
                 if (err != null) { c.Fail(err); return; }
                 done.Add((string)t);
             }
             foreach (var t in (a["keys"] as JArray) ?? new JArray())
             {
                 if (!McpInput.TryKey((string)t, out var key)) { c.Fail($"No key \"{t}\" (names like enter, escape, space, f, 1, upArrow, f12)."); return; }
-                McpInput.HoldKey(key, seconds);
+                holds.Add(() => McpInput.HoldKey(key, seconds));
                 done.Add((string)t);
             }
+            foreach (var start in holds) start();
             if (done.Count == 0) { c.Fail("Give 'actions' or 'keys'."); return; }
             AfterInput(c, a, Mathf.Clamp(Num(a, "wait", 0.6f), 0f, 20f), "pressed " + string.Join(" + ", done));
         }

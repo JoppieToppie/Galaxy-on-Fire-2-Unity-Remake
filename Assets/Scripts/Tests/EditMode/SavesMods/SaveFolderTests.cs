@@ -234,6 +234,7 @@ namespace GoF2Remake.Tests
         {
             readonly string dir;
             public int reads;
+            public bool rejectWrite;
             public CountingStore(string dir) { this.dir = dir; }
             public string Check() => Directory.Exists(dir) ? null : "gone";
             public Dictionary<string, SaveFolder.RemoteFile> List()
@@ -244,8 +245,27 @@ namespace GoF2Remake.Tests
                 return list;
             }
             public string Read(string name) { reads++; string p = Path.Combine(dir, name); return File.Exists(p) ? File.ReadAllText(p) : null; }
-            public void Write(string name, string text) => File.WriteAllText(Path.Combine(dir, name), text);
+            public void Write(string name, string text)
+            {
+                if (!rejectWrite) File.WriteAllText(Path.Combine(dir, name), text);
+            }
             public void Delete(string name) => File.Delete(Path.Combine(dir, name));
+        }
+
+        [Test]
+        public void UnconfirmedPushRetriesAgainstLastConfirmedBaseline()
+        {
+            var store = new CountingStore(folder);
+            SaveFolder.StoreOverride = _ => store;
+            Local(1, T0, "first");
+            SaveFolder.Choose(folder, "Synced", SaveFolder.Start.Merge);
+            Local(1, T0.AddHours(1), "second");
+            store.rejectWrite = true;
+            Assert.AreEqual(SaveFolder.Outcome.Unreachable, SaveFolder.Sync().outcome);
+            store.rejectWrite = false;
+            Assert.AreEqual(1, SaveFolder.Sync().pushed);
+            Assert.AreEqual("second", Marker(RemotePath(1)));
+            Assert.AreEqual("second", Marker(SaveGame.SlotPath(1)));
         }
 
         [Test]

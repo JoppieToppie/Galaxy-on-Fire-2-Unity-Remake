@@ -63,8 +63,19 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   `UiLayout.Revision` re-layout, `SafeArea` on GeometryChanged). Changes: a mobile screen under `UiLayout.PhoneMaxInches`
   (8.1", was 7.5") stays a phone, so the inner screen's 7.6" doesn't switch the UI to the desktop's size on unfolding
   (tablets, the iPad mini's 8.3" up, stay desktop); iOS defaults to 60 fps and the Medium preset, its upscaler MetalFX
-  Spatial (options.md "Graphics preset"). Not done: a thermal-state response (ProcessInfo.thermalState needs a native plugin), anything Duo-specific by
-  model (its identifier isn't known). Not run on the device or a simulator of it.
+  Spatial (options.md "Graphics preset"). Done here: `DuoPostureCore` reads division / occlusion regions in Unity pixels,
+  hinge status and angle, and thermal state; `DuoPosture.mm` is the thin bridge. `DuoPosture` has a no-region flat fallback
+  off iOS, and an Editor / Debug simulation (vertical or horizontal crease band plus camera notch) at `GoF2/Debug/iPhone Duo`.
+  `UiLayout.Revision` includes posture changes, and the HUD marks the horizontal layout for the tabletop split. Fold-aware
+  layout and Adapt to heat are iOS defaults (heat is also offered on Android). Thermal response uses quality, then a 60 fps
+  cap, then a lower preset, with hysteresis and a one-time HUD note; it never raises a player's lower cap.
+  **VERIFY on Xcode 27.3**: `UIViewReservedRegion` selector / option / enum spellings, `UIHingeInteraction` property,
+  status and angle spellings, and the thermal notification name are intentionally isolated in `DuoPostureCore.mm`.
+  The tiny `Native/DuoPostureProbe/build.sh` builds the same core without Unity. Mac checklist: first run `build.sh` on the
+  iPhone Duo simulator and fix every `VERIFY` spelling; then open the exported Xcode project in Xcode 27.3; run on the
+  iPhone Duo simulator in closed, open and half-open poses, then on a device if available. The simulator should show the
+  coloured reserved boxes and live hinge / thermal text. For incremental game exports use Unity's **Append** export and
+  keep Xcode's DerivedData directory.
 - **Android system bars** (#369, Android 12 / MIUI 13 after the 2026-11-20 update: the status bar over the pause button
   and the Mod Builder's tabs): `GoF2GameActivity` hides the system bars (API 30+ `WindowInsetsController`, transient by
   swipe; older: immersive sticky flags) in onCreate, onResume, on regaining focus, 0.3 s after the keyboard closes and

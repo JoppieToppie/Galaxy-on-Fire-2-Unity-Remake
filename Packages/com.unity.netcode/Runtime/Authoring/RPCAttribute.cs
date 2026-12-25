@@ -5,12 +5,7 @@ namespace Unity.Netcode
     /// <summary>
     /// Describes the direction an RPC is sent.
     /// </summary>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#else
-    internal
-#endif // NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    enum SendDirection
+    public enum SendDirection
     {
         /// <summary>
         /// Undefined SendDirection this should not be specified by users, its a guard so we can have a default and check users have specifed thier send direction explicitly.
@@ -32,17 +27,12 @@ namespace Unity.Netcode
     /// Add to a struct, static or ghost behaviour method to turn it into an RPC
     /// </summary>
     [AttributeUsage(AttributeTargets.Method)]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#else
-    internal
-#endif // NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        class RPCAttribute : Attribute
+    public class RPCAttribute : Attribute
     {
         private SendDirection _sendDirection;
 
         /// <summary>
-        /// <inheritdoc cref="RPCAttribute"/>
+        /// Marks a method as an RPC that can be sent in the given direction.
         /// </summary>
         /// <param name="sendDirection">The direction in which this remote is valid to send.</param>
         public RPCAttribute(SendDirection sendDirection = SendDirection.Undefined)
@@ -50,22 +40,17 @@ namespace Unity.Netcode
             this._sendDirection = sendDirection;
         }
     }
-    
+
     /// <summary>
     /// Add to a struct, static or ghost behaviour method to turn it into an RPC
     /// </summary>
     [AttributeUsage(AttributeTargets.Struct)]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#else
-    internal
-#endif // NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-        class CustomMessageAttribute : Attribute
+    public class CustomMessageAttribute : Attribute
     {
         private SendDirection _sendDirection;
 
         /// <summary>
-        /// <inheritdoc cref="RPCAttribute"/>
+        /// Marks a struct as a custom message that can be sent in the given direction.
         /// </summary>
         /// <param name="sendDirection">The direction in which this remote is valid to send.</param>
         public CustomMessageAttribute(SendDirection sendDirection = SendDirection.Undefined)

@@ -47,6 +47,7 @@ namespace GoF2Remake.Multiplayer
         }
         static void Send(IPilot to, Order order, int a, int b, int c, IPilot by, string log, string text = null)
         {
+            if (order == Order.Music) EventRunner.NoteMusic(to.OwnerClientId, a != -1);
             EventHost.Send(to.OwnerClientId, order, a, b, c, text, NetCommands.IssuerName(by));
             Debug.Log($"Server: {NetCommands.IssuerName(by)} {log} ({to.DisplayName}, {to.OwnerClientId})");
         }
@@ -55,8 +56,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (!t.InSpace) return NotInSpace(t);
             if (t.Hull <= 0f) return string.Format(X("mpAdmAlreadyDead", "{0} is already destroyed."), t.DisplayName);
-            Send(t, Order.Kill, 0, 0, 0, by, "destroyed a ship");
-            EventHost.NoticeAll(string.Format(X("mpAdmKilledAll", "{0} was destroyed by {1}."), t.DisplayName, NetCommands.IssuerName(by)));
+            Send(t, Order.Kill, 0, 0, 0, by, "sent a kill order");
+            EventHost.NoticeAll(string.Format(X("mpAdmKillOrdered", "{1} sent a kill order for {0}."), t.DisplayName, NetCommands.IssuerName(by)));
             return "";
         });
         public static string Heal(string args, IPilot by) => ForTargets(args, by, false, (t, _) =>
@@ -224,7 +225,7 @@ namespace GoF2Remake.Multiplayer
                 var asm = FindAssembly(rest.Trim(), out string objectError);
                 if (asm == null) return ship == -2 ? error : objectError ?? error;
                 Send(t, Order.Object, 0, 0, 0, by, $"spawned object {asm.name}{(at != null ? " at " + at : "")}{(name != null ? " named " + name : "")}",
-                    (at != null ? asm.name + "@" + at : asm.name) + named);
+                    (at != null ? asm.name + "@" + at : asm.name) + (name != null ? NameSeparator + name : ""));
                 return string.Format(X("mpAdmObject", "Spawning {0} at {1}."), asm.name, t.DisplayName);
             }
             if (race < 0)
@@ -375,8 +376,8 @@ namespace GoF2Remake.Multiplayer
             {
                 string part = raw.Trim();
                 if (part.Length == 0) continue;
-                string digits = part.Replace("$", "").Replace(" ", "");
-                if (long.TryParse(digits, out long c) && c > 0) { credits = (int)Math.Min((long)MaxCredits, credits + c); continue; }
+                string digits = part.Replace("$", "").Trim();
+                if (long.TryParse(digits, out long c) && c > 0) { credits = (int)Math.Min((long)MaxCredits, credits + Math.Min(c, (long)MaxCredits)); continue; }
                 if (!ParseAmount(ref part, 1, MaxGive, out int amount)) { error = Usage("reward"); return false; }
                 int item = FindItem(part, out string why);
                 if (item < 0) { error = why; return false; }
@@ -409,6 +410,16 @@ namespace GoF2Remake.Multiplayer
             spec = null;
             for (int colon = page.IndexOf(':'); colon > 0; colon = page.IndexOf(':', colon + 1))
             {
+                // A colon right before a word is a mod character key's ("frontier_systems:vega"): the mod id alone mustn't
+                // be taken as a speaker (ResolveSpeaker's underscore alias fallback would) when the whole key names one.
+                if (colon + 1 < page.Length && !char.IsWhiteSpace(page[colon + 1]))
+                {
+                    int next = page.IndexOf(':', colon + 1);
+                    string key = next > 0 ? page.Substring(0, next).Trim() : "";
+                    int asAt = key.IndexOf(" as ", StringComparison.OrdinalIgnoreCase);
+                    if (asAt > 0) key = key.Substring(0, asAt).Trim();
+                    if (key.Length > 0 && Modding.ModCharacters.Find(key) != null) continue;
+                }
                 spec = ResolveSpeaker(page.Substring(0, colon).Trim(), faces);
                 if (spec != null) return colon;
             }
@@ -430,13 +441,26 @@ namespace GoF2Remake.Multiplayer
             var character = baseName.Contains(":") ? Modding.ModCharacters.Find(baseName) : null;
             if (character != null) return SpeakerSpec.OfCharacter(character, rename, '\u001f');
             int speaker = FindSpeaker(baseName);
-            if (speaker >= 0) return speaker + "\u001f" + rename + "\u001f";
+            if (speaker >= 0)
+            {
+                // Some late story names have no portrait. Keep the name but use a deterministic fallback face.
+                if (StoryTable.PortraitLayers(speaker).Count > 0) return speaker + "\u001f" + rename + "\u001f";
+                string fallbackName = rename.Length > 0 ? rename : StoryTable.SpeakerName(speaker);
+                string fallback = GeneratedSpeaker(baseName, fallbackName, 0, true);
+                faces[who.ToLowerInvariant()] = fallback;
+                return fallback;
+            }
             character = Modding.ModCharacters.Find(baseName);
             if (character != null) return SpeakerSpec.OfCharacter(character, rename, '\u001f');
             if (faces.TryGetValue(who.ToLowerInvariant(), out string known)) return known;
+            int aliasColon = who.IndexOf(": ", StringComparison.Ordinal);
+            if (aliasColon > 0 && RaceWord(who.Substring(aliasColon + 2).Split(' ')[0]) >= 0)
+                return ResolveSpeaker(who.Substring(aliasColon + 2).Replace(" female ", " male "), faces);
             var words = new List<string>(who.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
             int race = RaceWord(words[0]);
-            if (race < 0) return null;
+            // Base event speaker aliases such as "ace_hunters" are stable content keys, not chat race words.
+            // Give those authored aliases the same deterministic fallback face as a named generated speaker.
+            if (race < 0) return who.Contains("_") ? GeneratedSpeaker(who, who, 0, true) : null;
             words.RemoveAt(0);
             bool male = true;
             if (words.Count > 0 && (words[0].Equals("female", StringComparison.OrdinalIgnoreCase) || words[0].Equals("male", StringComparison.OrdinalIgnoreCase)))
@@ -447,10 +471,35 @@ namespace GoF2Remake.Multiplayer
             string name = NetChat.Clean(string.Join(" ", words)).Replace("\u001f", " ");
             if (name.Length == 0) name = Localization.Get(406 + race);
             // Remake (contacts, 2026-11-30): a named speaker has one face everywhere (seeded by the words that name them).
-            string spec = "-1\u001f" + name + "\u001f" + string.Join(",", Career.MakeFace(new System.Random(Contacts.StableHash(who)), race, male));
+            string spec = GeneratedSpeaker(who, name, race, male);
             faces[who.ToLowerInvariant()] = spec;
             return spec;
         }
+
+        /// <summary>A valid portrait for an event speaker. Pirates, Void and Specters are factions, not portrait bodies.</summary>
+        static string GeneratedSpeaker(string seed, string name, int race, bool male)
+        {
+            int portraitRace = Flight.Standing.Look(race);
+            if (portraitRace < 0 || portraitRace > 3) portraitRace = 0;
+            return "-1\u001f" + name + "\u001f" + string.Join(",", Career.MakeFace(new System.Random(Contacts.StableHash(seed)), portraitRace, male));
+        }
+        internal static bool TryTimerSeconds(string first, out int seconds)
+        {
+            seconds = 0;
+            int colon = first.IndexOf(':');
+            long total;
+            if (colon > 0)
+            {
+                if (!int.TryParse(first.Substring(0, colon), out int minutes) || minutes < 0 ||
+                    !int.TryParse(first.Substring(colon + 1), out int remainder) || remainder < 0 || remainder >= 60) return false;
+                total = (long)minutes * 60 + remainder;
+            }
+            else if (!long.TryParse(first, out total)) return false;
+            if (total <= 0) return false;
+            seconds = (int)Math.Min(total, 24 * 3600);
+            return true;
+        }
+
         /// <summary>A story speaker by name (whole, or the one it starts, any case); -1 = none.</summary>
         static int FindSpeaker(string name)
         {
@@ -480,12 +529,7 @@ namespace GoF2Remake.Multiplayer
                 Send(t, Order.Timer, -1, 0, 0, by, "stopped the timer", "");
                 return "";
             }
-            int seconds;
-            int colon = first.IndexOf(':');
-            if (colon > 0 && int.TryParse(first.Substring(0, colon), out int m) && int.TryParse(first.Substring(colon + 1), out int sec)) seconds = m * 60 + sec;
-            else if (!int.TryParse(first, out seconds)) return Usage("timer");
-            if (seconds <= 0) return Usage("timer");
-            seconds = Mathf.Min(seconds, 24 * 3600);
+            if (!TryTimerSeconds(first, out int seconds)) return Usage("timer");
             Send(t, Order.Timer, seconds, 0, 0, by, $"timer {seconds} s \"{label}\"", label);
             return "";
         });
@@ -548,8 +592,7 @@ namespace GoF2Remake.Multiplayer
                 else if (w == "khador") flags |= EventRules.Khador;   // remake: the Khador Drive only
                 else if (w != "off") return Usage("restrict");
             }
-            Send(t, Order.Rules, flags, 0, 0, by, $"travel restricted ({flags})");
-            if (flags != 0) EventRunner.NoteRulesSet();
+            Send(t, Order.Rules, EventRunner.SetRules(t.OwnerClientId, flags), 0, 0, by, $"travel restricted ({flags})");
             return "";
         });
         /// <summary>/flightstyle [players] &lt;free | chorus | original | player&gt;: the flight style their games fly with (Events.EventFlight,
@@ -557,7 +600,7 @@ namespace GoF2Remake.Multiplayer
         public static string FlightStyle(string args, IPilot by) => ForTargets(args, by, true, (t, rest) =>
         {
             if (!Modding.ModFlight.TryParseStyle(rest, out int style) || string.IsNullOrWhiteSpace(rest)) return Usage("flightstyle");
-            Send(t, Order.Flight, style, 0, 0, by, $"flight style {(style < 0 ? "player" : style == FlightStyles.Free ? "free" : style == FlightStyles.Chorus ? "chorus" : "original")}");
+            Send(t, Order.Flight, style, 0, 0, by, $"flight style {(style < 0 ? "player" : style == FlightStyles.Free ? "free" : style == FlightStyles.Chorus ? "chorus" : style == FlightStyles.ViewAim ? "viewaim" : "original")}");
             if (style >= 0) EventRunner.NoteFlightSet();
             return "";
         });
@@ -622,7 +665,7 @@ namespace GoF2Remake.Multiplayer
             if (!NetTeleport.ParseStation(rest, out int station, out string after)) return Usage("waypoint");
             var c = after.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (c.Length != 3) return Usage("waypoint");
-            foreach (var w in c) if (!float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) || Mathf.Abs(v) > 1e7f) return Usage("waypoint");
+            foreach (var w in c) if (!float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) || !NetGuard.Finite(v) || Mathf.Abs(v) > 1e7f) return Usage("waypoint");
             Send(t, Order.Waypoint, station, 0, 0, by, "waypoint", station.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ", c));
             EventRunner.NoteWaypointSet();
             return "";
@@ -689,11 +732,9 @@ namespace GoF2Remake.Multiplayer
             if (!ParseOrbit(rest, out int station, out string after)) return false;
             var w = new List<string>(after.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
             var at = WormholeDefaultAt;
-            if (w.Count >= 3 && float.TryParse(w[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float x)
-                && float.TryParse(w[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float y)
-                && float.TryParse(w[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float z))
+            if (w.Count >= 3 && EventWormhole.Num(w[0], out float x)
+                && EventWormhole.Num(w[1], out float y) && EventWormhole.Num(w[2], out float z))
             {
-                if (Mathf.Abs(x) > 1e7f || Mathf.Abs(y) > 1e7f || Mathf.Abs(z) > 1e7f) return false;
                 at = new Vector3(x, y, z);
                 w.RemoveRange(0, 3);
             }
@@ -703,7 +744,7 @@ namespace GoF2Remake.Multiplayer
             int f = w.FindLastIndex(s => s.Equals("for", StringComparison.OrdinalIgnoreCase));
             if (f >= 0)
             {
-                if (f != w.Count - 2 || !float.TryParse(w[f + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) || seconds < 0f || seconds > 86400f) return false;
+                if (f != w.Count - 2 || !float.TryParse(w[f + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) || !float.IsFinite(seconds) || seconds < 0f || seconds > 86400f) return false;
                 w.RemoveRange(f, 2);
             }
             if (!ParseOrbit(string.Join(" ", w), out int to, out string left) || left.Length > 0) return false;
@@ -818,7 +859,9 @@ namespace GoF2Remake.Multiplayer
             if (t == by) return X("mpCmdNotYourself", "Not on yourself.");
             if (NetCommands.IsHostPlayer(t) || (NetCommands.IsAdmin(t) && by != null && !NetCommands.IsHostPlayer(by)))
                 return string.Format(X("mpAdmCantMute", "{0} can't be muted."), t.DisplayName);
-            float minutes = float.TryParse(rest.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float m) && m > 0f ? m : 0f;
+            float minutes = 0f;
+            if (!string.IsNullOrWhiteSpace(rest) && (!float.TryParse(rest.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out minutes)
+                || minutes <= 0f || !NetGuard.Finite(Time.unscaledTime + minutes * 60f))) return Usage("mute");
             muted[t.OwnerClientId] = minutes > 0f ? Time.unscaledTime + minutes * 60f : float.PositiveInfinity;
             IsMuted(t.OwnerClientId, out string text);
             EventHost.NoticeTo(t, text);

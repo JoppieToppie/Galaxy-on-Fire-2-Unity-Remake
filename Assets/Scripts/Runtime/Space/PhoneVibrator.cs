@@ -89,19 +89,21 @@ namespace GoF2Remake.Flight
 #endif
         }
 
-        /// <summary>A one-shot vibration of 'ms' at 'amplitude' (0..1, the intensity option already applied).</summary>
-        public static void Pulse(float ms, float amplitude)
+        public static float EffectiveMs(float ms, float amplitude, bool control)
+        {
+            if (ms <= 0f || amplitude <= 0.02f || (!control && amplitude < FixedMotorMinimum)) return 0f;
+            if (!control) ms *= Mathf.Lerp(0.35f, 1f, amplitude);
+            return Mathf.Max(MinimumMs, Mathf.Floor(ms));
+        }
+
+        /// <summary>The duration sent to the phone, or zero if skipped.</summary>
+        public static float Pulse(float ms, float amplitude)
         {
             amplitude = Mathf.Clamp01(amplitude);
-            if (ms <= 0f || amplitude <= 0.02f || !Supported) return;
+            if (!Supported) return 0f;
+            ms = EffectiveMs(ms, amplitude, amplitudeControl);
             float now = Time.unscaledTime;
-            if (now < busyUntil && amplitude < busyAmplitude) return;   // a stronger one is still running
-            if (!amplitudeControl)
-            {
-                if (amplitude < FixedMotorMinimum) return;
-                ms *= Mathf.Lerp(0.35f, 1f, amplitude);   // full-strength motor: a shorter buzz feels weaker
-            }
-            ms = Mathf.Max(MinimumMs, ms);
+            if (ms <= 0f || (now < busyUntil && amplitude < busyAmplitude)) return 0f;
             busyUntil = now + ms / 1000f;
             busyAmplitude = amplitude;
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -121,10 +123,12 @@ namespace GoF2Remake.Flight
             {
                 supported = false;   // don't try again every frame
                 Debug.LogWarning("PhoneVibrator: vibrate failed (" + e.Message + ")");
+                return 0f;
             }
 #elif UNITY_IOS && !UNITY_EDITOR
             GoF2Haptics_Pulse(ms / 1000f, amplitude);
 #endif
+            return ms;
         }
 
         /// <summary>Stops the vibration running (pause, focus lost, quitting).</summary>

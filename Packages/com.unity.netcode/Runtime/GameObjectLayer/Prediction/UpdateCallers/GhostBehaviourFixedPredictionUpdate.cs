@@ -15,7 +15,7 @@ namespace Unity.Netcode
     {
         protected override void InitQueryForGhosts()
         {
-            var builder = new EntityQueryBuilder(Allocator.Temp).WithAll<PredictedGhost, GhostGameObjectLink, GhostBehaviour.GhostBehaviourTracking, GhostRigidbodyData>();
+            var builder = new EntityQueryBuilder(Allocator.Temp).WithAll<PredictedGhost, GhostGameObjectLink, GhostBehaviour.GhostBehaviourTracking, GhostBehaviour.GhostBehaviourHasUpdate>();
             if (this.World.IsClient())
                 //Server can use a faster query (no checks for simulate)
                 builder = builder.WithAll<Simulate>();
@@ -29,7 +29,7 @@ namespace Unity.Netcode
 
         protected override void RunMethodOnBehaviour(GhostBehaviour behaviour, float deltaTime)
         {
-            behaviour.PredictionPhysicsUpdate(new PredictionPhysicsUpdateContext{FixedDeltaTime = deltaTime});
+            behaviour.PredictionPhysicsUpdate(new PredictionPhysicsUpdateContext{TickedDeltaTime = deltaTime});
         }
     }
 }

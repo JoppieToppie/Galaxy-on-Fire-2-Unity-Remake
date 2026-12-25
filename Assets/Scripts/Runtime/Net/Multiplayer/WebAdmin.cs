@@ -1,7 +1,7 @@
 // WebAdmin.cs
 // Remake-only: a small web page for running a dedicated server (DedicatedServer started with -web): the server's status,
 // the players (kick, bans, roles), the bans, the profiles, the factions, the settings, the console and the live log, in a
-// browser. One page (Resources/GoF2Server/WebAdmin.html: Tailwind CSS 4's browser build from jsDelivr, the rest inline)
+// browser. One page (Resources/GoF2Server/WebAdmin.html, all styles and scripts inline)
 // and a JSON API, served by a minimal HTTP/1.1 server on a TcpListener (works in the IL2CPP player; no HttpListener).
 //   -web [port]        on, default port DefaultPort (also -webport N)
 //   -webbind ADDRESS   what it listens on, default 127.0.0.1 (this machine only: an SSH tunnel or a reverse proxy reaches
@@ -39,10 +39,14 @@ namespace GoF2Remake.Multiplayer
     {
         public const int DefaultPort = 8080;
         const string Cookie = "gof2admin";
+        // Set -websecurecookie when the browser reaches this server over HTTPS through a reverse proxy.
+        static string CookieSecurity => Array.Exists(Environment.GetCommandLineArgs(),
+            a => string.Equals(a, "-websecurecookie", StringComparison.OrdinalIgnoreCase)) ? "; Secure" : "";
         const string PostHeader = "x-gof2-admin";
         const int MaxHeader = 16 * 1024, MaxBody = 32 * 1024, MaxConnections = 16, LogKeep = 1000;
         const float SessionSeconds = 12 * 3600f, IdleSeconds = 2 * 3600f, CodeSeconds = 300f;
-        const int MaxFailures = 5;
+        const int MaxFailures = 5, MaxQueuedJobs = 64, MaxSessions = 128, MaxFailureAddresses = 256;
+        static int queuedJobs, serverEpoch;
         const float BlockSeconds = 300f;
         const string CodeLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // no 0 / O, 1 / I
 
@@ -63,6 +67,9 @@ namespace GoF2Remake.Multiplayer
         {
             public Request request;
             public Response response;
+            public long deadline;
+            public int epoch;
+            public int state; // queued=0, executing=1, abandoned=2, finished=3
             public readonly ManualResetEventSlim done = new ManualResetEventSlim(false);
         }
 
@@ -124,6 +131,7 @@ namespace GoF2Remake.Multiplayer
         {
             Stop();
             while (jobs.TryDequeue(out _)) { }
+            queuedJobs = 0;
             sessions.Clear(); codes.Clear(); failures.Clear();
             lock (log) { log.Clear(); logSeq = 0; }
             page = null;
@@ -176,6 +184,7 @@ namespace GoF2Remake.Multiplayer
             Application.quitting += Stop;
             bind = address;
             port = listenPort;
+            Interlocked.Increment(ref serverEpoch);
             running = true;
             thread = new Thread(AcceptLoop) { IsBackground = true, Name = "Web admin" };
             thread.Start();
@@ -189,13 +198,20 @@ namespace GoF2Remake.Multiplayer
         {
             if (!running && listener == null) return;
             running = false;
+            Interlocked.Increment(ref serverEpoch);
             try { listener?.Stop(); } catch (Exception) { }
             listener = null;
             Application.logMessageReceivedThreaded -= OnLog;
-            while (jobs.TryDequeue(out var j)) j.done.Set();
+            while (jobs.TryDequeue(out var j)) { Interlocked.Decrement(ref queuedJobs); Interlocked.CompareExchange(ref j.state, 2, 0); j.done.Set(); }
         }
 
         // ---- the log ----------------------------------------------------------------------------------------
+
+        static string BoundedLog(string message)
+        {
+            string safe = NetModeration.Redact(message) ?? "";
+            return safe.Length > 8192 ? safe.Substring(0, 8192) : safe;
+        }
 
         static void OnLog(string message, string stackTrace, LogType type)
         {
@@ -204,7 +220,7 @@ namespace GoF2Remake.Multiplayer
             {
                 // The admin token never reaches the web log: NetModeration logs it at every start (and after a reconnect, once
                 // this handler is on), and /api/log is open to the Admin role, which could have read it and claimed master.
-                log.Add(new LogLine { seq = ++logSeq, time = DateTime.Now.ToString("HH:mm:ss"), kind = kind, text = NetModeration.Redact(message) });
+                log.Add(new LogLine { seq = ++logSeq, time = DateTime.Now.ToString("HH:mm:ss"), kind = kind, text = BoundedLog(message) });
                 if (log.Count > LogKeep) log.RemoveRange(0, log.Count - LogKeep);
             }
         }
@@ -224,9 +240,10 @@ namespace GoF2Remake.Multiplayer
                     try { client.Close(); } catch (Exception) { }
                     continue;
                 }
+                int epoch = serverEpoch;
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    try { Serve(client); }
+                    try { Serve(client, epoch); }
                     catch (Exception) { }
                     finally
                     {
@@ -237,7 +254,7 @@ namespace GoF2Remake.Multiplayer
             }
         }
 
-        static void Serve(TcpClient client)
+        static void Serve(TcpClient client, int epoch)
         {
             client.ReceiveTimeout = 5000;
             client.SendTimeout = 5000;
@@ -249,9 +266,20 @@ namespace GoF2Remake.Multiplayer
             else if (request.path == "/favicon.ico") response = new Response { status = 204, type = "text/plain" };
             else if (request.path.StartsWith("/api/"))
             {
-                var job = new Job { request = request };
-                jobs.Enqueue(job);
-                response = job.done.Wait(10000) && job.response != null ? job.response : Plain(503, "The server is busy.");
+                if (epoch != serverEpoch || !running) { Write(stream, Plain(503, "The server stopped.")); return; }
+                if (Interlocked.Increment(ref queuedJobs) > MaxQueuedJobs)
+                {
+                    Interlocked.Decrement(ref queuedJobs);
+                    response = Plain(503, "The server is busy.");
+                }
+                else
+                {
+                    var job = new Job { request = request, deadline = Environment.TickCount64 + 10000, epoch = epoch };
+                    jobs.Enqueue(job);
+                    bool done = job.done.Wait(10000);
+                    if (!done) Interlocked.CompareExchange(ref job.state, 2, 0);
+                    response = done && job.response != null ? job.response : Plain(503, "The server is busy.");
+                }
             }
             else response = Plain(404, "Not found");
             Write(stream, response);
@@ -260,11 +288,13 @@ namespace GoF2Remake.Multiplayer
         static Request Read(NetworkStream stream, TcpClient client)
         {
             // The head: up to the blank line (CR LF CR LF).
+            long deadline = Environment.TickCount64 + 5000;
             var head = new MemoryStream();
             uint last4 = 0;
             while (true)
             {
                 if (head.Length >= MaxHeader) return null;
+                if (!ReadTimeLeft(client, deadline)) return null;
                 int b = stream.ReadByte();
                 if (b < 0) return null;
                 head.WriteByte((byte)b);
@@ -281,7 +311,12 @@ namespace GoF2Remake.Multiplayer
             for (int i = 1; i < lines.Length; i++)
             {
                 int colon = lines[i].IndexOf(':');
-                if (colon > 0) r.headers[lines[i].Substring(0, colon).Trim()] = lines[i].Substring(colon + 1).Trim();
+                if (colon > 0)
+                {
+                    string key = lines[i].Substring(0, colon).Trim();
+                    if (r.headers.ContainsKey(key) || key.Equals("transfer-encoding", StringComparison.OrdinalIgnoreCase)) return null;
+                    r.headers[key] = lines[i].Substring(colon + 1).Trim();
+                }
             }
             r.ip = client.Client.RemoteEndPoint is IPEndPoint ep ? ep.Address.ToString() : "?";
             if (r.headers.TryGetValue("content-length", out string lengthText))
@@ -291,6 +326,7 @@ namespace GoF2Remake.Multiplayer
                 int got = 0;
                 while (got < length)
                 {
+                    if (!ReadTimeLeft(client, deadline)) return null;
                     int n = stream.Read(body, got, length - got);
                     if (n <= 0) return null;
                     got += n;
@@ -298,6 +334,14 @@ namespace GoF2Remake.Multiplayer
                 r.body = Encoding.UTF8.GetString(body);
             }
             return r;
+        }
+
+        static bool ReadTimeLeft(TcpClient client, long deadline)
+        {
+            long left = deadline - Environment.TickCount64;
+            if (left <= 0) return false;
+            client.ReceiveTimeout = (int)left;
+            return true;
         }
 
         static void Write(NetworkStream stream, Response r)
@@ -324,13 +368,12 @@ namespace GoF2Remake.Multiplayer
 
         static Response Plain(int status, string text) => new Response { status = status, type = "text/plain; charset=utf-8", body = text };
 
-        /// <summary>The page, with a fresh nonce for its own scripts (the Content-Security-Policy allows only those and the
-        /// Tailwind build).</summary>
+        /// <summary>The page, with a fresh nonce for its inline script.</summary>
         static Response Page()
         {
             string nonce = Convert.ToBase64String(RandomBytes(16));
             var r = new Response { type = "text/html; charset=utf-8", body = page.Replace("{{NONCE}}", nonce) };
-            r.headers.Add($"Content-Security-Policy: default-src 'none'; script-src 'nonce-{nonce}' https://cdn.jsdelivr.net; " +
+            r.headers.Add($"Content-Security-Policy: default-src 'none'; script-src 'nonce-{nonce}'; " +
                           "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
             return r;
         }
@@ -342,12 +385,18 @@ namespace GoF2Remake.Multiplayer
         {
             for (int n = 0; n < 32 && jobs.TryDequeue(out var job); n++)
             {
+                Interlocked.Decrement(ref queuedJobs);
+                if (job.epoch != serverEpoch || Environment.TickCount64 >= job.deadline || Interlocked.CompareExchange(ref job.state, 1, 0) != 0)
+                {
+                    job.response = Plain(503, "The request expired."); job.done.Set(); continue;
+                }
                 try { job.response = Handle(job.request); }
                 catch (Exception e)
                 {
                     Debug.LogError($"Server: web admin request {job.request.path} failed: {e.Message}");
                     job.response = Json(500, new Answer { text = "The server hit an error (see its log)." });
                 }
+                Interlocked.Exchange(ref job.state, 3);
                 job.done.Set();
             }
         }
@@ -362,10 +411,11 @@ namespace GoF2Remake.Multiplayer
                 case "/api/login": return r.method == "POST" ? Login(r) : Plain(405, "POST");
                 case "/api/logout":
                 {
+                    if (r.method != "POST") return Plain(405, "POST");
                     var old = SessionOf(r, false);
                     if (old != null) sessions.Remove(old.id);
                     var res = Json(200, new Answer { ok = true });
-                    res.headers.Add($"Set-Cookie: {Cookie}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+                    res.headers.Add($"Set-Cookie: {Cookie}=; Path=/; HttpOnly; SameSite=Strict{CookieSecurity}; Max-Age=0");
                     return res;
                 }
             }
@@ -403,6 +453,9 @@ namespace GoF2Remake.Multiplayer
 
         static Response Login(Request r)
         {
+            PruneLoginState();
+            if ((!failures.ContainsKey(r.ip) && failures.Count >= MaxFailureAddresses) || sessions.Count >= MaxSessions)
+                return Json(429, new Answer { text = "Too many login requests. Try again later." });
             if (failures.TryGetValue(r.ip, out var f) && f.count >= MaxFailures)
             {
                 if (Now < f.until) return Json(429, new Answer { text = $"Too many wrong tries: wait {Mathf.CeilToInt((f.until - Now) / 60f)} min." });
@@ -434,8 +487,19 @@ namespace GoF2Remake.Multiplayer
             int role = RoleOf(s);
             Debug.Log($"Server: {s.name} logged in to the web admin from {r.ip} ({RoleName(role)}).");
             var res = Json(200, new Answer { ok = true, name = s.name, role = role });
-            res.headers.Add($"Set-Cookie: {Cookie}={s.id}; Path=/; HttpOnly; SameSite=Strict; Max-Age={(int)SessionSeconds}");
+            res.headers.Add($"Set-Cookie: {Cookie}={s.id}; Path=/; HttpOnly; SameSite=Strict{CookieSecurity}; Max-Age={(int)SessionSeconds}");
             return res;
+        }
+
+        static void PruneLoginState()
+        {
+            var stale = new List<string>();
+            foreach (var pair in failures) if (Now >= pair.Value.until) stale.Add(pair.Key);
+            foreach (string key in stale) failures.Remove(key);
+            stale.Clear();
+            foreach (var pair in sessions)
+                if (Now - pair.Value.created >= SessionSeconds || Now - pair.Value.seen >= IdleSeconds || RoleOf(pair.Value) < NetModeration.Op) stale.Add(pair.Key);
+            foreach (string key in stale) sessions.Remove(key);
         }
 
         static Session SessionOf(Request r, bool touch)
@@ -530,8 +594,9 @@ namespace GoF2Remake.Multiplayer
             if (line.StartsWith("/")) line = line.Substring(1);
             if (line.Length == 0) return Json(400, new Answer { text = "Type a command." });
             if (line.Length > 500) return Json(400, new Answer { text = "That command is too long." });
-            string cmd = line.Split(' ')[0].ToLowerInvariant();
-            string shown = cmd == "set" && line.Split(' ').Length > 1 && line.Split(' ')[1].Equals("password", StringComparison.OrdinalIgnoreCase)
+            var words = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            string shown = words.Length >= 2 && words[0].Equals("set", StringComparison.OrdinalIgnoreCase) &&
+                words[1].Equals("password", StringComparison.OrdinalIgnoreCase)
                 ? "set password (hidden)" : line;
             Debug.Log($"Server: web admin {s.name} ({ip}): {shown}");
             string answer = role >= NetModeration.ServerConsole

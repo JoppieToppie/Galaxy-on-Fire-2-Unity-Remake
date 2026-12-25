@@ -128,21 +128,29 @@ namespace GoF2Remake.UI
         /// else its controller one. Null, or why not.</summary>
         public static string HoldAction(string id, float seconds)
         {
+            string error = ResolveAction(id, seconds, out var hold);
+            hold?.Invoke();
+            return error;
+        }
+
+        internal static string ResolveAction(string id, float seconds, out Action hold)
+        {
+            hold = null;
             var row = GameControls.Rows.FirstOrDefault(r => string.Equals(r.id, id, StringComparison.OrdinalIgnoreCase));
             if (row == null) return $"No action \"{id}\": {string.Join(", ", GameControls.Rows.Select(r => r.id))}.";
             if (row.partLabels != null) return $"\"{row.id}\" is a stick / axis: use steer.";
             foreach (var slot in new[] { BindSlot.Key1, BindSlot.Key2 })
                 foreach (var path in GameControls.Paths(row, slot))
-                    if (path.StartsWith("<Keyboard>/") && TryKey(path.Substring("<Keyboard>/".Length), out var k)) { HoldKey(k, seconds); return null; }
+                    if (path.StartsWith("<Keyboard>/") && TryKey(path.Substring("<Keyboard>/".Length), out var k)) { hold = () => HoldKey(k, seconds); return null; }
             foreach (var path in GameControls.Paths(row, BindSlot.Pad))
             {
                 string p = path.Replace("<Gamepad>/", "");
                 switch (p)
                 {
-                    case "rightTrigger": RightTrigger(seconds); return null;
-                    case "leftTrigger": LeftTrigger(seconds); return null;
+                    case "rightTrigger": hold = () => RightTrigger(seconds); return null;
+                    case "leftTrigger": hold = () => LeftTrigger(seconds); return null;
                 }
-                if (PadButton(p, out var b)) { HoldButton(b, seconds); return null; }
+                if (PadButton(p, out var b)) { hold = () => HoldButton(b, seconds); return null; }
             }
             return $"\"{row.id}\" has no key or button bound.";
         }

@@ -43,6 +43,8 @@ namespace GoF2Remake.Tests
             var rival = AcceptedRival();
             Freelance.Succeed(true);
             Assert.AreEqual(Agent.PlayerWon, rival.challengeResult);
+            CollectionAssert.Contains(Freelance.RivalLines(Agent.PlayerWon),
+                Localization.Extra("challengeRivalLost1", "Didn't think anyone could outshoot me out there. You earned every credit."));
             for (int i = 0; i < 20; i++) CollectionAssert.Contains(Freelance.RivalLines(Agent.PlayerWon), ChatText(rival));
         }
 
@@ -54,6 +56,8 @@ namespace GoF2Remake.Tests
             Freelance.Fail();
             Assert.AreEqual(Agent.RivalWon, rival.challengeResult);
             Assert.AreEqual(5000, Session.Credits, "the wager is still lost");
+            CollectionAssert.Contains(Freelance.RivalLines(Agent.RivalWon),
+                Localization.Extra("challengeRivalWon1", "Thanks for the credits. Come back when you've learned to aim."));
             for (int i = 0; i < 20; i++) CollectionAssert.Contains(Freelance.RivalLines(Agent.RivalWon), ChatText(rival));
         }
 

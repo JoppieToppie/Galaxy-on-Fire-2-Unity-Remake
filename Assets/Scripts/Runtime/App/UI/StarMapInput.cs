@@ -81,6 +81,7 @@ namespace GoF2Remake.UI
                     // Move the view like a drag of 1500 px/s (screen-right = camera toward game -X).
                     pan += new Vector2(-move.x, move.y) * DragScale * 1.5f * dtMs;
                     autoCentre = false;
+                    centred = -1;
                     vel = Vector2.zero;
                 }
                 if (left || right || up || down) SelectInDirection(left ? Vector2.left : right ? Vector2.right : up ? Vector2.down : Vector2.up);

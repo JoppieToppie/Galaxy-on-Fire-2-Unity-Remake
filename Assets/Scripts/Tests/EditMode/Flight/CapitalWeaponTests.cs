@@ -115,7 +115,7 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void AChargedGunFiresOnlyAfterItsChargeUp()
+        public void ChargeReadinessRequiresHoldingThroughChargeUp()
         {
             var gun = new Gun(Item(0, 1, 9, 10, 11, 50, Gun.ChargeMsAttr, 1000), Vector3.zero, false);
             Assert.IsFalse(gun.Charged);

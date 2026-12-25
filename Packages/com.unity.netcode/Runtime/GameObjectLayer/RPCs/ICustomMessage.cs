@@ -2,20 +2,26 @@ using Unity.Entities;
 
 namespace Unity.Netcode
 {
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#else
-    internal
-#endif // NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    readonly struct RPCInvokeID
+    /// <summary>
+    /// Identifies an RPC handle method so a received RPC can be routed to it.
+    /// </summary>
+    public readonly struct RPCInvokeID
     {
         readonly private ulong Value;
 
+        /// <summary>
+        /// Creates an invoke id from a raw value.
+        /// </summary>
+        /// <param name="value">The raw id value. Zero is not a valid id.</param>
         public RPCInvokeID(ulong value)
         {
             Value = value;
         }
 
+        /// <summary>
+        /// Checks whether this id has been assigned.
+        /// </summary>
+        /// <returns>True if the id is non-zero.</returns>
         public bool IsValid() { return Value != 0; }
 
         public override string ToString() { return Value.ToString(); }
@@ -32,13 +38,8 @@ namespace Unity.Netcode
     /// </summary>
     /// <remarks>
     /// Custom messages are backed by <see cref="IRpcCommand"/> and have all the same restrictions
-    /// </remarks>\
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#else
-    internal
-#endif // NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    interface ICustomMessage : IRpcCommand
+    /// </remarks>
+    public interface ICustomMessage : IRpcCommand
     {
     }
 }

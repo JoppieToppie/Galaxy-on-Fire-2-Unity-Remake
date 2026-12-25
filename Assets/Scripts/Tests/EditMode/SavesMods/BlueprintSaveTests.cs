@@ -7,6 +7,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using GoF2Remake.Data;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
 namespace GoF2Remake.Tests
@@ -16,8 +17,8 @@ namespace GoF2Remake.Tests
         [Test]
         public void NewGameRulesRoundTripAndStayIndependentOfPresets()
         {
-            var rules = SavedGameRules.CapitalShips |
-                SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete | SavedGameRules.Tutorials;
+            var rules = Settings.CaptureCampaignOptions(SavedGameRules.CapitalShips |
+                SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete | SavedGameRules.Tutorials);
             Session.GameRules = rules;
             Session.Difficulty = Session.DifficultyExtreme;
             Session.StackKaamoUpgrades = true;
@@ -56,6 +57,7 @@ namespace GoF2Remake.Tests
 
             Assert.IsTrue(SaveGame.TryReadCampaignRules(5, out var snapshot, out var rules));
             rules.Difficulty = Session.DifficultyHard;
+            var originalChoices = rules.Rules & Settings.CampaignOptionTags;
             rules.Rules = SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete;
             rules.UpgradeLimit = 1;
             rules.VipAvailable = false;
@@ -66,7 +68,7 @@ namespace GoF2Remake.Tests
 
             Assert.IsTrue(SaveGame.Load(5));
             Assert.AreEqual(Session.DifficultyHard, Session.Difficulty);
-            Assert.AreEqual(SavedGameRules.Tutorials | SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete, Session.GameRules);
+            Assert.AreEqual(SavedGameRules.Tutorials | SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete | originalChoices, Session.GameRules);
             Assert.AreEqual(1, Session.ModLevel(0));
             Assert.AreEqual(1, Session.ModLevel(Session.ShipMods, 0));
             Assert.AreEqual(3, Session.ShipMods.Count);
@@ -112,6 +114,35 @@ namespace GoF2Remake.Tests
             DataUiTestKit.ClearSettingsCache();
             Assert.IsTrue(SaveGame.Load(5));
             Assert.IsTrue(Session.StackKaamoUpgrades);
+            Assert.AreEqual(Settings.KaamoVipCard, Settings.KaamoVipMode);
+        }
+
+        [Test]
+        public void OldFormatSlotKeepsAutocompleteAndKaamoVipWhenProfileRulesChanged()
+        {
+            using var prefs = new DataUiTestKit.PrefsSnapshot();
+            Session.GameRules = SavedGameRules.BlueprintAutocomplete;
+            Session.KaamoState = 3;
+            Session.KaamoVip = true;
+            Settings.KaamoVipMode = Settings.KaamoVipCard;
+            Assert.IsTrue(SaveGame.Save(5));
+
+            var path = SaveGame.SlotPath(5);
+            var json = JObject.Parse(File.ReadAllText(path));
+            json.Remove("savedGameRules");
+            json.Remove("gameRules");
+            json.Remove("stackKaamoUpgrades");
+            json.Remove("kaamoUpgradeLimit");
+            json.Remove("kaamoVipRule");
+            File.WriteAllText(path, json.ToString());
+
+            UnityEngine.PlayerPrefs.SetFloat(DataUiTestKit.SettingsPrefix + "blueprintAutocomplete", 0);
+            UnityEngine.PlayerPrefs.SetFloat(DataUiTestKit.SettingsPrefix + "kaamoVip", Settings.KaamoVipOff);
+            DataUiTestKit.ClearSettingsCache();
+            Session.ResetNewGame();
+            Assert.IsTrue(SaveGame.Load(5));
+            Assert.IsTrue(Session.GameRules.HasAny(SavedGameRules.BlueprintAutocomplete));
+            Assert.IsTrue(Session.KaamoVip);
             Assert.AreEqual(Settings.KaamoVipCard, Settings.KaamoVipMode);
         }
 

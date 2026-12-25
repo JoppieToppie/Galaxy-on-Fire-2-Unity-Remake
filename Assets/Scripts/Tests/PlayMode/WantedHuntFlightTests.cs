@@ -64,6 +64,48 @@ namespace GoF2Remake.Tests
         }
 
         [UnityEngine.TestTools.UnityTest]
+        public IEnumerator PlayerProjectilesDamageATerranWantedShip()
+        {
+            FreePlayAt(QuietStation);
+            Settings.WantedRework = true;
+            var h = WantedHunt.Make(Database.Load(), 0);
+            h.race = 0; h.ship = 28; h.tier = 1; h.numWingmen = 0;
+            Session.HuntedCriminals.Add(h);
+            Session.ModWanted[h.key] = new WantedState { active = true, current = QuietStation,
+                lastSeen = QuietStation, travelsTo = QuietStation };
+            Session.LaunchedFromStation = true;
+            yield return Load("Space");
+            yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().LaunchCameraOver
+                && Find<SpaceLevel>().Traffic != null, 60f, "the wanted orbit");
+            var space = Find<SpaceLevel>();
+            Cheats.GodMode = true;
+            var ship = space.Traffic.Ships.Find(s => s.Spec.wantedIndex >= 0);
+            Assert.IsNotNull(ship);
+            Assert.AreEqual(h.key, space.Database.Wanted[ship.Spec.wantedIndex].key);
+            Assert.AreEqual(0, ship.Race);
+            // Keep the real target and projectile/hit rules; stop AI movement and other ships' damage.
+            foreach (var other in space.Traffic.Ships)
+                if (other != ship) other.gameObject.SetActive(false);
+            ship.enabled = false;
+            space.Player.enabled = false;
+            ship.transform.SetPositionAndRotation(space.Player.transform.position + space.Player.transform.forward * 300f,
+                space.Player.transform.rotation);
+            Physics.SyncTransforms();
+            Assert.IsTrue(space.Weapons.Guns.Any(g => !g.isSecondary && g.damage > 0f), "a damaging primary is mounted");
+            int playerDamage = 0;
+            ship.Target.Damaged += (_, damage, byNpc) => { if (!byNpc) playerDamage += damage; };
+            float before = ship.Hp.hull + ship.Hp.shield;
+            try
+            {
+                space.Weapons.SetPrimaryHeld(true);
+                yield return WaitFor(() => playerDamage > 0, 12f, "an actual player projectile hitting the wanted ship");
+                Assert.GreaterOrEqual(ship.Target.lastPlayerWeapon, 0, "WeaponSystem identified the hitting weapon");
+                Assert.Less(ship.Hp.hull + ship.Hp.shield, before, "the real hit reduces shield or hull");
+            }
+            finally { space.Weapons.SetPrimaryHeld(false); }
+        }
+
+        [UnityEngine.TestTools.UnityTest]
         public IEnumerator AReturningCriminalTalksFightsAndJumpsAway()
         {
             FreePlayAt(QuietStation);

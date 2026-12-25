@@ -10,6 +10,8 @@ namespace GoF2Remake.Data
 {
     public static partial class Settings
     {
+        public static bool FoldAwareLayout { get => GetBool("foldAwareLayout", !Application.isMobilePlatform || IosDefaults); set => SetBool("foldAwareLayout", value); }
+        public static bool AdaptToHeat { get => GetBool("adaptToHeat", IosDefaults); set => SetBool("adaptToHeat", value); }
         public static DisplayMode DisplayMode
         {
             get => (DisplayMode)Mathf.Clamp(Mathf.RoundToInt(Get("displayMode", 0f)), 0, (int)DisplayMode.Windowed);
@@ -192,12 +194,12 @@ namespace GoF2Remake.Data
         /// <summary>The sun's lens flare in flight (LensFlareView).</summary>
         public static bool LensFlare { get => GetBool("lensFlare", Default("lensFlare", 1f) > 0.5f); set => SetBool("lensFlare", value); }
         /// <summary>Remake: a mod sky's live shader where it has one (systems.json skybox "chorus": Chorus's sky drawn as its
-        /// game draws it, OrbitBuilder.SetChorusSky), else its baked panorama ("nebula"); from the next orbit. On from Medium up.
+        /// game draws it, OrbitBuilder.SetChorusSky), else its baked panorama ("nebula"); from the next orbit. On from Medium up except on Android (#404).
         /// Unset, it follows the detail distance (off at Low's), so a desktop player on Low still matches the Low preset.</summary>
         public static bool LiveSkies
         {
             // (unset: worked out on each read, not cached, as the detail distance can change after it)
-            get => defaultReads < 0 && PlayerPrefs.HasKey(Prefix + "liveSkies") ? GetBool("liveSkies", true) : Default("liveSkies", DetailDistance > 0 ? 1f : 0f) > 0.5f;
+            get => defaultReads < 0 && (PlayerPrefs.HasKey(Prefix + "liveSkies") || StagedNow && staged.ContainsKey("liveSkies")) ? GetBool("liveSkies", true) : Default("liveSkies", DetailDistance > 0 ? 1f : 0f) > 0.5f;
             set => SetBool("liveSkies", value);
         }
         /// <summary>Remake (2026-11-14, the user: "4 options. chorus enhanced on its own which is only a slight improvement whereas
@@ -253,6 +255,9 @@ namespace GoF2Remake.Data
             // iOS's Medium (its default): FXAA, one pass, for SMAA's three; MetalFX takes the edges on again as it upscales,
             // and the phones' screens are 430 - 460 ppi (2026-11-14, the user's "what can we do to improve performance for ios")
             if (key == "postAa" && preset == PresetMedium && IosDefaults) return PostAaFxaa;
+            // #404: the live sky costs ~677 ms on older Adreno 740 drivers, even on High. Use the baked sky on
+            // Android in every preset; the separate Live mod skies option remains available as an explicit choice.
+            if (key == "liveSkies" && AndroidDefaults) return 0f;
             return v;
         }
         /// <summary>The presets take MetalFX in FSR 1's place: iOS (IosDefaults, its tests' override too) and macOS players.</summary>
@@ -274,8 +279,20 @@ namespace GoF2Remake.Data
         public static bool IosDefaults => iosDefaultsOverride ?? Application.platform == RuntimePlatform.IPhonePlayer;
         public static void OverrideIosDefaults(bool? ios) { iosDefaultsOverride = ios; cache.Clear(); }
         /// <summary>A preset option's default: the Low preset's value on Android, Medium's on iOS, else 'other'.</summary>
-        static float Default(string key, float other) =>
-            AndroidDefaults ? PresetValue(PresetLow, key) : IosDefaults ? PresetValue(PresetMedium, key) : other;
+        static float Default(string key, float other)
+        {
+#if GOF2_STEAM_FRAME_VR
+            // The Steam Frame build: Android's Low preset (FSR 1 included), but at FrameRenderScale and with MSAA 4x (in VR the
+            // post anti-aliasing alone shimmers differently in each eye). Defaults only: the Graphics options change them.
+            if (key == "renderScale") return FrameRenderScale;
+            if (key == "msaa") return FrameMsaa;
+            if (key == "textureQuality") return 1f;
+#endif
+            return AndroidDefaults ? PresetValue(PresetLow, key) : IosDefaults ? PresetValue(PresetMedium, key) : other;
+        }
+        /// <summary>The Steam Frame build's default render scale (FSR 1 upscales it) and MSAA (SteamFrameRuntime).</summary>
+        public const float FrameRenderScale = 0.82f;
+        public const int FrameMsaa = 4;
         /// <summary>The chase camera's vertical field of view in degrees (at 16:9; the original's is OriginalFov).</summary>
         public static float FieldOfView { get => Get("fov", OriginalFov); set => Set("fov", Mathf.Clamp(value, 55f, 95f)); }
         /// <summary>Camera shake and rumble strength, 0..1 (hits, collisions, explosions, cutscenes): 1 = the original's (the

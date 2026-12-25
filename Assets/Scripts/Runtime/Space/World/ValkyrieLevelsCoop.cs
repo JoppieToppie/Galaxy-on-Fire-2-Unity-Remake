@@ -57,7 +57,7 @@ namespace GoF2Remake.World
             if (built == 80)
             {
                 if (followStep == 9) TickBurnB80(dtMs);
-                if (followStep >= 13 && followMs >= 2151f && battlestation != null && battlestation.activeSelf) battlestation.SetActive(false);
+                if ((followStep >= 14 || followStep == 13 && followMs >= 2151f) && battlestation != null && battlestation.activeSelf) battlestation.SetActive(false);
             }
             else if (built == 81 && followStep >= 1 && T >= BattlestationAppears81 && battlestation != null && !battlestation.activeSelf)
                 battlestation.SetActive(true);
@@ -80,7 +80,7 @@ namespace GoF2Remake.World
                         if (show) FireStationLaser80();
                         else if (level.Station != null) PartAnimation.HoldAllAtEnd(level.Station);   // blown apart already
                         break;
-                    case 9: HitBlast80(); break;
+                    case 9: HitBlast80(show); break;
                     case 10: if (stationLaser != null) stationLaser.SetActive(false); break;
                     case 12: if (show) JumpBlast80(); break;
                     case 13: if (show) JumpFx80(); break;

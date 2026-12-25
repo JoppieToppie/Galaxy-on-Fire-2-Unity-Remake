@@ -43,7 +43,7 @@ Shader "Hidden/GoF2/PhotoZoom"
             {
                 float2 at = uv + toCentre * ((i + jitter) / SAMPLES);
                 float ws = Weight(at);
-                sum += SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, at, 0).rgb * ws;
+                sum += SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_PointClamp, at, 0).rgb * ws;
                 total += ws;
             }
             return float4(lerp(scene.rgb, sum / total, w), scene.a);

@@ -52,7 +52,7 @@ namespace GoF2Remake.Multiplayer
         // The pilot's side: the gunners here, each mount's last aim
         static readonly HashSet<ulong> gunnersHere = new HashSet<ulong>();
         static readonly HashSet<ulong> gunnersNow = new HashSet<ulong>();
-        static readonly Dictionary<int, (Vector3 aim, bool fire, float at)> aims = new Dictionary<int, (Vector3, bool, float)>();
+        static readonly Dictionary<int, (ulong gunner, Vector3 aim, bool fire, float at)> aims = new Dictionary<int, (ulong, Vector3, bool, float)>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Clear();
@@ -180,7 +180,12 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>The pilot's game: a gunner's aim at the turret on 'mount', from the server.</summary>
-        internal static void OnAim(int mount, Vector3 direction, bool firing) => aims[mount] = (direction, firing, Time.unscaledTime);
+        internal static void OnAim(ulong gunner, int mount, Vector3 direction, bool firing)
+        {
+            var q = NetSquad.Find(gunner);
+            if (q == null || NetPlayer.Local == null || q.GunnerOf != NetPlayer.Local.OwnerClientId || q.GunnerTurret != mount) return;
+            aims[mount] = (gunner, direction, firing, Time.unscaledTime);
+        }
 
         /// <summary>NetPlayer (the owner, every frame): the seat on this game's side, as gunner and as pilot.</summary>
         public static void Tick(NetPlayer me, SpaceLevel level)
@@ -219,20 +224,25 @@ namespace GoF2Remake.Multiplayer
                 if (!gunnersNow.Contains(id)) NetChat.Notice(string.Format(X("mpGunnerGone", "{0} left your turret."), NetSquad.Find(id)?.DisplayName ?? "?"));
             foreach (ulong id in gunnersNow)
                 if (!gunnersHere.Contains(id)) NetChat.Notice(string.Format(X("mpGunnerJoined", "{0} mans your turret."), NetSquad.Find(id)?.DisplayName ?? "?"));
-            if (!gunnersHere.SetEquals(gunnersNow)) { gunnersHere.Clear(); gunnersHere.UnionWith(gunnersNow); }
+            gunnersHere.Clear(); gunnersHere.UnionWith(gunnersNow);
             if (gunnersHere.Count == 0) { aims.Clear(); return; }
             if (level == null || !me.InSpace) return;
             foreach (var t in level.Turrets)
             {
-                if (t == null || !MannedBy(me, t.MountIndex)) continue;
-                aims.TryGetValue(t.MountIndex, out var a);
+                if (t == null) continue;
+                int mount = t.MountIndex;
+                if (!MannedBy(me, mount, out ulong gunner)) { aims.Remove(mount); continue; }
+                if (aims.TryGetValue(mount, out var a) && a.gunner != gunner) { aims.Remove(mount); a = default; }
                 t.Gunner(a.aim, a.fire && Time.unscaledTime - a.at < StaleFireSeconds);   // lost packets don't hold the trigger down
             }
         }
 
-        static bool MannedBy(NetPlayer pilot, int mount)
+        static bool MannedBy(NetPlayer pilot, int mount, out ulong gunner)
         {
-            foreach (ulong id in gunnersHere) if (NetSquad.Find(id) is NetPlayer q && q.GunnerTurret == mount) return true;
+            foreach (ulong id in gunnersHere)
+                if (NetSquad.Find(id) is NetPlayer q && q.GunnerOf == pilot.OwnerClientId && q.GunnerTurret == mount)
+                { gunner = id; return true; }
+            gunner = None;
             return false;
         }
 
@@ -248,11 +258,11 @@ namespace GoF2Remake.Multiplayer
                 autoTravel = true;
                 try { Object.FindAnyObjectByType<StationLevel>()?.Launch(); } finally { autoTravel = false; }
             }
-            if (me.InSpace && pilot.InHangar && seatedIn != None && !docked && level != null)
+            if (me.InSpace && pilot.InHangar && !docked && level != null)
             {
                 docked = true;
                 launched = false;
-                Stand();
+                if (seatedIn != None) Stand();
                 autoTravel = true;   // past Aboard's no-docking rule
                 try { level.Dock(true); } finally { autoTravel = false; }   // the ship is inside the pilot's: into the hangar with them
             }
@@ -282,7 +292,7 @@ namespace GoF2Remake.Multiplayer
             view = null;
             hangs = false;
             var model = pilot.SeatModel;
-            var mounts = Database.Shared.MountsOf(pilot.ShipIndex, 2);
+            var mounts = Modding.ModShipKits.MountsShown(Database.Shared, pilot.ShipIndex, 2, pilot.ShownBuild);
             var items = pilot.TurretItems;
             if (mount >= 0 && mount < mounts.Count && mount < items.Length && model != null && Database.Shared.Item(items[mount]) is ItemData item
                 && WeaponFx.Load(item.index) is WeaponFx fx && fx.turretMounted != null && !mounts[mount].builtIn)

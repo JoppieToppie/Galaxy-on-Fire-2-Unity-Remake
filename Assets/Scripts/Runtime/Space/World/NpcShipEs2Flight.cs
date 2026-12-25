@@ -76,7 +76,8 @@ namespace GoF2Remake.World
                 v += (fwd * spd - v) * pull;
             }
             spd = v.magnitude;
-            if (spd > topS * 1.01f) v *= Mathf.Max(topS, spd - accel * Es2NpcFlight.BrakeShare * dt) / spd;
+            float brakeAccel = Es2NpcFlight.AccelPerS * Mathf.Max(top, speed * slow.SpeedFactor) * 1000f;
+            if (spd > topS * 1.01f) v *= Mathf.Max(topS, spd - brakeAccel * Es2NpcFlight.BrakeShare * dt) / spd;
             float cap = Mathf.Max(topS, v.magnitude);
             v += fwd * (accel * Es2NpcFlight.Ease(Vector3.Dot(v, fwd), topS) * dt);
             if (v.sqrMagnitude > cap * cap) v = v.normalized * cap;

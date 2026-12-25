@@ -127,6 +127,7 @@ namespace GoF2Remake.Flight
         // resolved later in the frame still reaches the handlers that were there when the gun was updated.
         Action<int, Target, Vector3> hit;
         Action<Target, int, int, Vector3> areaHit;
+        internal Bullet AreaShot { get; private set; }
         Action<Vector3> ignited;
         /// <summary>Raised when a bullet hits: (bullet index, target, hit point). Rockets on asteroids: the bullet lives on.</summary>
         public event Action<int, Target, Vector3> Hit { add { SettleBatch(); hit += value; } remove { SettleBatch(); hit -= value; } }
@@ -138,6 +139,16 @@ namespace GoF2Remake.Flight
         public event Action<Vector3> Ignited { add { SettleBatch(); ignited += value; } remove { SettleBatch(); ignited -= value; } }
         /// <summary>Modified: a shot stopped on the station's or jumpgate's hull there (its GunRig shows the impact).</summary>
         public event Action<Vector3> SceneryHit;
+
+        /// <summary>Bomb or mine detonation with its shot slot and centre. Used to check
+        /// proximity to exact player-built gate meshes, including EMP blasts.</summary>
+        public event Action<int, Vector3> BlastDetonation { add { SettleBatch(); blastDetonation += value; } remove { SettleBatch(); blastDetonation -= value; } }
+        Action<int, Vector3> blastDetonation;
+
+        /// <summary>Exact scenery hull hit: shot slot, hull owner and impact point (player-built gates).
+        /// Unlike a generic impact position, the hull identity cannot confuse a nearby station with a gate.</summary>
+        public event Action<int, HullBody, Vector3> SceneryImpact { add { SettleBatch(); sceneryImpact += value; } remove { SettleBatch(); sceneryImpact -= value; } }
+        Action<int, HullBody, Vector3> sceneryImpact;
         /// <summary>A shot's echo went off at this point (its damage is done; the explosion is for the view).</summary>
         public event Action<Vector3> Echoed;
         /// <summary>A shot left the gun (gun, bullet index; a cluster salvo: its first bullet). Multiplayer sends it to the
@@ -209,6 +220,10 @@ namespace GoF2Remake.Flight
         [System.NonSerialized] public float shieldFactor = 1f;
 
         public const int ShieldDamageAttr = 124, DisruptorShieldPercent = 200;
+
+        public const int BeamAimToleranceAttr = 97;
+
+        public const int ProjectileSpreadAttr = 98;
         public const int DamageTypeAttr = 190;   // (was 182: Core.Device.ElementalAttr's)
         /// <summary>Remake (the beta bra launchers Pulseflect / Retropulse, gone in 1.5.1, wiki "Glitches"): 203 seekNearest 1
         /// homes the shots on the ship nearest each one, friend or foe, instead of the lock (Exploding Bra, GoF2Base).</summary>
@@ -254,6 +269,8 @@ namespace GoF2Remake.Flight
         /// <summary>A wide beam's length with nothing aimed, and how far past its target it sweeps (176 beamReach, game units;
         /// default the beams' 30 000; Chorus's ProjectileRange).</summary>
         public readonly float beamReach = BeamRangeUnits;
+
+        public readonly bool hasCustomBeamReach;
         public readonly int heatShots;
         public readonly float heatCoolMs, overheatMs;
         float heat, overheatLeftMs;
@@ -299,7 +316,8 @@ namespace GoF2Remake.Flight
             vulnerableMs = Mathf.Max(0, item.Attr(VulnerableMsAttr));
             echo = GunEcho.From(item);
             beamRadius = isBeam ? Mathf.Max(0, item.Attr(BeamRadiusAttr)) : 0f;
-            if (beamRadius > 0f) beamReach = Mathf.Max(1, item.Attr(BeamReachAttr, (int)BeamRangeUnits));
+            hasCustomBeamReach = isBeam && item.HasAttr(BeamReachAttr);
+            if (hasCustomBeamReach) beamReach = Mathf.Max(1, item.Attr(BeamReachAttr, (int)BeamRangeUnits));
             heatShots = Mathf.Max(0, item.Attr(HeatShotsAttr));
             chargeMs = Mathf.Max(0, item.Attr(ChargeMsAttr));
             heatCoolMs = Mathf.Max(1, item.Attr(HeatCoolMsAttr, 10000));
@@ -334,7 +352,8 @@ namespace GoF2Remake.Flight
                 Kind.Sentry => 3,
                 _ => isBeam ? 1 : 20,
             };
-            spreadError = kind switch { Kind.AutoCannon or Kind.ScatterGun => 2f, Kind.Thermo => 20f, _ => 0f };
+            spreadError = item.HasAttr(ProjectileSpreadAttr) ? Mathf.Max(0, item.Attr(ProjectileSpreadAttr))
+                : kind switch { Kind.AutoCannon or Kind.ScatterGun => 2f, Kind.Thermo => 20f, _ => 0f };
             bullets = new Bullet[pool];
             for (int i = 0; i < pool; i++) bullets[i].timer = -1e9f;
             reloadAcc = reloadMs + 1f;   // ready at start
@@ -453,8 +472,9 @@ namespace GoF2Remake.Flight
                     b.velocity = Vector3.Normalize(cur + (desired - cur) * s) * speed;
                 }
                 bool fresh = b.age <= 0f;   // its first pass since it was fired
+                float moveMs = Mathf.Min(dtMs, b.timer - limit);
                 b.timer -= dtMs;
-                b.age += dtMs;
+                b.age += moveMs;
                 if (Coasts && b.timer <= limit) { Expired?.Invoke(i); continue; }   // Gun::update: a rocket ran out
                 if (kind == Kind.ShockBlast) { Ignite(targets); continue; }   // one instant blast at the ship
                 var from = b.position;   // the hull test sweeps this frame's path
@@ -463,17 +483,22 @@ namespace GoF2Remake.Flight
                 // beams couldn't hurt anything with a hull (the battlestation's turrets, capital ships, freighters). Its
                 // first pass sweeps the whole beam, from where it was fired.
                 if (isBeam && fresh) from = b.position - BeamDir * BeamLengthUnits * MetersPerUnit;
-                if (kind == Kind.Mine) b.position += b.velocity * dtMs * Mathf.Max(1f - b.age / MineStopMs, 0f);
-                else b.position += b.velocity * dtMs;
-                if (kind == Kind.ClusterMissile) Corkscrew(i, ref b, dtMs);
+                bool fixedBeam = isBeam && hasCustomBeamReach && beamRadius <= 0f;
+                if (fixedBeam && !fresh) continue;
+                if (kind == Kind.Mine) b.position += b.velocity * moveMs * Mathf.Max(1f - b.age / MineStopMs, 0f);
+                else if (!fixedBeam) b.position += b.velocity * moveMs;
+                if (kind == Kind.ClusterMissile) Corkscrew(i, ref b, moveMs);
                 if (IsBomb && b.timer < 1f) { Ignite(targets); continue; }   // end of life
                 // Remake: a homing missile that reaches its goal hits its target there. A salvo's spot on a big hull
                 // (CapitalShips.SpreadAim) is a random point in its hit boxes, which can be empty space beside the mesh: the
                 // missiles reached it, missed the hull and looped round it.
-                if (homing && targets != null && DistanceToSegment(goal, from, b.position) <= HullShotRadius && MayHit(homeOn, targets))
+                if (homing && targets != null && DistanceToSegment(goal, from, b.position) <= HullShotRadius && MayHit(homeOn, targets)
+                    && (!IsBomb || ArmedAt(b, goal))
+                    && (!HullCollision.Any || !BulletBatch.CastScenery(from, ClosestOnSegment(goal, from, b.position), HullShotRadius, out _, out _)))
                 {
+                    if (IsBomb) { b.position = goal; Ignite(targets); continue; }
                     b.timer = -1e9f;   // gone
-                    if (Strike(i, homeOn, goal)) Struck(goal);
+                    if (Strike(i, homeOn, goal)) Struck(i, goal);
                     continue;
                 }
                 if (targets == null) continue;
@@ -487,7 +512,7 @@ namespace GoF2Remake.Flight
         internal void TestShot(int i, ref Bullet b, IReadOnlyList<Target> targets, Vector3 from, bool fresh, float dtMs)
         {
             lastStruck = null;
-            if (kind == Kind.Mine) TestMine(i, ref b, targets, dtMs);
+            if (kind == Kind.Mine) TestMine(i, ref b, targets, Mathf.Max(0f, dtMs + Mathf.Min(0f, b.timer - FreeLimit)));
             else TestHits(i, ref b, targets, from);
             if (isBeam && fresh && b.timer > FreeLimit && (object)beamAim != null) AimedBeamHit(i, ref b, targets, from);
             if (isBeam && fresh && beamRadius > 0f) WideBeamHit(i, from, targets);

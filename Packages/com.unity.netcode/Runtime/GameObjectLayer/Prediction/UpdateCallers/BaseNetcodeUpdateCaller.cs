@@ -74,54 +74,50 @@ namespace Unity.Netcode
                 {
                     var ghost = ghostObjects[entityIndex] as GhostObject;
                     var behaviours = ghost.m_AllBehaviours;
-                    if(behaviours.Length == 0 || (behaviours.Length > 1 && !ghost.gameObject.activeInHierarchy))
+                    if (behaviours.Length > 1 && !ghost.gameObject.activeInHierarchy)
                         // if we have more than 1 behaviour, it's useful to early return if the GameObject is not active.
                         // if there's only one, then we'll check for active anyway lower in this logic, so we skip this cost here
                         continue;
-                    var ghostBehaviourTracking = behaviourInfos[entityIndex];
-                    if (ghostBehaviourTracking.AnyHasUpdate)
+                    var behaviourTypeInfos = behaviourInfos[entityIndex].allBehaviourTypeInfo;
+
+                    for (int behaviourIndex = 0; behaviourIndex < behaviours.Length; ++behaviourIndex)
                     {
-                        var behaviourTypeInfos = ghostBehaviourTracking.allBehaviourTypeInfo;
+                        GhostBehaviour behaviour = behaviours[behaviourIndex];
 
-                        for (int behaviourIndex = 0; behaviourIndex < behaviours.Length; ++behaviourIndex)
+                        // TODO-release@potentialOptim see if we can add a batched version of isActiveAndEnabled c++ side, like Object.IsActive(NativeArray<Object>)
+                        var ghostBehaviourTypeInfo = behaviourTypeInfos[behaviourIndex];
+                        // checking for if behaviour is null since it could be a valid use case to just destroy the monobehaviour, not the whole GO
+                        //TODO-next@domino after domino PRs: if we wait for didStart, how do we get a "init value that's on the predicted timeline". Should we add a "PredictedStart"?
+                        // See exploration https://docs.google.com/spreadsheets/d/1oGimfj4V6tiXPin1HNgqoqG1yr4uuyRFeOIy6Y0SpSs/edit?gid=0#gid=0
+                        /*
+                         Even if there's no Start in a given monobehaviour, if that predictionUpdate relies on setup that's in a Start on another GhostBehaviour, that Start won't happen until later and so we want to make sure the order is as expected.
+                         // alice.cs
+                         void Start()
+                         {
+                           int a = 123;
+                         }
+                         // bob.cs (with no Start)
+                         void PredictionUpdate()
+                         {
+                           if (alice.a == 0) throw; // this will throw if we don't check for ghost.didStart... but wouldn't if this was a normal Update()
+                         }
+                         // Table of truth for following hasStart and didStart logic
+                         // has | bhvr did | ghost did || doPrediction
+                         // 0        0             0         0
+                         // 0        0             1         1
+                         // 0        1             0         0 --> invalid
+                         // 0        1             1         1 --> invalid
+                         // 1        0             0         0
+                         // 1        0             1         0
+                         // 1        1             0         0 --> invalid, we don't support users disabling GhostObjects
+                         // 1        1             1         1
+                         */
+                        // important: ghost.didStart is used for GhostBehaviours with no Start method
+                        if (ghostBehaviourTypeInfo.AnyHasUpdate() && behaviour != null &&
+                            ((!ghostBehaviourTypeInfo.HasStart || behaviour.didStart) && ghost.didStart) &&
+                            behaviour.isActiveAndEnabled)
                         {
-                            GhostBehaviour behaviour = behaviours[behaviourIndex];
-
-                            // TODO-release@potentialOptim see if we can add a batched version of isActiveAndEnabled c++ side, like Object.IsActive(NativeArray<Object>)
-                            var ghostBehaviourTypeInfo = behaviourTypeInfos[behaviourIndex];
-                            // checking for if behaviour is null since it could be a valid use case to just destroy the monobehaviour, not the whole GO
-                            //TODO-next@domino after domino PRs: if we wait for didStart, how do we get a "init value that's on the predicted timeline". Should we add a "PredictedStart"?
-                            // See exploration https://docs.google.com/spreadsheets/d/1oGimfj4V6tiXPin1HNgqoqG1yr4uuyRFeOIy6Y0SpSs/edit?gid=0#gid=0
-                            /*
-                             Even if there's no Start in a given monobehaviour, if that predictionUpdate relies on setup that's in a Start on another GhostBehaviour, that Start won't happen until later and so we want to make sure the order is as expected.
-                             // alice.cs
-                             void Start()
-                             {
-                               int a = 123;
-                             }
-                             // bob.cs (with no Start)
-                             void PredictionUpdate()
-                             {
-                               if (alice.a == 0) throw; // this will throw if we don't check for ghost.didStart... but wouldn't if this was a normal Update()
-                             }
-                             // Table of truth for following hasStart and didStart logic
-                             // has | bhvr did | ghost did || doPrediction
-                             // 0        0             0         0
-                             // 0        0             1         1
-                             // 0        1             0         0 --> invalid
-                             // 0        1             1         1 --> invalid
-                             // 1        0             0         0
-                             // 1        0             1         0
-                             // 1        1             0         0 --> invalid, we don't support users disabling GhostObjects
-                             // 1        1             1         1
-                             */
-                            // important: ghost.didStart is used for GhostBehaviours with no Start method
-                            if (ghostBehaviourTypeInfo.AnyHasUpdate() && behaviour != null &&
-                                ((!ghostBehaviourTypeInfo.HasStart || behaviour.didStart) && ghost.didStart) &&
-                                behaviour.isActiveAndEnabled)
-                            {
-                                m_UpdateBuckets[ghostBehaviourTypeInfo.UpdateBucket].Add(new RunBehaviourInfo{ToRun = behaviour, Info = ghostBehaviourTypeInfo});
-                            }
+                            m_UpdateBuckets[ghostBehaviourTypeInfo.UpdateBucket].Add(new RunBehaviourInfo{ToRun = behaviour, Info = ghostBehaviourTypeInfo});
                         }
                     }
                 }

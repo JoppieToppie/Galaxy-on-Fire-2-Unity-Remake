@@ -33,6 +33,9 @@ namespace GoF2Remake.Modding
                 int flags = b[10];
                 int p = 13;
                 if (width <= 0 || height <= 0 || width > 8192 || height > 8192) { error = $"a GIF of {width} x {height} pixels"; return null; }
+                // Reserve space for the canvas, restore snapshot and frame indices.
+                maxFrames = Math.Min(maxFrames, (int)((512L << 20) / (4L * width * height)) - 3);
+                if (maxFrames < 1) { error = "a GIF too large to animate"; return null; }
                 var global = (flags & 0x80) != 0 ? Palette(b, ref p, 2 << (flags & 7)) : null;
                 var canvas = new Color32[width * height];   // top row first while drawing; clear = transparent
                 int delay = 100, transparent = -1, disposal = 0;
@@ -59,7 +62,9 @@ namespace GoF2Remake.Modding
                     p += 9;
                     var palette = (lf & 0x80) != 0 ? Palette(b, ref p, 2 << (lf & 7)) : global;
                     bool interlaced = (lf & 0x40) != 0;
-                    var indices = Lzw(b, ref p, fw * fh);
+                    if (fw == 0 || fh == 0 || fw > width || fh > height) { error = "invalid GIF frame dimensions"; break; }
+                    var indices = Lzw(b, ref p, fw * fh, out int written);
+                    if (written == 0) { error = "an empty GIF frame"; break; }
                     if (palette == null) { error = "a frame without colours"; break; }
                     Color32[] before = disposal == 3 ? (Color32[])canvas.Clone() : null;
                     for (int i = 0; i < fh; i++)
@@ -70,6 +75,7 @@ namespace GoF2Remake.Modding
                         {
                             int cx = fx + x;
                             if (cx >= width) continue;
+                            if (i * fw + x >= written) break;
                             int idx = indices[i * fw + x];
                             if (idx == transparent || idx >= palette.Length) continue;
                             canvas[y * width + cx] = palette[idx];
@@ -118,7 +124,7 @@ namespace GoF2Remake.Modding
         }
 
         /// <summary>A picture's LZW data (its minimum code size, then sub-blocks) as 'count' colour indices; p after it.</summary>
-        static byte[] Lzw(byte[] b, ref int p, int count)
+        static byte[] Lzw(byte[] b, ref int p, int count, out int written)
         {
             var output = new byte[count];
             int min = b[p++];
@@ -167,6 +173,7 @@ namespace GoF2Remake.Modding
                 while (top > 0 && outPos < count) output[outPos++] = stack[--top];
             }
             if (!ended) { p += left; SkipBlocks(b, ref p); }
+            written = outPos;
             return output;
         }
 

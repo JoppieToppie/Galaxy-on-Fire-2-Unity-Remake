@@ -25,7 +25,7 @@ namespace GoF2Remake.UI
             label.style.whiteSpace = WhiteSpace.NoWrap;
             label.style.unityTextAlign = TextAnchor.MiddleLeft;
             label.style.transitionDuration = new StyleList<TimeValue>(new System.Collections.Generic.List<TimeValue> { new TimeValue(0f) });
-            float ms = 0f, textW = 0f;
+            float ms = 0f, textW = 0f, measuredSize = -1f, lastTime = Time.unscaledTime;
             bool sliding = false;
             string measured = null;
 
@@ -34,17 +34,19 @@ namespace GoF2Remake.UI
             bool Measure()
             {
                 string t = label.text ?? "";
-                if (t == measured) return true;
+                float size = label.resolvedStyle.fontSize;
+                if (t == measured && measuredSize == size) return true;
                 float w = label.MeasureTextSize(t, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
                 if (float.IsNaN(w)) return false;
                 measured = t;
+                measuredSize = size;
                 textW = w;
                 ms = 0f;   // a new text starts sliding from its beginning
                 label.style.width = textW + 2f;
                 return true;
             }
 
-            void Tick()
+            void Tick(float elapsedMs)
             {
                 if (!Shown(clip)) { ms = 0f; if (sliding) label.style.left = 0f; return; }
                 float clipW = clip.layout.width;
@@ -53,7 +55,7 @@ namespace GoF2Remake.UI
                 sliding = over > 1f;
                 if (!sliding) { label.style.left = centre ? (clipW - textW - 2f) * 0.5f : 0f; ms = 0f; return; }
                 float travel = over / Speed * 1000f;
-                ms = (ms + TickMs) % (2f * (HoldMs + travel));
+                ms = (ms + elapsedMs) % (2f * (HoldMs + travel));
                 float t = ms, x;
                 if (t < HoldMs) x = 0f;
                 else if ((t -= HoldMs) < travel) x = t / travel;
@@ -62,8 +64,13 @@ namespace GoF2Remake.UI
                 label.style.left = -over * Mathf.SmoothStep(0f, 1f, x);
             }
 
-            label.schedule.Execute(Tick).Every(TickMs);
-            clip.RegisterCallback<GeometryChangedEvent>(_ => { measured = null; Tick(); });   // placed at once, not a tick later
+            label.schedule.Execute(() =>
+            {
+                float now = Time.unscaledTime;
+                Tick(Mathf.Clamp(now - lastTime, 0f, 0.25f) * 1000f);
+                lastTime = now;
+            }).Every(TickMs);
+            clip.RegisterCallback<GeometryChangedEvent>(_ => { measured = null; Tick(0f); });   // placed at once, not a tick later
         }
 
         static bool Shown(VisualElement e)

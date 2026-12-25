@@ -81,6 +81,11 @@ namespace GoF2Remake.Data
                 PlayStep(db, Index);
                 if (m != null && !m.IsEmpty) Session.Credits += Mathf.Max(0, m.reward);   // the success dialogue's reward
                 var next = PlaceAfter(m, place);
+                if (next.station >= 0)
+                {
+                    Session.StationIndex = next.station;
+                    if (Index == 66) Shop.ArriveInOrbit(db, next.station);   // Cornelius' grant needs the local stock
+                }
                 int n = Advance(db);
                 next = ExitTo(n, next) ?? next;
                 if (next.station == Session.VoidOrbit && next.from >= 0) Session.VoidReturnStation = next.from;   // Status+0x84
@@ -205,7 +210,7 @@ namespace GoF2Remake.Data
             if (n == 135) Ensure(19, 86);                               // IMT Extract 1.3
             if (n == 139)
             {
-                bool vossk = Session.ShipIndex == 42 || (Session.ShipIndex < Shop.ShipRace.Length && Shop.ShipRace[Session.ShipIndex] == 1);
+                bool vossk = Session.ShipIndex == 42 || Shop.RaceOfShip(Session.ShipIndex) == 1;
                 if (!vossk) Session.ShipIndex = 42;
                 Ensure(29, 190);                                        // Signature: Vossk
             }

@@ -43,9 +43,10 @@ namespace GoF2Remake.UI
         /// turntable's (ModStation::OnTouchBegin returns once the ticker took it).</summary>
         void HookTickerDrag()
         {
-            if (tickerHooked || tickerText == null) return;
-            tickerHooked = true;
-            var strip = tickerText.parent;
+            var strip = tickerText?.parent;
+            if (strip == null || tickerHookedStrip == strip) return;
+            tickerHookedStrip = strip;
+            tickerPointer = -1;
             strip.RegisterCallback<PointerDownEvent>(e =>
             {
                 if (tickerPointer >= 0 || !tickerReady || e.button != 0) return;
@@ -88,6 +89,7 @@ namespace GoF2Remake.UI
         /// (the original scrolled one text in from the right edge).</summary>
         void UpdateTicker()
         {
+            GoF2Remake.Multiplayer.NetStock.TickLocal();
             if (tickerText == null || root.ClassListContains("ticker-off")) return;
             float strip = tickerText.parent.resolvedStyle.width;
             if (float.IsNaN(strip) || strip <= 0f) return;
@@ -112,7 +114,7 @@ namespace GoF2Remake.UI
             bool wrapped = tickerX <= -tickerUnitWidth;
             WrapTicker();
             // Multiplayer: new news, or the items' ages ("5 min ago") a minute old: rebuilt as the copy wraps.
-            if (wrapped && (tickerNewsDirty || (GoF2Remake.Multiplayer.NetGame.Active && Time.unscaledTime - tickerBuiltAt > 60f)))
+            if (wrapped && (tickerNewsDirty || ((GoF2Remake.Multiplayer.NetGame.Active || GoF2Remake.Multiplayer.NetNews.LocalPublishingAllowed) && Time.unscaledTime - tickerBuiltAt > 60f)))
             {
                 SetupTicker(true);
                 return;
@@ -239,15 +241,18 @@ namespace GoF2Remake.UI
             }
             // Remake (the user's request 2026-11-29): the level and the XP to the next, and a notice when it goes up.
             // remake (Settings.ShowPlayerLevel): the line and the notice can be hidden; the level is still followed
-            bool show = Settings.ShowPlayerLevel;
-            string line = show ? PlayerLevel.Line() : "";
-            if (fundsLevel != null && line != shownLevel)
+            // The cargo plate gates launch and remains useful at every size; the level/XP line is optional and is
+            // removed from the compact station header before it can compete with the cargo text.
+            bool showHeader = Settings.ShowPlayerLevel && !root.ClassListContains("layout-compact");
+            string line = showHeader ? PlayerLevel.Line() : "";
+            var display = showHeader ? DisplayStyle.Flex : DisplayStyle.None;
+            if (fundsLevel != null && (line != shownLevel || fundsLevel.resolvedStyle.display != display))
             {
                 shownLevel = line;
                 fundsLevel.text = line;
-                fundsLevel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                fundsLevel.style.display = display;
             }
-            if (PlayerLevel.LevelUp() is string up && show) ShowToast(up);
+            if (PlayerLevel.LevelUp() is string up && Settings.ShowPlayerLevel) ShowToast(up);
             // Remake multiplayer: the career's rank-up and the world's banner.
             if (Career.RankUp() is string rank) ShowToast(rank);
             worldBanner?.Tick();

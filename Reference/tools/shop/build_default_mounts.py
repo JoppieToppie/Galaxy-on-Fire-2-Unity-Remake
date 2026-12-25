@@ -20,12 +20,14 @@ def weapons(path):
         nonlocal o; v = struct.unpack('<f', b[o:o + 4])[0]; o += 4; return v
     while len(b) - o >= 4:
         ship = sl(); n = sl(); ws = []
+        if n < 0: raise ValueError(f"{path}: negative mount count for ship {ship}")
         for _ in range(n):
             t = sl(); x, y, z = sl(), sl(), sl()
             w = dict(slotType=t, position_file=[x, y, z], position_engine=[x, z, -y])
             if t == 3: w['turretAngles'] = [fl(), fl(), fl()]
             ws.append(w)
         out.append(dict(ship=ship, mounts=ws))
+    if o != len(b): raise ValueError(f"{path}: partial ship header at {o}")
     return out
 
 

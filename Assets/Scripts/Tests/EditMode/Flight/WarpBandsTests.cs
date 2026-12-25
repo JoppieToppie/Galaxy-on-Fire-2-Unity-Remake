@@ -67,8 +67,10 @@ namespace GoF2Remake.Tests
             var clock = Stopwatch.StartNew();
             WarpBands.Tunnel();
             WarpBands.Detail();
-            UnityEngine.Debug.Log($"WarpBands: {clock.ElapsedMilliseconds} ms");
-            Assert.Less(clock.ElapsedMilliseconds, 500);
+            clock.Stop();
+            long ms = clock.ElapsedMilliseconds;
+            UnityEngine.Debug.Log($"WarpBands: {ms} ms");
+            Assert.Less(ms, 500);
         }
     }
 }

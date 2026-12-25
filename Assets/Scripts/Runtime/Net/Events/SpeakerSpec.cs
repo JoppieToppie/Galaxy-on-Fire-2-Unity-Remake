@@ -1,12 +1,13 @@
 // SpeakerSpec.cs
 // A speaker as it travels from the server's commands to each game (NetAdmin.ResolveSpeaker: a /dialog page, a radio call, a
 // question, a bar mission's client): "id SEP name SEP extra", where id >= 0 is a story speaker (a name = renamed), -1 a
-// generated face (extra: its descriptor "body,p0,p1,p2,p3"), -2 the reader (Keith's face with the pilot's name) and -3 a
+// generated face (extra: its descriptor "body,p0,p1,p2,p3"), -2 the reader (resolved on each recipient's game) and -3 a
 // mod's character (extra: its key "mod_id:character_id", Modding.ModCharacters). The separator is US in /dialog and the
 // radio, RS where the spec sits inside another field.
 
 using GoF2Remake.Data;
 using GoF2Remake.Modding;
+using GoF2Remake.Multiplayer;
 
 namespace GoF2Remake.Events
 {
@@ -38,6 +39,25 @@ namespace GoF2Remake.Events
             else if (s.id == Character) s.characterKey = extra;
             return true;
         }
+
+        /// <summary>Resolve only the reader token on the receiving game. Explicit NPC
+        /// speakers and their portraits remain unchanged. Old saves without a selection
+        /// retain the original player portrait.</summary>
+        public SpeakerSpec ResolveReader(string reader, string raceKey, string portraitKey)
+        {
+            if (id != Reader) return this;
+            var resolved = new SpeakerSpec { id = 0, name = string.IsNullOrWhiteSpace(reader) ? StoryTable.SpeakerName(0) : reader };
+            if (PlayerIdentity.TryResolveRace(raceKey, out int race) &&
+                PlayerIdentity.TryResolvePortrait(race, portraitKey, out var parts, out var character))
+            {
+                if (character != null) { resolved.id = Character; resolved.characterKey = character.key; }
+                else if (parts != null) { resolved.id = Generated; resolved.face = parts; }
+            }
+            return resolved;
+        }
+
+        public SpeakerSpec ResolveLocalReader() =>
+            ResolveReader(EventHost.LocalName, EventHost.LocalRaceKey, EventHost.LocalPortraitKey);
 
         /// <summary>The name to show: the renamed / given one, else the character's or the story speaker's.</summary>
         public string DisplayName(string reader)

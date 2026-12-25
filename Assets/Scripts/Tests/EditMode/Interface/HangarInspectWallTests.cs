@@ -34,6 +34,26 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void RejectedPoseRestoresOrbitAfterHangarCameraReset()
+        {
+            var go = new GameObject("cam");
+            try
+            {
+                float wall = 8f;
+                var insp = Orbit(2f, () => wall);
+                Shown(insp, go.transform, 16f);
+                var position = go.transform.position;
+                var rotation = go.transform.rotation;
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                wall = 1f;
+                Shown(insp, go.transform, 16f);
+                Assert.AreEqual(position, go.transform.position);
+                Assert.Less(Quaternion.Angle(rotation, go.transform.rotation), 0.01f);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void WithNoWallTheCameraFollowsTheZoomAtOnce()
         {
             var go = new GameObject("cam");

@@ -149,8 +149,9 @@ namespace GoF2Remake.Modding
         {
             var t = ModJson.Get(o, key);
             if (t == null) return;
-            if (t.Type == JTokenType.Float || t.Type == JTokenType.Integer) { a = b = (float)t; return; }
-            if (t is JArray r && r.Count == 2 && r[0].Type != JTokenType.String && r[1].Type != JTokenType.String) { a = (float)r[0]; b = (float)r[1]; return; }
+            bool Number(JToken n) => (n.Type == JTokenType.Float || n.Type == JTokenType.Integer) && float.IsFinite((float)(double)n);
+            if (Number(t)) { a = b = (float)t; return; }
+            if (t is JArray r && r.Count == 2 && Number(r[0]) && Number(r[1])) { a = (float)r[0]; b = (float)r[1]; return; }
             throw new ModJsonException($"{where}: \"{key}\" must be a number or [from, to]");
         }
 

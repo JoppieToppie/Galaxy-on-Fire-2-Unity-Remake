@@ -292,7 +292,7 @@ namespace GoF2Remake.Flight
             {
                 if (blockedFrame != Time.frameCount || blockedStale)
                 {
-                    blocked = IntoOwnHull();
+                    blocked = GunNode != null && IntoOwnHull(GunNode.position);
                     blockedFrame = Time.frameCount;
                     blockedStale = false;
                 }
@@ -302,7 +302,7 @@ namespace GoF2Remake.Flight
         bool blocked, blockedStale = true;
         int blockedFrame = -1;
 
-        bool IntoOwnHull()
+        bool IntoOwnHull(Vector3 from)
         {
             if (host == null || GunNode == null) return false;
             if (!hostLooked || hostBody == null && hostObstacle == null)
@@ -311,7 +311,6 @@ namespace GoF2Remake.Flight
                 hostBody = host.GetComponentInChildren<HullBody>();
                 hostObstacle = host.GetComponentInChildren<Obstacle>();
             }
-            var from = GunNode.position;
             var dir = BarrelForward;
             if (hostBody != null && hostBody.Active) return HullCollision.RayHits(from, dir, 30000f, hostBody, Root);
             return hostObstacle != null && hostObstacle.RayInto(from, dir);
@@ -328,9 +327,12 @@ namespace GoF2Remake.Flight
             // straight through it: shots pass their own side's hulls).
             if (Gun.Ready && Blocked) return -1;
             var off = shotOffsetUnits;
-            if (alternateSides) { off.x = alternate ? -80f : 80f; alternate = !alternate; }
-            pinTo = Gun.missiles && homing != null && homing.Alive ? homing : null;
-            int b = Gun.TryFire(ShotOrigin(off), Quaternion.LookRotation(BarrelForward, BarrelUp), false);
+            if (alternateSides) off.x = alternate ? -80f : 80f;
+            var origin = ShotOrigin(off);
+            if (alternateSides) alternate = !alternate;
+            if (Gun.Ready && IntoOwnHull(origin)) return -1;
+            pinTo = Gun.missiles && homing != null && homing.Alive && Modding.ModContent.RemakeFeatureEnabled("disableTurretMissileTargetLock") ? homing : null;
+            int b = Gun.TryFire(origin, Quaternion.LookRotation(BarrelForward, BarrelUp), false);
             pinTo = null;
             if (b >= 0)
             {

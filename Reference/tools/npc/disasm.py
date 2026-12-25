@@ -3,7 +3,7 @@
 #   python Reference/tools/npc/disasm.py --func "PlayerFighter::update"
 # Annotates: bl/blx targets (PLT imports -> demangled symbol, local code -> _FUNCTIONS.tsv name),
 # pc-relative literal loads (hex + float), vldr literal floats.
-import sys, os, struct
+import sys, os, struct, io
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
 from elftools.elf.elffile import ELFFile
 def dem(s):
@@ -27,13 +27,18 @@ def dem(s):
 HERE = os.path.dirname(os.path.abspath(__file__))
 REF = os.path.join(HERE, '..', '..')
 BASE = 0x10000
-elf = ELFFile(open(os.path.join(REF, 'binaries', 'libgof2hdaa.so'), 'rb'))
-segs = [(s['p_vaddr'], s.data()) for s in elf.iter_segments() if s['p_type'] == 'PT_LOAD']
+sys.path.insert(0, os.path.dirname(HERE))
+from native_pair import native_pair
+with open(os.path.join(REF, 'binaries', 'libgof2hdaa.so'), 'rb') as source:
+    binary = source.read()
+_, tsv = native_pair(REF, binary)
+elf = ELFFile(io.BytesIO(binary))
+segs = [(s['p_vaddr'], s.data(), s['p_memsz']) for s in elf.iter_segments() if s['p_type'] == 'PT_LOAD']
 def rd(a, n):
-    for v, d in segs:
-        if v <= a < v + len(d):
-            return d[a - v:a - v + n]
-    return b'\0' * n
+    for v, data, size in segs:
+        if n >= 0 and v <= a and a + n <= v + size:
+            return data[a - v:a - v + n].ljust(n, b'\0')
+    raise ValueError(f'unmapped range at {a:#x} ({n} bytes)')
 # PLT map: entry i of .rel.plt <-> stub at plt + 0x14 + 12*i
 plt = elf.get_section_by_name('.plt'); relplt = elf.get_section_by_name('.rel.plt')
 dsym = elf.get_section_by_name('.dynsym')
@@ -42,7 +47,6 @@ for i, r in enumerate(relplt.iter_relocations()):
     name = dsym.get_symbol(r['r_info_sym']).name
     pltmap[plt['sh_addr'] + 0x14 + 12 * i + BASE] = dem(name)
 funcs = {}
-tsv = os.path.join(REF, 'decompiled', 'native', '_FUNCTIONS.tsv')
 for line in open(tsv, encoding='utf-8', errors='replace'):
     p = line.rstrip('\n').split('\t')
     if len(p) >= 2:
@@ -72,7 +76,7 @@ def main():
                 off = i.op_str.split('#')[-1].rstrip(']').strip()
                 off = int(off, 16) if off.lower().startswith(('0x', '-0x')) else int(off)
                 lit = ((i.address + 4) & ~3) + off
-                raw = rd(lit - BASE, 8)
+                raw = rd(lit - BASE, 8 if i.mnemonic.startswith('vldr') and i.op_str.startswith('d') else 4)
                 v = struct.unpack('<I', raw[:4])[0]; f = struct.unpack('<f', raw[:4])[0]
                 extra = '  ; [%x] =0x%x (%g)' % (lit, v, f)
                 if i.mnemonic.startswith('vldr') and i.op_str.startswith('d'):
@@ -81,4 +85,5 @@ def main():
                 pass
         print('%08x  %-8s %s%s' % (i.address, i.mnemonic, i.op_str, extra))
 if __name__ == '__main__':
-    main()
+    try: main()
+    except ValueError as exc: sys.exit(str(exc))

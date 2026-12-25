@@ -23,7 +23,14 @@ namespace GoF2Remake.Flight
         static Material blit;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { materials.Clear(); textures.Clear(); blit = null; }
+        static void ResetStatics()
+        {
+            foreach (var material in materials.Values) if (material != null) Object.Destroy(material);
+            foreach (var texture in textures.Values)
+                if (texture is RenderTexture rt && rt != null) { rt.Release(); Object.Destroy(rt); }
+            if (blit != null) Object.Destroy(blit);
+            materials.Clear(); textures.Clear(); blit = null;
+        }
 
         static readonly HashSet<int> EnergyTurrets = new HashSet<int> { 47, 48, 49, 224 };
 
@@ -58,12 +65,13 @@ namespace GoF2Remake.Flight
             if (source == null) return null;
             var key = (source, (Color32)color);
             if (materials.TryGetValue(key, out var made) && made != null) return made;
+            if (!source.HasProperty("_MainTex") || !(source.GetTexture("_MainTex") is Texture tex)) return source;
+            // Live rigs share the cache. Don't evict resources still referenced by renderers.
+            if (materials.Count >= 256) return source;
+            var tinted = TintedTexture(tex, color);
+            if (tinted == null) return source;
             var copy = new Material(source) { name = source.name + " (weapon colour)" };
-            if (copy.HasProperty("_MainTex") && copy.GetTexture("_MainTex") is Texture tex)
-            {
-                var t = TintedTexture(tex, color);
-                if (t != null) copy.SetTexture("_MainTex", t);
-            }
+            copy.SetTexture("_MainTex", tinted);
             foreach (var prop in new[] { "_Color", "_BaseColor" })
             {
                 if (!copy.HasProperty(prop)) continue;

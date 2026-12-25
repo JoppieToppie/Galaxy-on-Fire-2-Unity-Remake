@@ -14,10 +14,12 @@ namespace GoF2Remake.Tests
     public class CrewTests : StoryAreaTestBase
     {
         Database db;
+        DataUiTestKit.PrefsSnapshot prefs;
 
         [SetUp]
         public void NewGameWithCrew()
         {
+            prefs = new DataUiTestKit.PrefsSnapshot();
             Session.ResetNewGame();
             Session.Difficulty = Session.DifficultyNormal;
             Session.FreePlay = true;
@@ -26,7 +28,11 @@ namespace GoF2Remake.Tests
         }
 
         [TearDown]
-        public void NothingEdited() { Crew.EndEdit(); Crew.EndCargoSwap(); }
+        public void NothingEdited()
+        {
+            try { Crew.EndEdit(); Crew.EndCargoSwap(); }
+            finally { prefs?.Dispose(); }
+        }
 
         static void SetPlayerLevel(int level) => Session.XpBonus += Session.RankStartXp(level) - Session.Xp;
 
@@ -411,7 +417,10 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(4000f - 250f * db.Item(87).techLevel, Crew.MineTickMs(db.Item(87)), 0.01f);
             Assert.AreEqual(1500f, Crew.MineTickMs(new ItemData { techLevel = 20 }), "at least 1.5 s a tonne");
             Assert.AreEqual(6, Crew.RockTonnes(4), "class D");
-            Assert.AreEqual(15, Crew.RockTonnes(7), "class A, under half a perfect run's 37");
+            Assert.AreEqual(15, Crew.RockTonnes(7), "class A without a drill bonus");
+            var best = db.Items.Where(it => it.categoryId == 19).OrderByDescending(it => it.Attr(33)).First();
+            Assert.Greater(Crew.RockTonnes(7, best), Crew.RockTonnes(7));
+            Assert.Greater(Crew.RockTonnes(7, best), Crew.RockTonnes(4, best));
         }
 
         [Test]
@@ -440,5 +449,56 @@ namespace GoF2Remake.Tests
                 for (int i = 0; i < 10; i++) Assert.IsFalse(string.IsNullOrEmpty(Crew.Line(m, kind, n => i % n)), kind);
             Assert.That(Crew.LineCount(Crew.Death), Is.GreaterThanOrEqualTo(8), "a bunch of last words");
         }
+
+        sealed class CrewRoll : System.Random
+        {
+            readonly bool offer;
+            public int Calls;
+            public CrewRoll(bool offer) { this.offer = offer; }
+            public override int Next(int maxValue) { Calls++; return offer ? 0 : maxValue - 1; }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CachedPreCrewLoungeGetsOneRecruitmentRollThatSurvivesSaveLoad(bool offer)
+        {
+            // A pre-update save already has its bar visitors. Keep its real offers and add the missing roll only once.
+            var mission = new Agent { station = 3, offer = AgentOffer.Mission, name = "Existing mission" };
+            var stock = new StationStock { station = 3 };
+            stock.agents.Add(mission);
+            stock.agents.Add(new Agent { station = 3, offer = AgentOffer.SmallTalk });
+            Session.RecentStations.Clear();
+            Session.RecentStations.Add(stock);
+            var rng = new CrewRoll(offer);
+            AgentGenerator.Rng = rng;
+            Shop.EnterStation(db, 3);
+            Assert.AreSame(mission, stock.agents[0], "never reroll the old mission or seller");
+            Assert.AreEqual(offer ? 1 : 0, stock.agents.Count(a => a.offer == AgentOffer.Crew));
+            int calls = rng.Calls;
+            Session.RecentStations[0] = UnityEngine.JsonUtility.FromJson<StationStock>(UnityEngine.JsonUtility.ToJson(stock));
+            Shop.EnterStation(db, 3);
+            Assert.AreEqual(calls, rng.Calls, "neither docking again nor saving/loading rolls again");
+            var restored = Session.RecentStations[0].agents;
+            Assert.AreEqual(offer ? 1 : 0, restored.Count(a => a.offer == AgentOffer.Crew));
+            Assert.AreEqual(AgentOffer.Mission, restored[0].offer);
+            Assert.AreEqual("Existing mission", restored[0].name);
+        }
+
+        [Test]
+        public void CachedLoungeStillGetsItsCrewRollWhenTheRuleIsEnabledLater()
+        {
+            Settings.CrewRule = false;
+            var stock = new StationStock { station = 3 };
+            stock.agents.Add(new Agent { station = 3, offer = AgentOffer.SmallTalk });
+            Session.RecentStations.Clear();
+            Session.RecentStations.Add(stock);
+            AgentGenerator.Rng = new CrewRoll(true);
+            Shop.EnterStation(db, 3);
+            Assert.IsFalse(stock.agents.Any(a => a.offer == AgentOffer.Crew));
+            Settings.CrewRule = true;
+            Shop.EnterStation(db, 3);
+            Assert.AreEqual(1, stock.agents.Count(a => a.offer == AgentOffer.Crew));
+        }
+
     }
 }

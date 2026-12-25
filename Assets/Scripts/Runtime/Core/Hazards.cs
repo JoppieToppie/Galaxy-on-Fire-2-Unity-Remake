@@ -57,7 +57,7 @@ namespace GoF2Remake.Flight
         {
             buildupMs = inside ? buildupMs + dtMs : Mathf.Max(0f, buildupMs - dtMs * FrostBuildupMs / FrostDrainMs);
             frozen = buildupMs >= FrostBuildupMs;
-            return frozen ? 0f : buildupMs;
+            return frozen ? buildupMs % FrostBuildupMs : buildupMs;
         }
 
         /// <summary>A heat tick's damage at 'distance' from the centre of a volume of 'radius' and 'dps' (per second), over a

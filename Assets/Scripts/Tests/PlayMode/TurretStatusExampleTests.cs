@@ -71,7 +71,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(Position.Absolute, Line().resolvedStyle.position);
 
             string shot = Directory.Exists(Path.Combine(Path.GetTempPath(), "gof2_test_shots")) ? Path.Combine(Path.GetTempPath(), "gof2_test_shots", "turret_status.png") : null;   // (a look at it, when asked for)
-            if (!string.IsNullOrEmpty(shot))
+            if (!Application.isBatchMode && !string.IsNullOrEmpty(shot))
             {
                 yield return new WaitForEndOfFrame();
                 ScreenCapture.CaptureScreenshot(shot);
@@ -80,8 +80,8 @@ namespace GoF2Remake.Tests
 
             bool was = turret.AutoEnabled;
             turret.SetAuto(!was, false);
-            yield return Run(0.6f);
-            Assert.AreEqual("AUTO TURRET: " + (was ? "OFF" : "ON"), Line().text, "it follows the switch");
+            string expected = "AUTO TURRET: " + (was ? "OFF" : "ON");
+            yield return WaitFor(() => Line()?.text == expected, 5f, "the line follows the switch");
             Assert.AreEqual("", string.Join("|", ModScripts.Lines.Where(l => l.error).Select(l => l.text)));
         }
     }

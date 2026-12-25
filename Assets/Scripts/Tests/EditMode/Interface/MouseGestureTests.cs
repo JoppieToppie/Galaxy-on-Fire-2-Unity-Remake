@@ -2,7 +2,6 @@ using System;
 using System.Reflection;
 using GoF2Remake.UI;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -139,13 +138,29 @@ namespace GoF2Remake.Tests
         [Test]
         public void ListRowsStillAllowDragScrolling()
         {
+            using var panel = new DataUiTestKit.TestPanel();
             var scroll = new ScrollView();
+            scroll.style.height = 100;
+            scroll.contentViewport.style.height = 100;
+            scroll.contentViewport.style.flexShrink = 0;
+            scroll.contentContainer.style.height = 500;
+            scroll.contentContainer.style.flexShrink = 0;
             var row = new Button();
+            row.style.height = 500;
+            row.style.flexShrink = 0;
             scroll.Add(row);
+            panel.Root.Add(scroll);
+            panel.Layout();
+            Assert.GreaterOrEqual(scroll.contentContainer.layout.height - scroll.contentViewport.layout.height, 50f);
+            Assert.GreaterOrEqual(scroll.verticalScroller.highValue, 50f);
             var drag = new DragScroll(scroll);
-            using var e = Pointer<PointerDownEvent>(1, 0, row);
-            Call(drag, "OnDown", e);
+            using var down = Pointer<PointerDownEvent>(1, 0, row);
+            Call(drag, "OnDown", down);
             Assert.That(Get<int>(drag, "pointerId"), Is.EqualTo(PointerId.mousePointerId));
+            using var move = Pointer<PointerMoveEvent>(1, -1, row);
+            typeof(PointerEventBase<PointerMoveEvent>).GetProperty("position").SetValue(move, new Vector3(100f, 50f));
+            Call(drag, "OnMove", move);
+            Assert.AreEqual(50f, scroll.scrollOffset.y, 0.1f);
         }
 
         [Test]
@@ -195,26 +210,19 @@ namespace GoF2Remake.Tests
             Assert.That(Get<int>(bar, "pointer"), Is.EqualTo(-1));
         }
 
-        public class FocusWindow : EditorWindow { }
-
         [Test]
         public void HoverCannotTakeFocusFromACapturedGestureEvenWithoutAFocusedControl()
         {
-            var window = ScriptableObject.CreateInstance<FocusWindow>();
-            try
-            {
-                window.Show();
-                var owner = new VisualElement();
-                var button = new Button();
-                window.rootVisualElement.Add(owner);
-                window.rootVisualElement.Add(button);
-                owner.CapturePointer(PointerId.mousePointerId);
-                Assert.That(UiHover.CanChangeFocus(button, 0), Is.False);
-                owner.ReleasePointer(PointerId.mousePointerId);
-                Assert.That(UiHover.CanChangeFocus(button, 0), Is.True);
-                Assert.That(UiHover.CanChangeFocus(button, 1), Is.False);
-            }
-            finally { window.Close(); }
+            using var panel = new DataUiTestKit.TestPanel();
+            var owner = new VisualElement();
+            var button = new Button();
+            panel.Root.Add(owner);
+            panel.Root.Add(button);
+            owner.CapturePointer(PointerId.mousePointerId);
+            Assert.That(UiHover.CanChangeFocus(button, 0), Is.False);
+            owner.ReleasePointer(PointerId.mousePointerId);
+            Assert.That(UiHover.CanChangeFocus(button, 0), Is.True);
+            Assert.That(UiHover.CanChangeFocus(button, 1), Is.False);
         }
 
         [Test]
@@ -233,25 +241,24 @@ namespace GoF2Remake.Tests
             var go = new GameObject("Station gesture test");
             go.SetActive(false);
             var station = go.AddComponent<StationMenu>();
-            var window = ScriptableObject.CreateInstance<FocusWindow>();
+            using var panel = new DataUiTestKit.TestPanel();
             var previous = DataUiTestKit.SetInputMode(InputKind.KeyboardMouse);
             try
             {
-                window.Show();
                 VisualElement field = kind switch { "integer" => new IntegerField(), "float" => new FloatField(), _ => new TextField() };
                 var button = new Button();
-                window.rootVisualElement.Add(field);
-                window.rootVisualElement.Add(button);
-                Set(station, "root", window.rootVisualElement);
+                panel.Root.Add(field);
+                panel.Root.Add(button);
+                Set(station, "root", panel.Root);
                 Set(station, "pointerPos", new Vector2(-100f, -100f));
                 field.Focus();
-                var focused = window.rootVisualElement.focusController.focusedElement;
+                var focused = panel.Root.focusController.focusedElement;
                 Assert.That(focused, Is.Not.Null);
                 Assert.That(UiHover.CanChangeFocus(button, 0), Is.False, "hover must not steal the edit");
                 Call(station, "UnmarkLeftButton");
-                Assert.That(window.rootVisualElement.focusController.focusedElement, Is.SameAs(focused));
+                Assert.That(panel.Root.focusController.focusedElement, Is.SameAs(focused));
             }
-            finally { DataUiTestKit.SetInputMode(previous); window.Close(); Object.DestroyImmediate(go); }
+            finally { DataUiTestKit.SetInputMode(previous); Object.DestroyImmediate(go); }
         }
 
         [Test]

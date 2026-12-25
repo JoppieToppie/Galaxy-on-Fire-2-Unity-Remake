@@ -68,6 +68,7 @@ namespace GoF2Remake.Modding
         static int RoamSystemAt(ModWorld.MobileSpec m, int mobile, long v)
         {
             int count = m.roamSystems.Count;
+            if (count == 2) return (int)Mod(v + RoundOrder(mobile, 0, 2)[0], 2);
             long round = FloorDiv(v, count);
             int k = (int)(v - round * count);
             var order = RoundOrder(mobile, round, count);
@@ -85,10 +86,12 @@ namespace GoF2Remake.Modding
         }
 
         /// <summary>Seconds until it leaves the system it is in at 'seconds' (a route: the orbit).</summary>
-        public static double LeavesSystemIn(int mobile, double seconds)
+        public static double LeavesSystemIn(int mobile, double seconds) => LeavesSystemIn(ModWorld.MobileOf(mobile), seconds);
+
+        internal static double LeavesSystemIn(ModWorld.MobileSpec m, double seconds)
         {
-            var m = ModWorld.MobileOf(mobile);
             if (m == null) return 0;
+            if (m.roam ? m.roamSystems.Count == 1 : m.route.Count == 1) return double.PositiveInfinity;
             double stay = StaySeconds(m);
             double block = m.roam && m.roamSystems.Count > 0 ? stay * StaysPerSystem(m) : stay;
             return block - (seconds - Math.Floor(seconds / block) * block);

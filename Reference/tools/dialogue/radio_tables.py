@@ -40,10 +40,12 @@ def signed(v):
 def trace(start):
     """follow one switch case (unconditional branches included) until the function returns"""
     regs, stack, out, a, n, setlen = {}, {}, [], start, 0, None
+    reason = 'budget'
     while n < 4000:
         n += 1
         i = insn(a)
         if i is None:
+            reason = 'decode'
             break
         m, ops = i.mnemonic, [o.strip() for o in i.op_str.split(',')]
         nxt = a + i.size
@@ -95,8 +97,10 @@ def trace(start):
             elif m in ('b', 'b.w') and ops[0].startswith('#'):
                 nxt = imm(ops[0])
             elif m.startswith('pop') and 'pc' in i.op_str:
+                reason = 'return'
                 break
             elif m == 'bx':
+                reason = 'return' if ops[0] == 'lr' else 'indirect branch'
                 break
             elif m.startswith(('str', 'cmp', 'tst', 'push', 'cb', 'b')):
                 pass
@@ -106,7 +110,7 @@ def trace(start):
             if ops and ops[0] in regs:
                 regs.pop(ops[0], None)
         a = nxt
-    return setlen, out
+    return setlen, out, reason
 
 
 # RadioMessage::triggered 0x17c5d8 (param = RadioMessage+0x14, list = enemy indices param..param+count-1;
@@ -155,7 +159,9 @@ def cases():
 def table():
     rows = {}
     for tgt, cs in sorted(cases().items()):
-        setlen, msgs = trace(tgt)
+        setlen, msgs, reason = trace(tgt)
+        if reason != 'return':
+            raise ValueError(f'radio case {tgt:#x} interrupted: {reason}')
         if msgs:
             for c in cs:
                 rows[c] = dict(target=hex(tgt), length=setlen, messages=msgs)

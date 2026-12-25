@@ -13,6 +13,7 @@ namespace GoF2Remake.Flight
         /// <summary>Gun::calcCharacterCollision, mine branch: hostile ships only; pulled in from 5x their radius, ignite at 1x.</summary>
         void TestMine(int i, ref Bullet b, IReadOnlyList<Target> targets, float dtMs)
         {
+            Vector3 pull = Vector3.zero;
             for (int t = 0; t < targets.Count; t++)
             {
                 var target = targets[t];
@@ -21,10 +22,11 @@ namespace GoF2Remake.Flight
                 float r = target.radius;
                 if (Mathf.Abs(d.x) >= 5f * r || Mathf.Abs(d.y) >= 5f * r || Mathf.Abs(d.z) >= 5f * r) continue;
                 if (Mathf.Abs(d.x) < r && Mathf.Abs(d.y) < r && Mathf.Abs(d.z) < r) { Ignite(targets); return; }
-                b.velocity = d.normalized * MineSpeedUnits * MetersPerUnit;
-                b.position += d.normalized * MinePullUnitsPerFrame * MetersPerUnit * (dtMs / OriginalFrame.Ms);   // 200 units per frame
-                return;
+                if (pull == Vector3.zero) pull = d.normalized;
             }
+            if (pull == Vector3.zero) return;
+            b.velocity = pull * MineSpeedUnits * MetersPerUnit;
+            b.position += pull * MinePullUnitsPerFrame * MetersPerUnit * (dtMs / OriginalFrame.Ms);
         }
         /// <summary>PlayerEgo::left / right / up / down in rocket control: turns bullet 'i' by the stick (x yaw, y pitch)
         /// at 'rateRadPerMs' (the original's rates were stored but their reader wasn't found: a tuned rate).</summary>
@@ -76,7 +78,8 @@ namespace GoF2Remake.Flight
                 if (kind == Kind.Mine && !AnyTargetInReach(b.position, targets)) continue;
                 var at = b.position;
                 b.timer = -1e9f;
-                AreaDamage(at, targets, true);
+                AreaDamage(at, targets, true, shot: i);
+                blastDetonation?.Invoke(i, at);
                 ignited?.Invoke(at);
                 Detonated?.Invoke(this, at);
             }
@@ -90,7 +93,7 @@ namespace GoF2Remake.Flight
             return false;
         }
         /// <summary>The blast: every target within attr 14 (or 'radius', units) takes damage * f * scale and EMP * f * scale.</summary>
-        void AreaDamage(Vector3 center, IReadOnlyList<Target> targets, bool bomb, float scale = 1f, float radius = 0f, Target skip = null)
+        void AreaDamage(Vector3 center, IReadOnlyList<Target> targets, bool bomb, float scale = 1f, float radius = 0f, Target skip = null, int shot = -1)
         {
             float reach = radius > 0f ? radius : magnitude;
             if (targets == null || reach <= 0f) return;
@@ -109,15 +112,20 @@ namespace GoF2Remake.Flight
                     float fd = bomb && target.isAsteroid ? f * 0.6f : f;
                     dmg = (int)(fd * damage * scale);
                 }
-                if (dmg > 0 || e > 0) areaHit?.Invoke(target, dmg, e, center);
+                if (dmg > 0 || e > 0)
+                {
+                    AreaShot = shot < 0 ? default : bullets[shot];
+                    areaHit?.Invoke(target, dmg, e, center);
+                }
             }
         }
         /// <summary>A shot hit at 'point' (a bullet's hit or a homing missile at its goal): its echo, if the item has one.</summary>
-        void Struck(Vector3 point)
+        void Struck(Vector3 point) => Struck(-1, point);   // A dud on scenery has no network impact.
+        void Struck(int i, Vector3 point)
         {
             if (echo != null) echo.Schedule(point);
             // Remake mods (splash): the blast round the hit, every other target in reach (the one hit took the shot).
-            if (splash) { AreaDamage(point, lastTargets, false, 1f, 0f, lastStruck); ignited?.Invoke(point); }
+            if (splash) { AreaDamage(point, lastTargets, false, 1f, 0f, lastStruck, i); ignited?.Invoke(point); }
         }
         /// <summary>The echo goes off: the blast at percent of the shot's damage, EMP and size (echoRadius, else attr 14).
         /// Its area takes the same rules as a bomb's, the owner and the player aside.</summary>

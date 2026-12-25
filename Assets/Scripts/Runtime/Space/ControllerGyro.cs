@@ -28,7 +28,7 @@ namespace GoF2Remake.Flight
 
         static readonly int[] handles = new int[8];
         static int device = -1;
-        static float nextScan;
+        static float nextScan, settleRemaining = 3f * SmoothSeconds;
         static System.Threading.Tasks.Task<int> scan;   // a device scan in progress
         static bool failed, quitHooked, recenterPending = true, gravityWarned;
         static Vector3 gravity, rest;
@@ -51,6 +51,7 @@ namespace GoF2Remake.Flight
         {
             Offset = Vector2.zero;
             recenterPending = true;
+            settleRemaining = 3f * SmoothSeconds;
         }
 
         /// <summary>Once a frame while flying: the steering from the controller's tilt (zero when the option is off, no
@@ -89,7 +90,7 @@ namespace GoF2Remake.Flight
                     JslSetAutomaticCalibration(device, true);
                     Debug.Log($"ControllerGyro: controller {device} connected (type {JslGetControllerType(device)})");
                     gravity = Vector3.zero;
-                    recenterPending = true;
+                    Recenter();
                 }
                 // The accelerometer in g, gravity included (sign conventions differ between controllers: every angle below is
                 // taken relative to the rest pose, which cancels them).
@@ -102,7 +103,13 @@ namespace GoF2Remake.Flight
                     if (!gravityWarned) { gravityWarned = true; Debug.LogWarning($"ControllerGyro: the accelerometer reads {a} (|g| {g:0.00}): no motion data"); }
                     return Offset = Vector2.zero;
                 }
-                if (recenterPending) { rest = gravity; recenterPending = false; }
+                if (recenterPending)
+                {
+                    settleRemaining -= Mathf.Clamp(dt, 0f, SmoothSeconds);
+                    if (settleRemaining > 0f) return Offset = Vector2.zero;
+                    rest = gravity;
+                    recenterPending = false;
+                }
                 // X right, Y out of the face, Z toward the player. Pitch: the angle about X in the Y-Z plane (+ = the far edge
                 // up; relative to the rest pose, so it holds for "gravity" and "reaction" readings alike). Roll: how far gravity
                 // leans out of that plane, toward X (+ = the left side down), at any hold angle (a controller is held tilted

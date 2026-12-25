@@ -90,6 +90,7 @@ namespace GoF2Remake.UI
             if (!s.IsOverride) ShipRaceField(s);   // a game race or a mod's own (ModBuilderViewRaces)
             Heading(ship, T("mbStats", "Stats"));
             Int(ship, T("mbArmor", "Hull points"), s.Armor, 1, 100000, v => { s.Armor = v; MarkDirty(); });
+            Float(ship, T("mbEmpResistance", "EMP resistance (%)"), s.EmpResistance, 0f, 95f, v => { s.EmpResistance = v; MarkDirty(); });
             Int(ship, T("mbCargo", "Cargo (t)"), s.Cargo, 0, 100000, v => { s.Cargo = v; MarkDirty(); });
             Int(ship, T("mbHandling", "Handling"), s.Handling, 1, 400, v => { s.Handling = v; MarkDirty(); });
             Int(ship, T("mbPrice", "Price"), s.Price, 0, 999999999, v => { s.Price = v; MarkDirty(); });
@@ -112,12 +113,12 @@ namespace GoF2Remake.UI
                        : hasModel ? s.Model : T("mbOriginalModel", "The game's own model."));
             var mrow = Add(ship, new VisualElement(), "mbv-row");
             if (ModImport.Available)
-                Act(mrow, hasModel ? T("mbReplaceModel", "Replace model…") : T("mbUseModel", "Use a .glb model…"), () => PickModel(s));
-            Act(mrow, T("mbGameModel", "Game model…"), () => PickGameShip(T("mbGameModelTitle", "Use a game ship's model"), i => UseGameShipModel(s, i)));
-            if (hasModel) Act(mrow, T("mbOptimizeModel", "Optimize…"), () => OpenOptimize(s.Model.Replace('\\', '/')));
+                Act(mrow, hasModel ? T("mbReplaceModel", "Replace model.") : T("mbUseModel", "Use a .glb model."), () => PickModel(s));
+            Act(mrow, T("mbGameModel", "Game model."), () => PickGameShip(T("mbGameModelTitle", "Use a game ship's model"), i => UseGameShipModel(s, i)));
+            if (hasModel) Act(mrow, T("mbOptimizeModel", "Optimize."), () => OpenOptimize(s.Model.Replace('\\', '/')));
             // A new ship on a game model: textures of its own in the Skins kind (textures/ships/<id>/; the game's ship keeps its look).
             if (ModProject.OwnsSkinOf(s) && ModBuilder.IndexOf(s) is int ownIndex && ownIndex >= 0)
-                Act(mrow, T("mbOwnTextures", "Its own textures…"), () =>
+                Act(mrow, T("mbOwnTextures", "Its own textures."), () =>
                 {
                     Project.AddSkin(ownIndex);
                     SaveNow();
@@ -130,7 +131,7 @@ namespace GoF2Remake.UI
                 if (gameModel)
                 {
                     // Back to the ship's own model: its own hardpoints too.
-                    s.Mounts.Clear();
+                    s.ClearMounts();
                     s.Mounts.AddRange(Database.GameMounts(s.OverrideIndex).Select(ProjectShip.Copy));
                 }
                 RequestReload(true);
@@ -142,13 +143,19 @@ namespace GoF2Remake.UI
                     v => ResizeModel(s, v));
                 var srow = Add(ship, new VisualElement(), "mbv-row");
                 Add(srow, new Label(T("mbScale", "Scale")), "mbv-inline-label");
-                Act(srow, "−10%", () => ResizeModel(s, Mathf.Max(50f, Mathf.Round(s.ModelLength / 1.1f))));
+                Act(srow, "-10%", () => ResizeModel(s, Mathf.Max(50f, Mathf.Round(s.ModelLength / 1.1f))));
                 Act(srow, "+10%", () => ResizeModel(s, Mathf.Min(200000f, Mathf.Round(s.ModelLength * 1.1f))));
                 // A Discord request (2026-12-01): the size against the file's own (1 m in Blender = 1 m in the game), and a
                 // button back to it; the length above is what the model is fitted to.
                 var fileRow = Add(ship, new VisualElement(), "mbv-row");
                 var fileScale = Add(fileRow, new Label(), "mbv-inline-label");
-                float HullScale() { var h = HullOf(boundTransform); return h != null && !reloading ? h.localScale.x : 0f; }
+                float HullScale()
+                {
+                    if (reloadPending || reloading || Current != s || boundShip != ModBuilder.IndexOf(s) ||
+                        boundTransform == null || boundTransform != level.PlayerShip) return 0f;
+                    var h = HullOf(boundTransform);
+                    return h != null ? h.localScale.x : 0f;
+                }
                 void ShowFileScale() => fileScale.text = HullScale() is float f && f > 0f
                     ? string.Format(T("mbFileScale", "{0}% of the model file's size"), (f * 100f).ToString(f < 0.1f ? "0.##" : "0.#"))
                     : T("mbFileScaleWait", "Size against the file: once the ship is built");
@@ -164,7 +171,7 @@ namespace GoF2Remake.UI
                 {
                     var row = Add(ship, new VisualElement(), "mbv-row");
                     Add(row, new Label($"{T(key, english)}: {Mathf.RoundToInt(get())}°"), "mbv-inline-label");
-                    Act(row, "−90°", () => TurnModel(s, () => set(Mathf.Repeat(get() - 90f, 360f))));
+                    Act(row, "-90°", () => TurnModel(s, () => set(Mathf.Repeat(get() - 90f, 360f))));
                     Act(row, "+90°", () => TurnModel(s, () => set(Mathf.Repeat(get() + 90f, 360f))));
                 }
                 TurnRow("mbYawAxis", "Turn (yaw)", () => s.ModelYaw, v => s.ModelYaw = v);
@@ -183,7 +190,7 @@ namespace GoF2Remake.UI
                 for (int axis = 0; axis < 3; axis++)
                 {
                     int a = axis;
-                    Act(nrow, "XYZ"[a] + "−", () => NudgeModel(s, a, -step), "mbv-step");
+                    Act(nrow, "XYZ"[a] + "-", () => NudgeModel(s, a, -step), "mbv-step");
                     Act(nrow, "XYZ"[a] + "+", () => NudgeModel(s, a, step), "mbv-step");
                 }
                 Act(nrow, T("mbCentreModel", "Centre on pivot"), () => CentreModel(s));
@@ -210,7 +217,7 @@ namespace GoF2Remake.UI
                 string current = s.HullTexture(role);
                 var row = Add(ship, new VisualElement(), "mbv-row");
                 Add(row, new Label($"{T("mbTex_" + role, english)}: {(current != null ? System.IO.Path.GetFileName(current) : T("mbNone", "none"))}"), "mbv-inline-label");
-                Act(row, T("mbChoose", "Choose…"), () => PickImage(T("mbPickTexture", "Choose a texture"), path =>
+                Act(row, T("mbChoose", "Choose."), () => PickImage(T("mbPickTexture", "Choose a texture"), path =>
                     {
                         string id = s.IsOverride ? "ship_" + s.OverrideIndex : s.LocalId;
                         s.SetHullTexture(r, Project.AddTexture(path, $"{id}_{r}"));
@@ -238,7 +245,7 @@ namespace GoF2Remake.UI
                 if (!string.IsNullOrEmpty(texture)) text += $" ({System.IO.Path.GetFileName(texture)})";
                 Add(row, new Label(text), "mbv-inline-label");
                 // A texture for the part (a player's report: a custom engine glow showed the game's glow sprite).
-                Act(row, T("mbPartTexture", "Texture…"), () => PickImage(T("mbPickTexture", "Choose a texture"), path =>
+                Act(row, T("mbPartTexture", "Texture."), () => PickImage(T("mbPickTexture", "Choose a texture"), path =>
                     {
                         string id = s.IsOverride ? "ship_" + s.OverrideIndex : s.LocalId;
                         s.SetPartTexture(index, Project.AddTexture(path, $"{id}_{role}"));
@@ -259,7 +266,7 @@ namespace GoF2Remake.UI
                     s.AddPart(r, Project.AddModel(path, $"{id}_{r}"));
                     RequestReload(false);
                     BuildShipPage();
-                    Status(T("mbLoadingModel", "Loading the model…"), false);
+                    Status(T("mbLoadingModel", "Loading the model."), false);
                 }));
             }
         }
@@ -388,7 +395,7 @@ namespace GoF2Remake.UI
                 int type = t;
                 var row = Add(hardpoints, new VisualElement(), "mbv-row", "mbv-slot-row");
                 Add(row, new Label(string.Format(T("mbSlotsLine", "{0} slots: {1}  ·  {2} points"), T("mbType" + TypeNames[t], TypeNames[t]), s.SlotCount(t), s.MountCount(t))), "mbv-inline-label");
-                Act(row, "−", () => { s.SetSlotCount(type, s.SlotCount(type) - 1); MarkDirty(); BuildHardpointsPage(); BuildLoadoutPage(); }, "mbv-step");
+                Act(row, "-", () => { s.SetSlotCount(type, s.SlotCount(type) - 1); MarkDirty(); BuildHardpointsPage(); BuildLoadoutPage(); }, "mbv-step");
                 Act(row, "+", () => { s.SetSlotCount(type, s.SlotCount(type) + 1); MarkDirty(); BuildHardpointsPage(); BuildLoadoutPage(); }, "mbv-step");
             }
 
@@ -398,7 +405,7 @@ namespace GoF2Remake.UI
             {
                 int index = i;
                 var m = s.Mounts[i];
-                int type = m.slotType == 8 ? 4 : Mathf.Clamp(m.slotType, 0, 3);
+                int type = MountType(m.slotType);
                 counts[type]++;
                 var p = m.position_engine ?? new int[3];
                 var row = new Button(() => { sound(false); gizmo.Selected = index; gizmo.Refresh(); BuildHardpointsPage(); }) { focusable = false };
@@ -421,7 +428,7 @@ namespace GoF2Remake.UI
             if (s == null || i < 0 || i >= s.Count) { px = null; return; }
             var m = s[i];
             m.position_engine ??= new int[3];
-            int type = m.slotType == 8 ? 4 : Mathf.Clamp(m.slotType, 0, 3);
+            int type = MountType(m.slotType);
             var selectedBox = Add(into ?? hardpoints, new VisualElement(), "mbv-selected");
             Heading(selectedBox, string.Format(T("mbSelectedPoint", "Selected: {0}"), T("mbType" + TypeNames[type], TypeNames[type])));
             var xyz = Add(selectedBox, new VisualElement(), "mbv-row", "mbv-xyz");
@@ -433,6 +440,16 @@ namespace GoF2Remake.UI
             Act(acts, T("mbMirror", "Mirror"), Mirror);
             Act(acts, T("mbCentre", "Centre X"), () => { m.position_engine[0] = 0; OnMountEdited(m.slotType); RefreshPoints(); });
             Act(acts, T("mbDelete", "Delete"), DeleteSelected, "mbv-danger");
+            if (type == 2 || type == 3)
+            {
+                Int(selectedBox, T("mbSubsystemHp", "Subsystem health (0 = disabled)"), m.subsystemHp, 0, 10000000,
+                    v => { m.subsystemHp = v; OnMountEdited(type); });
+                Float(selectedBox, T("mbSubsystemRadius", "Hit radius (game units)"), m.HitRadiusUnits, 1f, 100000f,
+                    v => { m.subsystemRadius = v; OnMountEdited(type); });
+                if (type == 3)
+                    Float(selectedBox, T("mbEngineWeight", "Share of forward thrust (relative weight)"), m.ForwardWeight, 0.01f, 10000f,
+                        v => { m.thrustWeight = v; OnMountEdited(type); });
+            }
             if (type <= 2)
             {
                 // Remake (players' request 2026-11-13, "Third type of hardpoint"): the only items this mount's slot takes.
@@ -602,12 +619,13 @@ namespace GoF2Remake.UI
                 ModBuilder.ApplyShip();
                 BuildLoadoutPage();
             });
+            Note(loadout, "Items are fitted in order. Removing an item moves the following items up.");
             var slots = SlotsOf(db, s);
             for (int kind = 0; kind < 4; kind++)
             {
                 if (s.SlotCount(kind) <= 0) continue;
                 Heading(loadout, T("mbKind" + kind, kind == 0 ? "Primary weapons" : kind == 1 ? "Secondary weapons" : kind == 2 ? "Turrets" : "Equipment"));
-                for (int i = 0; i < s.SlotCount(kind); i++)
+                for (int i = 0; i < Mathf.Min(s.SlotCount(kind), slots[kind].Count + 1); i++)
                 {
                     int k = kind, slot = i;
                     int item = slot < slots[k].Count ? slots[k][slot] : -1;
@@ -615,7 +633,7 @@ namespace GoF2Remake.UI
                     row.AddToClassList("mbv-item-row");
                     var icon = Add(row, new VisualElement { pickingMode = PickingMode.Ignore }, "mbv-item-icon");
                     if (item >= 0) { var tex = ItemInfo.ItemIcon(item); if (tex != null) icon.style.backgroundImage = new StyleBackground(tex); }
-                    Add(row, new Label(item >= 0 ? GameNames.Item(item) : T("mbEmptySlot", "— empty —")) { pickingMode = PickingMode.Ignore }, "mbv-item-name");
+                    Add(row, new Label(item >= 0 ? GameNames.Item(item) : T("mbEmptySlot", "- empty -")) { pickingMode = PickingMode.Ignore }, "mbv-item-name");
                     loadout.Add(row);
                 }
             }
@@ -637,8 +655,13 @@ namespace GoF2Remake.UI
             var db = Database.Shared;
             var s = Current;
             var slots = SlotsOf(db, s);
+            if (item >= 0 && slot > slots[kind].Count) { Status("Fill earlier slots of this kind first.", true); return; }
             while (slots[kind].Count <= slot) slots[kind].Add(-1);
             slots[kind][slot] = item;
+            CommitLoadout(s, slots);
+        }
+        void CommitLoadout(ProjectShip s, List<int>[] slots)
+        {
             var list = new List<ItemStack>();
             for (int k = 0; k < 4; k++)
                 for (int i = 0; i < Mathf.Min(slots[k].Count, s.SlotCount(k)); i++)
@@ -717,6 +740,7 @@ namespace GoF2Remake.UI
             int type = s[i].slotType;
             int before = s.Count(x => x.slotType == type);
             s.RemoveAt(i);
+            if (s.Count == 0 && Current?.Mounts == s) Current.ClearMounts();
             if (type < 3 && SlotsFollow && Current.SlotCount(type) == before) Current.SetSlotCount(type, before - 1);   // the slots followed the points
             gizmo.Selected = -1;
             gizmo.Refresh();
@@ -767,7 +791,7 @@ namespace GoF2Remake.UI
                 b = new Bounds(Vector3.zero, b.size);
             }
             int w = G(b.extents.x * 0.45f), cy = G(b.center.y), front = G(b.max.z - b.size.z * 0.2f), back = G(b.min.z), under = G(b.min.y + b.size.y * 0.3f);
-            s.Mounts.Clear();
+            s.ClearMounts();
             s.Mounts.Add(new WeaponMount { slotType = 0, position_engine = new[] { -w, cy, front } });
             s.Mounts.Add(new WeaponMount { slotType = 0, position_engine = new[] { w, cy, front } });
             s.Mounts.Add(new WeaponMount { slotType = 1, position_engine = new[] { 0, under, G(b.center.z) } });

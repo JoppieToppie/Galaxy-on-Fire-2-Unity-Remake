@@ -128,10 +128,12 @@ namespace Unity.Netcode
 
     /// <summary>
     /// For internal use only.
-    /// When using Forced Input Latency (<see cref="ClientTickRate.ForcedInputLatencyTicks"/>),
-    /// this system writes the latest input back into the <see cref="IInputComponentData"/> just before input is gathered,
+    /// Writes the latest input back into the <see cref="IInputComponentData"/> just before input is gathered,
     /// which puts the input struct back into the correct state to be updated by the users gather input step (i.e. this
     /// system allows incremental values - like mouse pitch and yaw - to sum correctly).
+    /// Needed when using Forced Input Latency (<see cref="ClientTickRate.ForcedInputLatencyTicks"/>), and without partial ticks
+    /// (<see cref="NetcodeConfig.PartialTickMode.FullTicksOnly"/>): there the prediction loop leaves the struct at the last full tick,
+    /// behind the input already gathered for <see cref="NetworkTime.InputTargetTick"/> whenever the previous frame ended between two ticks.
     /// </summary>
     /// <typeparam name="TInputComponentData">Input component data.</typeparam>
     /// <typeparam name="TInputHelper">Input helper.</typeparam>
@@ -147,9 +149,9 @@ namespace Unity.Netcode
         private EntityTypeHandle m_EntityTypeHandle;
         private ComponentTypeHandle<TInputComponentData> m_InputDataType;
         private BufferTypeHandle<InputBufferData<TInputComponentData>> m_InputBufferTypeHandle;
+        private bool m_RunPartialTicks;
 
         /// <inheritdoc/>
-        [BurstCompile]
         public void OnCreate(ref SystemState state)
         {
             var builder = new EntityQueryBuilder(Allocator.Temp)
@@ -159,6 +161,9 @@ namespace Unity.Netcode
             m_EntityTypeHandle = state.GetEntityTypeHandle();
             m_InputBufferTypeHandle = state.GetBufferTypeHandle<InputBufferData<TInputComponentData>>();
             m_InputDataType = state.GetComponentTypeHandle<TInputComponentData>();
+            // project wide and read once at world creation, like FullTickSmoothingSystem
+            var config = NetcodeConfig.Global;
+            m_RunPartialTicks = config != null && config.PartialTickModeSelection == NetcodeConfig.PartialTickMode.PartialTicks;
             state.RequireForUpdate<NetworkId>();
             state.RequireForUpdate(m_EntityQuery);
         }
@@ -168,8 +173,11 @@ namespace Unity.Netcode
         public void OnUpdate(ref SystemState state)
         {
             var networkTime = m_TimeQuery.GetSingleton<NetworkTime>();
-            if (networkTime.EffectiveInputLatencyTicks == 0)
+            // the partial tick at the end of the loop already left the struct at InputTargetTick
+            if (networkTime.EffectiveInputLatencyTicks == 0 && m_RunPartialTicks)
                 return;
+            // Dev note: this overwrites anything written to the struct outside GhostInputSystemGroup. The component's chunk change version could tell such user writes
+            // apart from our own in-loop apply, and keep the user's value instead. Later fix.
 
             m_EntityTypeHandle.Update(ref state);
             m_InputBufferTypeHandle.Update(ref state);

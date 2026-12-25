@@ -58,8 +58,8 @@ namespace GoF2Remake.Modding
 
         static int revision = -1;
         static List<CruiseEncounters.Entry> all;
-        static readonly List<RiftLook> looks = new List<RiftLook>();
-        static readonly Dictionary<string, Def> defByKey = new Dictionary<string, Def>(StringComparer.Ordinal);
+        static List<RiftLook> looks = new List<RiftLook>();
+        static Dictionary<string, Def> defByKey = new Dictionary<string, Def>(StringComparer.Ordinal);
         static readonly string[] RiftOwnFields = { "weight", "visible", "minRank", "security", "freePlayOnly", "ships", "name", "interstellar" };
 
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -92,7 +92,19 @@ namespace GoF2Remake.Modding
                 {
                     if (!(sec is JArray sa)) throw new ModJsonException($"{where}: \"security\" must be a list of levels [0, 1] (0 Dangerous .. 3 Secure)");
                     foreach (var v in sa)
-                        if (v.Type != JTokenType.Integer || (int)v < 0 || (int)v > 3) throw new ModJsonException($"{where}: \"security\" levels are 0 to 3");
+                        if (v.Type != JTokenType.Integer || (double)v < 0 || (double)v > 3) throw new ModJsonException($"{where}: \"security\" levels are 0 to 3");
+                }
+                if (ModJson.Get(o, "bosses") is JToken bosses)
+                {
+                    if (!(bosses is JArray entries)) throw new ModJsonException($"{where}: expected a list of bosses");
+                    foreach (var entry in entries)
+                    {
+                        if (!(entry is JObject boss) || !(ModJson.Get(boss, "ship") is JValue ship) ||
+                            (ship.Type != JTokenType.String && ship.Type != JTokenType.Integer) || string.IsNullOrWhiteSpace((string)ship))
+                            throw new ModJsonException($"{where}: each boss needs a ship");
+                        if (!float.IsFinite(ModJson.Float(boss, "raiders", 8f, File)))
+                            throw new ModJsonException($"{where}: raiders must be finite");
+                    }
                 }
                 string between = ModJson.Str(o, "interstellar");
                 if (between != null && Array.IndexOf(CruiseEncounters.Places, between.ToLowerInvariant()) < 0)
@@ -110,9 +122,8 @@ namespace GoF2Remake.Modding
         public static List<CruiseEncounters.Entry> All()
         {
             if (all != null && revision == ModManager.Revision) return all;
-            revision = ModManager.Revision;
-            defByKey.Clear();
-            looks.Clear();
+            var nextDefs = new Dictionary<string, Def>(StringComparer.Ordinal);
+            var nextLooks = new List<RiftLook>();
             var list = CruiseEncounters.BuiltIn();
             foreach (var mod in ModManager.Active)
                 foreach (var d in ModContent.Parse(mod).encounters)
@@ -140,7 +151,7 @@ namespace GoF2Remake.Modding
                         if (rift.music == null && e.music != null) rift.music = e.music;
                         if (ModJson.Get(d.json, "look") is JToken lt)
                         {
-                            try { looks.Add(ParseLook(d.mod, lt, d.where)); }
+                            try { nextLooks.Add(ParseLook(d.mod, lt, d.where)); }
                             catch (ModJsonException x) { d.mod.Warnings.Add(x.Message + " (the look is ignored)"); }
                         }
                         foreach (var f in RiftOwnFields)
@@ -149,9 +160,12 @@ namespace GoF2Remake.Modding
                         continue;
                     }
                     list.Add(e);
-                    defByKey[e.id] = d;
+                    nextDefs[e.id] = d;
                 }
+            defByKey = nextDefs;
+            looks = nextLooks;
             all = list;
+            revision = ModManager.Revision;
             return all;
         }
 

@@ -15,7 +15,7 @@ using UnityEngine.UIElements;
 
 namespace GoF2Remake.UI
 {
-    public enum OptionPage { Sound, Graphics, Controls, Gameplay, Language, Bindings, Accessibility, Cosmetics }
+    public enum OptionPage { Sound, Graphics, Controls, Gameplay, Language, Bindings, Accessibility, Cosmetics, Tools }
     public enum OptionSection
     {
         None, SpecialFeatures, Interface, Convenience, GameRules, Hud, Tools, Storage, Mods,
@@ -172,10 +172,12 @@ namespace GoF2Remake.UI
         public Func<float> get;
         public Action<float> set;
         public Func<float, string> format;
+        public Func<string, bool> setTyped;   // exact typed value for numbers beyond slider precision
         /// <summary>Optional: a number the player typed into the value box (as the box shows it: degrees, kelvin, metres,
         /// percent...) to the slider's value. Without it the box's numbers map in a straight line onto the range, from what
         /// 'format' shows at its two ends (OptionControl.FromShown).</summary>
         public Func<float, float> fromShown;
+        public Func<string> editText;
         /// <summary>Optional: the row's default (a slider's value, a choice's index, a toggle as 1 / 0) for its own reset.
         /// Without it a row kept in Settings takes Settings' (Settings.TryDefault); any other has none.</summary>
         public Func<float> defaultValue;
@@ -230,10 +232,12 @@ namespace GoF2Remake.UI
         /// <summary>A flight style's name (FlightStyles) for the options.</summary>
         static string StyleName(int style) => style == FlightStyles.Free ? X("flightStyleFree", "Free flight (EVERSPACE 2 style)")
                                             : style == FlightStyles.Chorus ? X("flightStyleChorus", "Chorus style")
+                                            : style == FlightStyles.ViewAim ? X("flightStyleViewAim", "View aim")
                                             : X("flightStyleOriginal", "Original");
 
         public static string PageTitle(OptionPage page) => page switch
         {
+            OptionPage.Tools => X("tabTools", "Tools"),
             OptionPage.Sound => X("tabSound", "Sound"),
             OptionPage.Graphics => Localization.Get(502),
             OptionPage.Controls => Localization.Get(498),
@@ -306,9 +310,10 @@ namespace GoF2Remake.UI
         {
             switch (page)
             {
+                case OptionPage.Tools: Settings.ResetTools(); break;
                 case OptionPage.Sound: Settings.Reset(Settings.SoundKeys); break;
                 case OptionPage.Graphics: Settings.Reset(Settings.GraphicsKeys); break;
-                case OptionPage.Controls: Settings.Reset(Settings.ControlsKeys); break;
+                case OptionPage.Controls: Settings.ResetControlPreferences(); break;
                 case OptionPage.Gameplay: Settings.ResetExperienceToRemake(false); Modding.ModGameOptions.ResetSettings(); break;
                 case OptionPage.Cosmetics: Settings.ResetExperienceToRemake(true); break;
                 case OptionPage.Language: Settings.Reset(Settings.LanguageKeys); break;
@@ -346,6 +351,21 @@ namespace GoF2Remake.UI
 
         /// <summary>The options of this platform, page by page.</summary>
         public static List<OptionDef> All()
+        {
+            var list = BuildAll();
+            list.RemoveAll(option => Settings.IsCampaignOption(option.id));
+            return list;
+        }
+
+        internal static List<OptionDef> CampaignRuleOptions()
+        {
+            var list = new List<OptionDef>();
+            AddGameplay(list);
+            list.RemoveAll(option => !Settings.IsCampaignOption(option.id));
+            return list;
+        }
+
+        static List<OptionDef> BuildAll()
         {
             var list = new List<OptionDef>
             {
@@ -469,6 +489,7 @@ namespace GoF2Remake.UI
                 if (before != d.getIndex()) confirm.Add((row, before));
             }
             Settings.ApplyStaged();
+            Vr.SteamFrameRuntime.ApplyRefreshRate();
             foreach (var (row, before) in confirm) SettingsConfirm.Changed(row, before);
         }
 
@@ -518,8 +539,18 @@ namespace GoF2Remake.UI
             ["invertTurretX"] = ("invertTurretHelp", "Reverses the aim of a turret you steer yourself. Until you change it, it follows the flight's invert option."),
             ["gyroSteering"] = ("gyroSteeringHelp", "Tilt the controller to steer: forward and back to pitch, sideways like a wheel to turn. Level out re-centres it."),
             ["gyroSensitivity"] = ("gyroSensitivityHelp", "How strongly tilting the controller turns the ship."),
-            ["mouseSteering"] = ("mouseSteeringHelp", "The mouse steers the ship. Off: the cursor clicks the on-screen buttons. M or the middle mouse button switches it in flight."),
+            ["mouseControl"] = ("mouseControlHelp", "Steer: the ship keeps turning while the crosshair is off the centre. Aim: the ship turns to the reticle and stops there. In Aim, and in free flight, the main guns fire at the crosshair, up to 22.5° off the nose. Off: the cursor clicks the on-screen buttons. M or the middle mouse button switches it off and on in flight."),
             ["vrGrabControls"] = ("vrGrabControlsHelp", "Grab the cockpit's stick and throttle with the controllers' grips. Off: the controllers work like a gamepad."),
+            ["vrStickDeadzone"] = ("vrStickDeadzoneHelp", "A small centre zone stops an unsteady thumbstick from turning the ship."),
+            ["vrStickExponent"] = ("vrStickExponentHelp", "Higher values soften small movements while keeping full deflection at the edge."),
+            ["vrStickSeparateYawRoll"] = ("vrStickSeparateYawRollHelp", "Left stick steers yaw and pitch; right stick left and right rolls the ship."),
+            ["vrCockpitHorizon"] = ("vrCockpitHorizonHelp", "Shows a level line fixed to the cockpit for a steadier reference while turning."),
+            ["vrAimReticle"] = ("vrAimReticleHelp", "Keeps a reticle on the ship's forward axis and shows lock, scanner and travel status beside it."),
+            ["vrPointWith"] = ("vrPointWithHelp", "Eyes move the panel pointer; the controller trigger or A button clicks. Eye data stays on this machine."),
+            ["vrDwellTime"] = ("vrDwellTimeHelp", "How long to look at a control before Eyes + dwell clicks it. Eye data stays on this machine."),
+            ["vrTargetWithEyes"] = ("vrTargetWithEyesHelp", "Select target picks the ship nearest your gaze within 4°. With no gaze or no ship there, the usual choice is used. Eye data stays on this machine."),
+            ["vrAimWithEyes"] = ("vrAimWithEyesHelp", "Converges the guns on your gaze point within a 4° cone. Missiles are unchanged; eye data stays on this machine."),
+            ["vrFoveation"] = ("vrFoveationHelp", "Reduces the game's own VR rendering cost where the runtime supports it. SteamVR's Frame streaming foveation is separate. Eye data stays on this machine."),
             ["deadzone"] = ("deadzoneHelp", "How far a controller stick moves before it counts, so a worn stick doesn't drift."),
             ["launchCamera"] = ("launchCameraHelp", "A camera watches your ship fly past as you launch or arrive. Off: straight to the chase camera."),
             ["hangarFlights"] = ("hangarFlightsHelp", "Your ship flies into the hangar when you dock and out when you launch, and other ships come and go."),
@@ -628,6 +659,7 @@ namespace GoF2Remake.UI
             return Settings.PresetCustom;
         }
 
+        internal static string[] MouseControlNames() => new[] { X("off", "Off"), X("mouseSteer", "Steer"), X("mouseAimMode", "Aim") };
         static OptionDef Choice(string id, OptionPage page, Func<string> label, bool segmented, Func<string[]> choices, Func<int> get,
                                 Action<int> set, Func<string> description = null) =>
             new OptionDef

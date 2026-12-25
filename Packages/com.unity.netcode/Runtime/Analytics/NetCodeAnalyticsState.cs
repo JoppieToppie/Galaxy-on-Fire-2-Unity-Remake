@@ -7,23 +7,24 @@ namespace Unity.Netcode.Analytics
 {
     internal static class NetCodeAnalyticsState
     {
-        public static uint GetUpdateLength(World world)
+        public static bool TryGetSendSystemAnalytics(World world, out GhostSendSystemAnalyticsData sendSystemAnalytics)
         {
+            sendSystemAnalytics = default;
             if (!world.EntityManager.CanBeginExclusiveEntityTransaction())
             {
-                return 0;
+                return false;
             }
             using var query = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<GhostSendSystemAnalyticsData>());
             if (query.CalculateEntityCount() != 1)
             {
-                return 0;
+                return false;
             }
 
-            var sendSystemAnalyticsData = world.EntityManager.GetComponentData<GhostSendSystemAnalyticsData>(query.GetSingletonEntity());
-            return ComputeAverageUpdateLengths(sendSystemAnalyticsData);
+            sendSystemAnalytics = world.EntityManager.GetComponentData<GhostSendSystemAnalyticsData>(query.GetSingletonEntity());
+            return true;
         }
 
-        static uint ComputeAverageUpdateLengths(GhostSendSystemAnalyticsData sendSystemAnalyticsData)
+        internal static uint ComputeAverageUpdateLengths(GhostSendSystemAnalyticsData sendSystemAnalyticsData)
         {
             var sums = new List<uint>();
             foreach (var update in sendSystemAnalyticsData.UpdateLenSums)

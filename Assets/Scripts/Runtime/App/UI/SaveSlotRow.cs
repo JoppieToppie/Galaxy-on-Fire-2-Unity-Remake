@@ -23,7 +23,7 @@ namespace GoF2Remake.UI
 
         /// <summary>'onDelete': a used slot can be held to delete it; called with the slot once the hold completes (the caller
         /// deletes it and rebuilds the list).</summary>
-        public static Button Build(Database db, int slot, SaveData save, string emptyAutoSaveHint, Action<int> onDelete = null)
+        public static Button Build(Database db, int slot, SaveData save, string emptyAutoSaveHint, Func<int, bool> onDelete = null)
         {
             var row = new Button { focusable = true };
             row.AddToClassList("slot-row");
@@ -67,7 +67,7 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>The row's press ended a delete hold: its click must not load / save the slot.</summary>
-        public static bool HoldUsed(Button row) => row.userData is DeleteHold h && h.used;
+        public static bool HoldUsed(Button row) => row.userData is DeleteHold h && (h.used || h.suppressClick);
 
         /// <summary>The line under a slot list saying how to delete (by the current input mode); made once, kept current.</summary>
         public static void AttachHint(ScrollView list)
@@ -97,14 +97,14 @@ namespace GoF2Remake.UI
             readonly int slot;
             readonly Label state;
             readonly string stateText;
-            readonly Action<int> onDelete;
+            readonly Func<int, bool> onDelete;
             readonly VisualElement fill;
             Source source;
             float startTime;
             Vector2 pointerStart;
-            public bool used;
+            public bool used, suppressClick;
 
-            public DeleteHold(Button row, int slot, Label state, Action<int> onDelete)
+            public DeleteHold(Button row, int slot, Label state, Func<int, bool> onDelete)
             {
                 this.row = row;
                 this.slot = slot;
@@ -115,6 +115,7 @@ namespace GoF2Remake.UI
                 fill.AddToClassList("slot-delete-fill");
                 row.Insert(0, fill);
                 row.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0) Begin(Source.Pointer, e.position); }, TrickleDown.TrickleDown);
+                row.RegisterCallback<NavigationSubmitEvent>(_ => suppressClick = false, TrickleDown.TrickleDown);
                 row.RegisterCallback<PointerMoveEvent>(e =>
                 {
                     // A drag (the list scrolling) is no hold.
@@ -130,6 +131,7 @@ namespace GoF2Remake.UI
             void Begin(Source s, Vector2 at)
             {
                 if (used) return;
+                suppressClick = false;
                 source = s;
                 startTime = Time.realtimeSinceStartup;
                 pointerStart = at;
@@ -161,10 +163,15 @@ namespace GoF2Remake.UI
                 row.AddToClassList("slot-row--deleting");
                 state.text = Localization.Extra("slotHoldDelete", "Hold to delete...");
                 if (t < 1f) return;
+                suppressClick = source == Source.Pointer;
                 if (source == Source.Key) keyLatch = true;
                 used = true;
                 source = Source.None;
-                onDelete(slot);
+                if (!onDelete(slot))
+                {
+                    Cancel();
+                    used = false;
+                }
             }
         }
     }

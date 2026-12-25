@@ -83,6 +83,17 @@ namespace GoF2Remake.Flight
         Transform anchor;
         float px, py, distance = 3800f, wheel, pinch;
         Vector2 fling, touchDrag;
+
+        public static Vector2 Coast(ref Vector2 speed, float frames)
+        {
+            float magnitude = speed.magnitude;
+            if (magnitude <= 1f) { speed = Vector2.zero; return Vector2.zero; }
+            float untilStop = Mathf.Log(1f / magnitude) / Mathf.Log(0.9f);
+            float decay = Mathf.Pow(0.9f, Mathf.Min(frames, untilStop));
+            var move = speed * ((1f - decay) / 0.1f);
+            speed = frames >= untilStop ? Vector2.zero : speed * decay;
+            return move;
+        }
         bool touchHeld;
         /// <summary>FlightHud: the cursor is captured for mouse steering, so in free look plain mouse movement orbits the
         /// camera (remake: the PC version has no mouse free look; the middle button held does the same without it).</summary>
@@ -122,14 +133,22 @@ namespace GoF2Remake.Flight
         {
             if (manualFrame != Time.frameCount)
             {
+                var active = Current == Mode.Turret && turretIndex >= 0 && turretIndex < manualCache.Count ? manualCache[turretIndex] : null;
                 PlayerTurret.On(gameObject, manualCache);   // refilled in place: no allocation
-                manualCache.RemoveAll(t => t.IsAuto);
+                manualCache.RemoveAll(t => t.IsAuto || t.Gunnered || t.Wrecked);
                 manualFrame = Time.frameCount;
+                if (!ReferenceEquals(active, null))
+                {
+                    turretIndex = manualCache.IndexOf(active);
+                    if (turretIndex < 0 && active != null) active.SetTurretView(false);
+                }
             }
             return manualCache;
         }
         readonly System.Collections.Generic.List<PlayerTurret> manualCache = new System.Collections.Generic.List<PlayerTurret>();
         int manualFrame = -1;
+
+        bool HasNextTurret => Manual().Count > turretIndex + 1 && turretIndex >= 0;
 
         PlayerTurret CurrentTurret
         {
@@ -155,7 +174,7 @@ namespace GoF2Remake.Flight
 
         /// <summary>MGame::nextCamId: the mode the camera button leads to (remake: Turret again while another manual turret
         /// follows).</summary>
-        public Mode Next => NextMode(Current, Base, Current == Mode.Turret ? turretIndex + 1 < Manual().Count : TurretMode,
+        public Mode Next => NextMode(Current, Base, Current == Mode.Turret ? HasNextTurret : TurretMode,
                                      Settings.CockpitInCameraCycle && !VrFlags.Enabled);
 
         /// <summary>The cycle's rule. 'turretNext': a (further) turret view follows. 'cockpit' (Options > Controls, off by
@@ -173,7 +192,7 @@ namespace GoF2Remake.Flight
             // there at all).
             if (DockedView != null && DockedView() && (Blocked == null || !Blocked()))
             {
-                if (Current == Mode.Turret && turretIndex + 1 < Manual().Count) { EnterTurret(turretIndex + 1, true); return; }
+                if (Current == Mode.Turret && HasNextTurret) { EnterTurret(turretIndex + 1, true); return; }
                 bool turrets = TurretMode && TurretAllowed != null && TurretAllowed();
                 Set(Current != Mode.Turret && turrets ? Mode.Turret : Mode.FreeLook);
                 if (Current == Mode.Standard) Set(Mode.FreeLook);   // a turret view refused
@@ -183,20 +202,24 @@ namespace GoF2Remake.Flight
             {
                 // Docked at an object: standard -> each manual turret -> standard (PlayerEgo::setTurretMode allows it there).
                 if (TurretAllowed == null || !TurretAllowed() || !TurretMode) { if (Current != Mode.Standard) Set(Mode.Standard); RememberBase(); return; }
-                if (Current == Mode.Turret && turretIndex + 1 < Manual().Count) { EnterTurret(turretIndex + 1, true); return; }
+                if (Current == Mode.Turret && HasNextTurret) { EnterTurret(turretIndex + 1, true); return; }
                 Set(ShipView ? Mode.Turret : Mode.Standard);
                 RememberBase();
                 return;
             }
-            if (Current == Mode.Turret && turretIndex + 1 < Manual().Count) { EnterTurret(turretIndex + 1, true); return; }
-            if (chase != null && Current == Mode.Standard)
-            {
-                // EVERSPACE 2's camera: the far view -> the close view -> on (ICycleCameraView)
-                if (chase.Es2Mode && !chase.es2Close) { chase.es2Close = true; Message?.Invoke(Localization.Extra("es2CloseView", "Close view")); return; }
-                chase.es2Close = false;
-            }
+            if (Current == Mode.Turret && HasNextTurret) { EnterTurret(turretIndex + 1, true); return; }
+            if (StepEs2Close()) return;
             Set(Next);
             RememberBase();
+        }
+
+        bool StepEs2Close()
+        {
+            if (chase == null || Current != Mode.Standard) return false;
+            if (!chase.Es2Mode || chase.es2Close) { chase.es2Close = false; return false; }
+            chase.es2Close = true;
+            Message?.Invoke(Localization.Extra("es2CloseView", "Close view"));
+            return true;
         }
 
         /// <summary>Holding the camera button this long switches the ship view (ToggleCockpit) instead of cycling.</summary>
@@ -210,6 +233,7 @@ namespace GoF2Remake.Flight
         public void CycleCameraView()
         {
             if (Blocked != null && Blocked()) return;
+            if (StepEs2Close()) return;
             Set(NextMode(Current, Base, false, Settings.CockpitInCameraCycle && !VrFlags.Enabled));
             RememberBase();
         }
@@ -225,7 +249,7 @@ namespace GoF2Remake.Flight
                 return;
             }
             if (Current != Mode.Turret) Set(Mode.Turret);
-            else if (turretIndex + 1 < Manual().Count) EnterTurret(turretIndex + 1, true);
+            else if (HasNextTurret) EnterTurret(turretIndex + 1, true);
             else Set(Base);
         }
 
@@ -283,6 +307,8 @@ namespace GoF2Remake.Flight
         /// The mode's name carries the turret's number when there are several.</summary>
         void EnterTurret(int index, bool announce)
         {
+            if (GetComponent<WeaponSystem>()?.SteeringMissile == true) { Set(Base, false); return; }
+            Manual();
             turretIndex = index;
             Current = Mode.Turret;
             var t = CurrentTurret;
@@ -527,13 +553,8 @@ namespace GoF2Remake.Flight
                 delta += new Vector2(d.x, -d.y);
                 held = true;
             }
-            if (held) fling = delta;
-            else if (fling != Vector2.zero)
-            {
-                delta = fling * frames;
-                fling *= Mathf.Pow(0.9f, frames);
-                if (fling.magnitude <= 1f) fling = Vector2.zero;
-            }
+            if (held) fling = frames > 0f ? delta / frames : Vector2.zero;
+            else if (fling != Vector2.zero) delta = Coast(ref fling, frames);
             var pad = Gamepad.current;
             if (pad != null)
             {

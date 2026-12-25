@@ -51,6 +51,7 @@ namespace GoF2Remake.Flight
         public static PlayerCloak Attach(GameObject player, Database db, int ship, Target target, Transform model)
         {
             var item = Shop.FirstMounted(db, 21) ?? (db.IntegratedCloak(ship) >= 0 ? db.Item(db.IntegratedCloak(ship)) : null);
+            if (target != null) target.passiveStealthGenerator = item != null;
             if (item == null) return null;
             var c = player.AddComponent<PlayerCloak>();
             c.Rules = new Cloak(item.index, item.Attr(35, 10000), item.Attr(36, 2000), item.Attr(38, 1), Session.Difficulty, item.Attr(Cloak.CooldownAttr));
@@ -118,7 +119,7 @@ namespace GoF2Remake.Flight
 
         void OnDestroy()
         {
-            if (target != null) { target.cloaked = false; target.phased = false; }
+            if (target != null) { target.cloaked = target.TryGetComponent<PlayerDevices>(out var devices) && devices.HiddenByCloud; target.phased = false; }
             GoF2Remake.Visuals.CloakPass.Request(this, false);
             GoF2Remake.Visuals.CloakPass.DrawAfterHull(this, null);   // Modified
             foreach (var h in hull) foreach (var m in h.cloak) Destroy(m);
@@ -133,13 +134,30 @@ namespace GoF2Remake.Flight
             if (!Rules.Break()) return;
             if (cloaked)
             {
-                target.cloaked = false;
+                target.cloaked = target.TryGetComponent<PlayerDevices>(out var devices) && devices.HiddenByCloud;
                 target.phased = false;
                 Play();
                 Swap(false);
             }
             Message?.Invoke(Localization.Extra("cloakDisrupted", "Cloak disrupted!"));
         }
+
+        /// <summary>Remake (the seamless planet jump, HyperJump; a wormhole's passage, WormholeRide, as the ship goes in, the
+        /// user 2026-12-19): the cloak comes off as the drive engages, through its own
+        /// closing fade (Cloak.WindDown: the hull dissolving back in, then its cooldown, as when its time runs out; Update
+        /// plays it), well over before the next orbit takes over; a charge just ends. Its sound plays as the fade starts
+        /// (the user, 2026-12-13: at its end it came only after the drive's "Activating hyperdrive.", as if held back), not
+        /// again at the end.</summary>
+        public void Disengage()
+        {
+            if (Rules == null) return;
+            bool cloaked = Rules.Cloaked;
+            if (!Rules.WindDown() || !cloaked) return;
+            Play();
+            quietEnd = true;
+        }
+        /// <summary>The cloak's end makes no sound: Disengage played it as the fade began.</summary>
+        bool quietEnd;
 
         /// <summary>The ship's cloak, if it has one (the player's ship root).</summary>
         public static PlayerCloak Of(Component c) => c != null ? c.GetComponentInParent<PlayerCloak>() : null;
@@ -148,6 +166,8 @@ namespace GoF2Remake.Flight
         public void Use()
         {
             if (Rules == null || !Rules.Available || !target.Alive) return;
+            if (FindAnyObjectByType<GoF2Remake.World.HyperJump>() != null) return;   // remake: not in the seamless planet jump
+            if (FindAnyObjectByType<GoF2Remake.World.WormholeRide>() != null) return;   // ... nor in a wormhole's passage
             bool free = Cheats.FreeJumps;   // remake: the Debug panel's free jumps cover the cloak's cells too
             if (!Rules.TryStart(free ? int.MaxValue : Shop.CargoOf(Cloak.EnergyCellItem)))
             {
@@ -168,15 +188,17 @@ namespace GoF2Remake.Flight
             switch (Rules.Update(dtMs, Cheats.NoEquipmentCooldown))   // remake debug: no cooldown
             {
                 case Cloak.Event.Engaged:
+                    quietEnd = false;
                     target.cloaked = true;
                     target.phased = Phases;
                     Play();
                     Swap(true);
                     break;
                 case Cloak.Event.Ended:
-                    target.cloaked = false;
+                    target.cloaked = target.TryGetComponent<PlayerDevices>(out var devices) && devices.HiddenByCloud;
                     target.phased = false;
-                    Play();
+                    if (!quietEnd) Play();
+                    quietEnd = false;
                     Swap(false);
                     break;
                 case Cloak.Event.Ready:

@@ -57,10 +57,27 @@ namespace GoF2Remake.Data
             }
         }
 
-        static void Write()
+        static int LoadedAmount(ItemData item, int amount) => Mathf.Max(item.TypeId == 1 ? 0 : 1, amount);
+
+        static bool Write(int slot, Preset preset)
         {
-            try { File.WriteAllText(FilePath, JsonUtility.ToJson(Data, true)); SaveFolder.AfterLocalChange(); }
-            catch (Exception e) { Debug.LogWarning($"Ship presets: {e.Message}"); }
+            var data = Data;
+            var old = data.slots[slot];
+            data.slots[slot] = preset;
+            try
+            {
+                string temp = FilePath + ".tmp";
+                File.WriteAllText(temp, JsonUtility.ToJson(data, true));
+                File.Move(temp, FilePath, true);
+            }
+            catch (Exception e)
+            {
+                data.slots[slot] = old;
+                Debug.LogWarning($"Ship presets: {e.Message}");
+                return false;
+            }
+            SaveFolder.AfterLocalChange();
+            return true;
         }
 
         /// <summary>The slot's preset, or null when it is empty.</summary>
@@ -115,16 +132,14 @@ namespace GoF2Remake.Data
             };
             foreach (var e in Session.Equipment) if (!e.builtIn) p.equipment.Add(new Stack { item = e.item, amount = e.amount });   // built-ins come with the hull
             p.mods.AddRange(Session.ShipMods);
-            Data.slots[slot] = p;
-            Write();
+            if (!Write(slot, p)) return Localization.Extra("presetWriteFailed", "Could not write ship presets.");
             return string.Format(Localization.Extra("presetSaved", "Saved to preset {0}: {1}."), slot + 1, hull != null ? hull.label : GameNames.Ship(p.ship));
         }
 
         public static string Delete(int slot)
         {
             if (Get(slot) == null) return Localization.Extra("presetNothing", "That slot is empty.");
-            Data.slots[slot] = new Preset();
-            Write();
+            if (!Write(slot, new Preset())) return Localization.Extra("presetWriteFailed", "Could not write ship presets.");
             return string.Format(Localization.Extra("presetDeleted", "Preset {0} deleted."), slot + 1);
         }
 
@@ -144,7 +159,7 @@ namespace GoF2Remake.Data
             foreach (var s in p.equipment)
             {
                 if (db.Item(s.item) == null || Modding.ModContent.IsMissingItem(s.item)) { dropped++; continue; }
-                equipment.Add(new ItemStack(s.item, Mathf.Max(1, s.amount)));
+                equipment.Add(new ItemStack(s.item, LoadedAmount(db.Item(s.item), s.amount)));
             }
             Session.Equipment = equipment;
             Session.ShipMods = new List<int>(p.mods);

@@ -348,7 +348,7 @@ namespace GoF2Remake.UI
                 // Remake: between the systems a system (or one of its planets) shows its own race, not the orbit left's.
                 var icon = locked.kind == Navigation.Kind.Planet ? null
                          : locked.kind == Navigation.Kind.Waypoint ? Tex(locked.freelance ? "map_freelance" : "map_story")
-                         : locked.kind == Navigation.Kind.System && locked.system >= 0 ? RaceIcon(RaceOfSystem(locked.system))
+                         : locked.kind == Navigation.Kind.System && locked.system >= 0 ? SystemIcon(locked.system)
                          : RaceIcon(systemRace);
                 lockClass.style.display = icon != null ? DisplayStyle.Flex : DisplayStyle.None;
                 Image(lockClass, icon);
@@ -373,6 +373,12 @@ namespace GoF2Remake.UI
         {
             var s = GoF2Remake.Data.Database.Shared.Systems.Find(x => x.index == system);
             return s != null && GoF2Remake.Data.GalaxyMap.HasOwner(system) ? s.raceId : -1;
+        }
+
+        Texture2D SystemIcon(int system)
+        {
+            int race = RaceOfSystem(system);
+            return race < 0 ? null : RaceIcon(race);
         }
 
         Texture2D RaceIcon(int race)

@@ -48,9 +48,28 @@ namespace GoF2Remake.Tests
             ModdingGuide.FolderOverride = null;
             ModdingGuide.Forget();
             foreach (var (file, _) in ModdingGuide.Files)
-                Assert.IsTrue(ModdingGuide.Has(file), $"{ModdingGuide.RepositoryFolder}/{file} missing");
+                Assert.IsTrue(ModdingGuide.Has(file), $"{ModdingGuide.RepositoryPath(file)} missing");
             Assert.Greater(ModdingGuide.Headings("SKILL.md").Count, 5);
             Assert.IsNotNull(ModdingGuide.Section("guide.md", "Ships", out _));
+        }
+
+        [Test]
+        public void NativeDocumentationIsDiscoverableThroughMcp()
+        {
+            ModdingGuide.FolderOverride = null;
+            ModdingGuide.Forget();
+            Assert.AreEqual(Path.Combine("Modding", "README.md"), ModdingGuide.RepositoryPath("guide.md"));
+            Assert.AreEqual("NATIVE_FEATURES.md", ModdingGuide.Find("native_features"));
+            Assert.Greater(ModdingGuide.Search("stationBuildSeconds", "NATIVE_FEATURES.md").Count, 0);
+            StringAssert.Contains("stationBuildSeconds", RunReadGuide(new JObject
+            {
+                ["file"] = "NATIVE_FEATURES.md", ["section"] = "Player-built stations and gates"
+            }));
+            var list = (JArray)Dispatch(Rpc("resources/list"))["result"]["resources"];
+            CollectionAssert.IsSubsetOf(ModdingGuide.Files.Select(f => "gof2-guide://" + f.file).ToArray(),
+                list.Select(r => (string)r["uri"]).ToArray());
+            var read = Dispatch(Rpc("resources/read", new JObject { ["uri"] = "gof2-guide://NATIVE_FEATURES.md" }))["result"]["contents"][0];
+            StringAssert.Contains("raceOrigins.json", (string)read["text"]);
         }
 
         [Test]
@@ -78,7 +97,13 @@ namespace GoF2Remake.Tests
         {
             string r = ModdingGuide.Range("reference.md", 1, 3000);
             Assert.LessOrEqual(r.Length, ModdingGuide.MaxChars + 100);
-            StringAssert.Contains("it goes on at line", r);
+            var footer = System.Text.RegularExpressions.Regex.Match(r, @"it goes on at line (\d+) of 3000\]$");
+            Assert.IsTrue(footer.Success);
+            int next = int.Parse(footer.Groups[1].Value);
+            var rows = r.Split('\n').Where(line => line.StartsWith("row ")).ToArray();
+            Assert.AreEqual(next - 1, rows.Length);
+            StringAssert.StartsWith($"row {next - 1} ", rows.Last());
+            StringAssert.StartsWith($"row {next} ", ModdingGuide.Range("reference.md", next, 1));
             StringAssert.StartsWith("row 10 ", ModdingGuide.Range("reference.md", 10, 2));
         }
 

@@ -6,6 +6,7 @@ using Unity.Netcode.Analytics;
 using Unity.Networking.Transport;
 using UnityEditor;
 using UnityEditor.PackageManager;
+using UnityEngine;
 using UnityEngine.Analytics;
 
 namespace Unity.Netcode.Editor
@@ -51,13 +52,20 @@ namespace Unity.Netcode.Editor
 
             var numMainClientWorlds = 0;
             var numServerWorlds = 0;
+            var hasServerAnalytics = false;
             foreach (var world in World.All)
             {
-                var sent = NetCodeAnalyticsState.GetUpdateLength(world);
-                if (sent > 0)
+                var hasSendSystemAnalytics = NetCodeAnalyticsState.TryGetSendSystemAnalytics(world, out var sendSystemAnalytics);
+                if (hasSendSystemAnalytics)
                 {
-                    amount++;
-                    serializedSent += sent;
+                    hasServerAnalytics = true;
+
+                    var sent = NetCodeAnalyticsState.ComputeAverageUpdateLengths(sendSystemAnalytics);
+                    if (sent > 0)
+                    {
+                        amount++;
+                        serializedSent += sent;
+                    }
                 }
 
                 if (world.IsServer())
@@ -89,6 +97,19 @@ namespace Unity.Netcode.Editor
                     data.SnapshotTargetSize = TryGetSingleton<NetworkStreamSnapshotTargetSize>(world, out var snapshotTargetSize)
                         ? snapshotTargetSize.Value
                         : NetworkParameterConstants.MaxMessageSize;
+
+                    if (hasSendSystemAnalytics)
+                    {
+                        var spawnAnalytics = sendSystemAnalytics.SpawnAnalytics.Value;
+                        data.GhostObjectSpawnCount = spawnAnalytics.GhostObjectSpawnCount;
+                        data.EcsGhostSpawnCount = spawnAnalytics.EcsGhostSpawnCount;
+
+                        // TODO-future: Update this logic when GhostObject prespawns are supported
+                        if (TryGetSingleton<ServerPreSpawnAnalytics>(world, out var preSpawnAnalytics))
+                        {
+                            data.EcsGhostSpawnCount += preSpawnAnalytics.PreSpawnCount;
+                        }
+                    }
                 }
 
                 void CollectMainClientData()
@@ -108,6 +129,20 @@ namespace Unity.Netcode.Editor
                     using var predictedGhostQuery = world.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<PredictedGhost>());
                     var predictionCount = predictedGhostQuery.CalculateEntityCountWithoutFiltering();
                     TryGetSingleton<PredictionSwitchingAnalyticsData>(world, out var predictionSwitchingAnalyticsData);
+
+                    // Only capture client spawn data if we don't have server data
+                    // The server data is more complete than client world data and counting both will distort the metrics.
+                    if (!hasServerAnalytics && TryGetSingleton<GhostSpawnSystemAnalytics>(world, out var spawnSystemAnalytics))
+                    {
+                        data.GhostObjectSpawnCount = spawnSystemAnalytics.GhostObjectSpawnCount;
+                        data.EcsGhostSpawnCount = spawnSystemAnalytics.TotalSpawnCount - spawnSystemAnalytics.GhostObjectSpawnCount;
+
+                        // TODO-future: Update this logic when GhostObject prespawns are supported
+                        if (TryGetSingleton<ClientPreSpawnAnalytics>(world, out var preSpawnAnalytics))
+                        {
+                            data.EcsGhostSpawnCount += preSpawnAnalytics.PreSpawnCount;
+                        }
+                    }
                     data.MainClientData = new MainClientData
                     {
                         RelevancyMode = (int)ghostRelevancy.GhostRelevancyMode,
@@ -293,6 +328,8 @@ namespace Unity.Netcode.Editor
         // (deprecated, RemovedAfter 6.8) ability to add multiple configs. >1 implies deprecated multi-config usage.
         // TODO (6.8): Once multiple configs are removed this should always report 1.
         public int NetCodeConfigCount;
+        public int GhostObjectSpawnCount;
+        public int EcsGhostSpawnCount;
 
         public override string ToString()
         {
@@ -308,6 +345,8 @@ namespace Unity.Netcode.Editor
                            $"{nameof(NumMainClientWorlds)}:{NumMainClientWorlds}, " +
                            $"{nameof(NumServerWorlds)}:{NumServerWorlds}, " +
                            $"{nameof(NetCodeConfigCount)}:{NetCodeConfigCount}, " +
+                           $"{nameof(GhostObjectSpawnCount)}:{GhostObjectSpawnCount}, " +
+                           $"{nameof(EcsGhostSpawnCount)}:{EcsGhostSpawnCount}, " +
                            $" {nameof(GhostTypes)}:\n");
 
             foreach (var ghostTypeData in GhostTypes)
@@ -369,16 +408,59 @@ namespace Unity.Netcode.Editor
         public const string k_Scale = "NetcodeGhostComponentScale";
         public const int k_ScaleVersion = 3;
         public const string k_Configuration = "NetcodeGhostComponentConfiguration";
-        public const int k_ConfigurationVersion = 2;
+
+        // Lets tests buffer without enabling editor analytics; sending still requires EditorAnalytics.enabled.
+        internal static bool s_BufferWithoutEditorAnalytics;
+
+        internal static bool isBufferingEnabled => EditorAnalytics.enabled || s_BufferWithoutEditorAnalytics;
 
         /// <summary>
         /// This will add or update the buffer containing the configuration data from a <see cref="GhostAuthoringComponent"/>.
+        /// Will calculate if this is a <see cref="GhostObject"/> or not.
         /// </summary>
         /// <param name="ghostComponent">Retrieve data from this component.</param>
-        /// <param name="numVariants">Count of the number of variants on this ghost.</param>
-        public static void BufferConfigurationData(BaseGhostSettings ghostComponent, int numVariants)
+        public static void BufferConfigurationData(BaseGhostSettings ghostComponent)
         {
-            var analyticsData = new GhostConfigurationAnalyticsData
+            if (ghostComponent is GhostObject ghostObject)
+            {
+                BufferGhostObjectConfigurationData(ghostObject);
+                return;
+            }
+
+            var analyticsData = GatherBaseConfigurationData(ghostComponent, false);
+            NetCodeAnalytics.StoreGhostComponent(analyticsData);
+        }
+
+        /// <summary>
+        /// This will add or update the buffer containing the configuration data from a <see cref="GhostObject"/>.
+        /// For a <see cref="GhostAuthoringComponent"/>, ensure you use <see cref="BufferConfigurationData"/> instead.
+        /// </summary>
+        public static void BufferGhostObjectConfigurationData(GhostObject ghostObject)
+        {
+            var analyticsData = GatherBaseConfigurationData(ghostObject, true);
+
+            // Add additional GhostObject only fields
+            analyticsData.useUniformScale = ghostObject.UseUniformScale;
+            analyticsData.delaySpawning = ghostObject.DelaySpawning;
+            analyticsData.parentReplication = ghostObject.ParentReplication;
+            analyticsData.skipAutomaticPrefabRegistration = ghostObject.SkipAutomaticPrefabRegistration;
+
+            NetCodeAnalytics.StoreGhostComponent(analyticsData);
+        }
+
+        /// <summary>
+        ///  Gets base analytics data from any BaseGhostSettings MonoBehaviour
+        /// </summary>
+        /// <param name="ghostComponent">Retrieve data from this component.</param>
+        /// <param name="isGhostObject">
+        /// Whether this BaseGhostSettings is a known <see cref="GhostObject"/> or not.
+        /// Use the relevant parent function (<see cref="BufferConfigurationData"/> or <see cref="BufferGhostObjectConfigurationData"/> to avoid needing to recompute this value.
+        /// </param>
+        /// <returns></returns>
+        private static GhostConfigurationAnalyticsData GatherBaseConfigurationData(BaseGhostSettings ghostComponent, bool isGhostObject)
+        {
+            var numVariants = GhostAuthoringInspectionComponent.CollectAllComponentOverridesInInspectionComponents(ghostComponent, false).Count;
+            return new GhostConfigurationAnalyticsData
             {
                 id = ghostComponent.prefabId,
                 autoCommandTarget = ghostComponent.SupportAutoCommandTarget,
@@ -387,8 +469,18 @@ namespace Unity.Netcode.Editor
                 importance = ghostComponent.Importance,
                 maxSendRateHz = ghostComponent.MaxSendRate,
                 variance = numVariants,
+                hasOwner = ghostComponent.HasOwner,
+                supportedGhostModes = ghostComponent.SupportedGhostModes.ToString(),
+                trackInterpolationDelay = ghostComponent.TrackInterpolationDelay,
+                ghostGroup = ghostComponent.GhostGroup,
+                usePreSerialization = ghostComponent.UsePreSerialization,
+                useSingleBaseline = ghostComponent.UseSingleBaseline,
+                rollbackPredictedSpawnedGhostState = ghostComponent.RollbackPredictedSpawnedGhostState,
+                rollbackPredictionOnStructuralChanges = ghostComponent.RollbackPredictionOnStructuralChanges,
+                snapshotHistorySize = ghostComponent.SnapshotHistorySize,
+                fullTickSmoothing = ghostComponent.FullTickSmoothing.ToString(),
+                isGhostObject =  isGhostObject,
             };
-            NetCodeAnalytics.StoreGhostComponent(analyticsData);
         }
 
         /// <summary>

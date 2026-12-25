@@ -147,7 +147,8 @@ namespace GoF2Remake.Multiplayer
                 case Order.Give:
                     if (!NetGuard.Item(a) || b < 1) return;
                     b = Mathf.Min(b, MaxGive);
-                    if (c == 1 && docked != null && docked.Stock != null)
+                    if (c == 1 && (docked == null || docked.Stock == null)) { Notice(by, "Could not mount the item. Dock first."); break; }
+                    if (c == 1)
                         Notice(by, $"{UI.ItemInfo.ItemName(a)}: {Cheats.GiveAndMount(NetGame.Db, docked.Stock, a, b)}");
                     else
                     {
@@ -245,11 +246,11 @@ namespace GoF2Remake.Multiplayer
                 case Order.Title:
                 {
                     int nl = (text ?? "").IndexOf('\n');
-                    EventScreen.ShowTitle(nl < 0 ? text : text.Substring(0, nl), nl < 0 ? "" : text.Substring(nl + 1), a / 1000f);
+                    EventScreen.ShowTitle(EventHost.Personalize(nl < 0 ? text : text.Substring(0, nl)), EventHost.Personalize(nl < 0 ? "" : text.Substring(nl + 1)), a / 1000f);
                     break;
                 }
                 case Order.Timer:
-                    EventScreen.ShowTimer(a, text);
+                    EventScreen.ShowTimer(a, EventHost.Personalize(text));
                     break;
                 case Order.Scoreboard:
                     EventScreen.ShowScoreboard(text);
@@ -296,16 +297,16 @@ namespace GoF2Remake.Multiplayer
                     // "id US name US face US text": a story speaker (a name = renamed), a generated face (-1) or the reader (-2).
                     var f = (text ?? "").Split('\u001f');
                     if (f.Length < 4 || !SpeakerSpec.TryParse(text, '\u001f', out var who)) return;
+                    who = who.ResolveLocalReader();
                     int id = who.id;
                     string me = EventHost.LocalName;
-                    var line = new Traffic.Chatter { text = f[3].Replace("%player%", me), speaker = who.name.Replace("%player%", me) };
+                    var line = new Traffic.Chatter { text = EventHost.Personalize(f[3]), speaker = EventHost.Personalize(who.name) };
                     line.voice = Modding.ModVoices.Take(ref line.text);   // "[voice <clip>]" (the radio's 2 s delay covers the loading)
                     Modding.ModVoices.Preload(line.voice);
                     if (id == SpeakerSpec.Generated) line.portrait = who.face ?? new int[0];
-                    else if (id == SpeakerSpec.Character) { line.character = who.characterKey; line.speaker = who.DisplayName(me); }
+                    else if (id == SpeakerSpec.Character) { line.character = who.characterKey; if (line.speaker.Length == 0) line.speaker = who.DisplayName(me); }
                     else
                     {
-                        if (id == -2) { id = 0; line.speaker = me; }
                         line.speakerId = id >= 0 && id < StoryTable.SpeakerCount ? id : 0;
                         if (string.IsNullOrEmpty(line.speaker)) line.speaker = StoryTable.SpeakerName(line.speakerId);
                     }
@@ -346,10 +347,9 @@ namespace GoF2Remake.Multiplayer
                         var f = line.Split('\u001f');
                         if (f.Length == 4 && f[0] == "R") { int.TryParse(f[1], out int cr); rewards.Add((cr, f[2], f[3])); continue; }
                         if (f.Length < 4 || list.Count >= 20 || !SpeakerSpec.TryParse(line, '\u001f', out var who)) continue;
-                        string name = who.name.Replace("%player%", me), body = f[3].Replace("%player%", me);
+                        who = who.ResolveLocalReader();
+                        string name = EventHost.Personalize(who.name), body = EventHost.Personalize(f[3]);
                         int id = who.id;
-                        // The reader: Keith's face (the player character, speaker 0) with their pilot name.
-                        if (id == SpeakerSpec.Reader) id = 0;
                         string character = null;
                         if (id == SpeakerSpec.Character) { id = -1; character = who.characterKey; if (name.Length == 0) name = who.DisplayName(me); }
                         if (id >= StoryTable.SpeakerCount) continue;
@@ -359,7 +359,7 @@ namespace GoF2Remake.Multiplayer
                                                             character = character, voice = voice });
                     }
                     // The reward pages pay when the dialogue closes (at once without pages).
-                    EventScreen.QueueDialog(list, rewards.Count == 0 ? null : (System.Action)(() => { foreach (var r in rewards) GrantReward(r.credits, r.items, r.heading); }));
+                    EventScreen.QueueDialog(list, rewards.Count == 0 ? null : (System.Action)(() => { foreach (var r in rewards) GrantReward(r.credits, r.items, r.heading); }), lasting: EventHost.Local && rewards.Count > 0);
                     break;
                 }
                 case Order.Reward:

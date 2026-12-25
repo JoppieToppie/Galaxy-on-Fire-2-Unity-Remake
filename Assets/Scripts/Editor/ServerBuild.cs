@@ -225,9 +225,12 @@ namespace GoF2Remake.EditorTools
                 options = BuildOptions.None,
             };
             BuildSummary s;
-            ServerAudioStrip.Strip();
-            ServerAudioStrip.Active = true;
-            try { s = BuildPipeline.BuildPlayer(options).summary; }
+            try
+            {
+                ServerAudioStrip.Strip();
+                ServerAudioStrip.Active = true;
+                s = BuildPipeline.BuildPlayer(options).summary;
+            }
             finally
             {
                 ServerAudioStrip.Active = false;
@@ -274,19 +277,25 @@ namespace GoF2Remake.EditorTools
         static void Zip(string folder, string zipPath, string top, bool unix)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(zipPath));
-            if (File.Exists(zipPath)) File.Delete(zipPath);
-            var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create);
-            foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            string staged = zipPath + "." + Guid.NewGuid().ToString("N") + ".part";
+            try
             {
-                string rel = Path.GetRelativePath(folder, file).Replace('\\', '/');
-                if (rel.Contains("_BackUpThisFolder_ButDontShipItWithYourGame") || rel.Contains("_DoNotShip")) continue;
-                var entry = archive.CreateEntryFromFile(file, top + "/" + rel, System.IO.Compression.CompressionLevel.Optimal);
-                if (!unix) continue;
-                bool exec = rel.EndsWith(".x86_64") || rel.EndsWith(".so") || rel.EndsWith(".sh");
-                entry.ExternalAttributes = (exec ? 0x81ED : 0x81A4) << 16;   // S_IFREG | 0755 / 0644
+                using (var archive = ZipFile.Open(staged, ZipArchiveMode.Create))
+                {
+                    foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                    {
+                        string rel = Path.GetRelativePath(folder, file).Replace('\\', '/');
+                        if (rel.Contains("_BackUpThisFolder_ButDontShipItWithYourGame") || rel.Contains("_DoNotShip")) continue;
+                        var entry = archive.CreateEntryFromFile(file, top + "/" + rel, System.IO.Compression.CompressionLevel.Optimal);
+                        if (!unix) continue;
+                        bool exec = rel.EndsWith(".x86_64") || rel.EndsWith(".so") || rel.EndsWith(".sh");
+                        entry.ExternalAttributes = (exec ? 0x81ED : 0x81A4) << 16;   // S_IFREG | 0755 / 0644
+                    }
+                }
+                if (unix) MarkMadeOnUnix(staged);
+                File.Move(staged, zipPath, true);
             }
-            archive.Dispose();
-            if (unix) MarkMadeOnUnix(zipPath);
+            finally { File.Delete(staged); }
         }
 
         /// <summary>Info-ZIP's unzip applies an entry's Unix mode only when its "version made by" names Unix (3); .NET writes

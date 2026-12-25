@@ -141,7 +141,9 @@ namespace GoF2Remake.Events
             public readonly int[] counts = new int[4];
             public int[] bodies;
             public readonly HashSet<ulong> waiting = new HashSet<ulong>();
-            public float deadline;
+            public float seconds;
+            public readonly Dictionary<ulong, float> deadlines = new Dictionary<ulong, float>();
+            public readonly HashSet<ulong> visible = new HashSet<ulong>();
         }
 
         /// <summary>One flow of the event: the main one, or a parallel / every block's.</summary>
@@ -184,11 +186,12 @@ namespace GoF2Remake.Events
             public readonly HashSet<long> down = new HashSet<long>();
             /// <summary>The orbits its ships were seen in, kept after they vanish (CheckEmpty).</summary>
             public readonly HashSet<int> stations = new HashSet<int>();
+            public readonly EventNamedTargetTracker named = new EventNamedTargetTracker();
         }
 
 
         static readonly string[] Triggers = { "died", "docked", "launched", "joined", "left", "entered", "kill", "cleared", "pvpkill", "respawned", "near", "hacked", "pad", "scanned" };
-        static readonly string[] MissionKeys = { "title", "offer", "client", "reward", "players", "stations", "kind", "starts", "chance", "takers", "repeat", "once",
+        static readonly string[] MissionKeys = { "title", "offer", "client", "reward", "players", "stations", "kind", "starts", "chance", "takers", "repeat", "once", "races",
                                                  "contact", "replevel", "repgain", "difficulty", "where", "weight" };
 
         /// <summary>A bar mission's details: the Start node's Mission settings (the "mission &lt;key&gt; &lt;value&gt;" lines).</summary>
@@ -197,6 +200,28 @@ namespace GoF2Remake.Events
             public const int DefaultChance = 35;
 
             public string name = "", title = "", offer = "", client = "", reward = "", starts = "";
+            internal static bool ValidRaceReference(string reference)
+            {
+                if (string.IsNullOrWhiteSpace(reference)) return false;
+                reference = reference.Trim();
+                if (int.TryParse(reference, out int stock)) return stock >= 0 && stock <= 10;
+                if (Modding.ModRaces.GameRaceWord(reference) >= 0) return true;
+                // Qualified custom keys may refer to a mod currently being edited,
+                // so validate their form here and resolve against active mods at runtime.
+                var parts = reference.Split(':');
+                return parts.Length == 2 && Modding.ModManifest.ValidId(parts[0]) && Modding.ModManifest.ValidId(parts[1]);
+            }
+            public readonly List<string> races = new List<string>(); // empty: unrestricted; stable race references, never reputation
+            public bool AllowsRace(string identityKey)
+            {
+                if (races.Count == 0) return true;
+                if (!GoF2Remake.Multiplayer.PlayerIdentity.TryResolveRace(identityKey, out int race)) return false;
+                foreach (string reference in races)
+                    if (Modding.ModRaces.TryResolve(reference, null, out int allowed) && allowed == race) return true;
+                return false;
+            }
+            internal bool AllowsPilot(ulong client) => AllowsRace(EventHost.Local ? Session.PlayerIdentityRace :
+                GoF2Remake.Multiplayer.NetProfiles.StationPolicyRaceOf(GoF2Remake.Multiplayer.NetProfiles.AccountOf(client)));
             public readonly List<int> stations = new List<int>();   // offered at (none: at every station)
             public int minPlayers = 1, maxPlayers = 4;
             // "mission chance": the percentage of a station's bars offering it (EventMissions.Offered: decided for a while per
@@ -215,6 +240,7 @@ namespace GoF2Remake.Events
             // any bar offers it; "mission once": done with success, no bar offers it again in this game (Session.GraphQuestsDone).
             public bool once;
             public bool builtIn;    // one of the game's own examples (Resources/GoF2Events): multiplayer only
+            public bool baseContent;   // the remake's own (ModManager.BaseContent): single player gates it by progress (#432)
             // Remake (Data.Contacts): the client's contact id, the reputation level the mission needs, what completing it adds.
             public string contact = "";
             public int repLevel, repGain = -1;
@@ -253,6 +279,7 @@ namespace GoF2Remake.Events
         /// belonged to (a save's come back through RestorePending).</summary>
         public static void ResetLocal()
         {
+            EventScreen.ResetGameDialogs();
             RestorePending = false;
             if (!EventHost.Local) return;
             foreach (var r in runs.ToArray()) { r.record = null; r.End(); }
@@ -318,7 +345,26 @@ namespace GoF2Remake.Events
         /// <summary>/pvp, /respawn, /restrict and /waypoint while an event's line runs them: undone when that event ends.</summary>
         internal static void NoteFreeForAll(bool on) { if (executing != null) executing.eventPvp = on; }
         internal static void NoteRespawnSet() { if (executing != null) executing.eventRespawn = true; }
-        internal static void NoteRulesSet() { if (executing != null) executing.eventRules = true; }
+        internal static int SetRules(ulong client, int flags)
+        {
+            if (executing == null) return flags | RemainingRules(client);
+            executing.rules[client] = flags;
+            return flags | RemainingRules(client);
+        }
+
+        static int RemainingRules(ulong client)
+        {
+            int flags = 0;
+            foreach (var run in runs)
+                if (run.rules.TryGetValue(client, out int mask)) flags |= mask;
+            return flags;
+        }
+
+        internal static void NoteMusic(ulong client, bool playing)
+        {
+            foreach (var run in runs) run.music.Remove(client);
+            if (playing) executing?.music.Add(client);
+        }
         internal static void NoteFlightSet() { if (executing != null) executing.eventFlight = true; }
         internal static void NoteWaypointSet() { if (executing != null) executing.eventWaypoint = true; }
         internal static void NotePickupSet() { if (executing != null) executing.eventPickup = true; }
@@ -464,7 +510,10 @@ namespace GoF2Remake.Events
             public readonly HashSet<ulong> team;
             public readonly int station;   // a mission: where it was taken (-1: none)
             public bool ended;
-            public bool eventPvp, eventRespawn, eventRules, eventWaypoint, eventWormhole, eventCutscene, eventFade, eventFlight, eventPickup;   // it turned the free for all on / set respawn points / restricted travel / a waypoint
+            public readonly Dictionary<ulong, int> rules = new Dictionary<ulong, int>();
+            public readonly HashSet<ulong> music = new HashSet<ulong>();
+            public string missionName;
+            public bool eventPvp, eventRespawn, eventWaypoint, eventWormhole, eventCutscene, eventFade, eventFlight, eventPickup;   // it turned the free for all on / set respawn points / restricted travel / a waypoint
             public bool eventLoaner;   // it lent ships ("lend"): each player's own ship back when it ends
             public GraphQuestState record;   // single player's lasting run (a quest, a bar mission): what a save keeps (null: none)
             public string objective = "";
@@ -520,8 +569,8 @@ namespace GoF2Remake.Events
                 double best = -1;
                 foreach (var sh in EventHost.EventShips())
                 {
-                    if (!sh.flying || string.IsNullOrEmpty(sh.name)) continue;
-                    if (!string.Equals(sh.name, ship, StringComparison.OrdinalIgnoreCase) && !sh.name.StartsWith(ship + " ", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!HasBatch(sh.tag) || !sh.flying || string.IsNullOrEmpty(sh.name)) continue;
+                    if (!string.Equals(sh.name, ship, StringComparison.OrdinalIgnoreCase) && !EventCutscene.Numbered(sh.name, ship)) continue;
                     foreach (var p in pilots)
                     {
                         if (p == null || !p.InSpace || p.Hull <= 0f || p.Station != sh.station) continue;
@@ -553,14 +602,25 @@ namespace GoF2Remake.Events
                 startTime = EventHost.Now;
             }
 
+            internal static bool ProgressionProbe(string expression, Func<string, string, double> read)
+            {
+                var parser = new Parser(null, expression, read);
+                double value = parser.Or();
+                parser.SkipSpace();
+                if (!parser.AtEnd) throw new Exception("Unexpected text in mission requirement.");
+                return value != 0 && !double.IsNaN(value) && !double.IsInfinity(value);
+            }
+
             /// <summary>A small recursive-descent evaluator: or / and / not, comparisons, + -, * / %, unary -, ( ), numbers,
             /// names and the functions random, min, max.</summary>
             sealed class Parser
             {
                 readonly EventRun run;
                 readonly string s;
+                readonly Func<string, string, double> progression;
                 int i;
-                public Parser(EventRun run, string text) { this.run = run; s = text ?? ""; }
+                public Parser(EventRun run, string text, Func<string, string, double> progression = null)
+                { this.run = run; s = text ?? ""; this.progression = progression; }
                 public bool AtEnd => i >= s.Length;
                 public void SkipSpace() { while (i < s.Length && char.IsWhiteSpace(s[i])) i++; }
 
@@ -596,10 +656,18 @@ namespace GoF2Remake.Events
                     return v;
                 }
 
+                int nesting;
+                double Nested(Func<double> read)
+                {
+                    if (++nesting > 64) throw new Exception("Expression too deeply nested.");
+                    try { return read(); }
+                    finally { nesting--; }
+                }
+
                 double Not()
                 {
-                    if (Word("not")) return Not() == 0 ? 1 : 0;
-                    if (Peek('!') && !PeekAt(1, '=')) { i++; return Not() == 0 ? 1 : 0; }
+                    if (Word("not")) return Nested(Not) == 0 ? 1 : 0;
+                    if (Peek('!') && !PeekAt(1, '=')) { i++; return Nested(Not) == 0 ? 1 : 0; }
                     return Compare();
                 }
 
@@ -644,15 +712,15 @@ namespace GoF2Remake.Events
 
                 double Unary()
                 {
-                    if (Sym("-")) return -Unary();
-                    if (Sym("+")) return Unary();
+                    if (Sym("-")) return -Nested(Unary);
+                    if (Sym("+")) return Nested(Unary);
                     return Atom();
                 }
 
                 double Atom()
                 {
                     SkipSpace();
-                    if (Sym("(")) { double v = Or(); if (!Sym(")")) throw new Exception("\")\" missing."); return v; }
+                    if (Sym("(")) { double v = Nested(Or); if (!Sym(")")) throw new Exception("\")\" missing."); return v; }
                     int start = i;
                     if (i < s.Length && (char.IsDigit(s[i]) || s[i] == '.'))
                     {
@@ -663,9 +731,26 @@ namespace GoF2Remake.Events
                     {
                         while (i < s.Length && (char.IsLetterOrDigit(s[i]) || s[i] == '_')) i++;
                         string name = s.Substring(start, i - start).ToLowerInvariant();
+                        // Eligibility conditions never read the server host's Session or run event commands.
+                        if (progression != null)
+                        {
+                            if (name == "rank" && !Peek('(')) return progression(name, null);
+                            if ((name == "standing" || name == "missionscompleted" || name == "quest") && Sym("("))
+                            {
+                                int from = i;
+                                while (i < s.Length && s[i] != ')') i++;
+                                if (i >= s.Length) throw new Exception("Missing closing parenthesis in mission requirement.");
+                                string arg = s.Substring(from, i - from).Trim();
+                                i++;
+                                if (arg.Length == 0 || arg.IndexOfAny(new[] { '(', '{', '}', ',' }) >= 0)
+                                    throw new Exception("Invalid mission requirement argument.");
+                                return progression(name, arg);
+                            }
+                            throw new Exception("Unsupported multiplayer mission requirement: " + name);
+                        }
                         if ((name == "cargo" || name == "has" || name == "visited" || name == "quest" || name == "option" || name == "won" || name == "standing"
                              || name == "medals" || name == "bought" || name == "produced" || name == "unlocked"
-                             || name == "medal" || name == "killswith" || name == "killed" || name == "stat" || name == "rep") && Peek('('))
+                             || name == "medal" || name == "killswith" || name == "killed" || name == "stat" || name == "rep" || name == "missionscompleted") && Peek('('))
                         {
                             // An item / station / quest by number or name: the text up to its ")" ({expression} parts filled in).
                             Sym("(");
@@ -688,8 +773,10 @@ namespace GoF2Remake.Events
                             i++;
                             return run.PilotsAt(arg, name == "docked");
                         }
-                        if ((name == "alive" || name == "distance" || name == "scanned") && Peek('('))
+                        if ((name == "alive" || name == "killed" || name == "distance" || name == "scanned") && Peek('('))
                         {
+                            // killed(<ship name>): how many of them the players destroyed (an NPC's kill ends alive() too, but
+                            // isn't theirs: a bounty waits for this).
                             // alive(<ship name>): how many of the event's ships of that name fly; distance(<ship name>, x, y, z):
                             // game units from the nearest of them to that point of its orbit (-1: none); distance(player, x, y, z)
                             // the same for the event's players (remake, the GoF3 Ships mod's beacon scans: staying near a point).
@@ -719,7 +806,7 @@ namespace GoF2Remake.Events
                             var args = new List<double>();
                             if (!Sym(")"))
                             {
-                                do args.Add(Or()); while (Sym(","));
+                                do args.Add(Nested(Or)); while (Sym(","));
                                 if (!Sym(")")) throw new Exception("\")\" missing.");
                             }
                             return Call(name, args);
@@ -751,15 +838,22 @@ namespace GoF2Remake.Events
                     }
                     int alive = 0;
                     double best = -1;
+                    bool namedQuery = name == "alive" || name == "killed";
                     foreach (var sh in EventHost.EventShips())
                     {
-                        if (!sh.flying || string.IsNullOrEmpty(sh.name)) continue;
-                        if (!string.Equals(sh.name, ship, StringComparison.OrdinalIgnoreCase) && !sh.name.StartsWith(ship + " ", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (!run.HasBatch(sh.tag) || string.IsNullOrEmpty(sh.name)) continue;
+                        if (!string.Equals(sh.name, ship, StringComparison.OrdinalIgnoreCase) && !EventCutscene.Numbered(sh.name, ship)) continue;
+                        if (namedQuery)
+                        {
+                            run.ObserveNamed(sh);
+                            continue;
+                        }
+                        if (!sh.flying) continue;
                         alive++;
                         double d = Vector3.Distance(sh.position, point);
                         if (best < 0 || d < best) best = d;
                     }
-                    return name == "alive" ? alive : best;
+                    return name == "killed" ? run.NamedTargetKilled(ship) : namedQuery ? run.NamedTargetAlive(ship) : best;
                 }
 
                 static float Coord(string s) => float.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float v)
@@ -768,6 +862,12 @@ namespace GoF2Remake.Events
                 /// <summary>cargo / has / visited / quest with their argument.</summary>
                 static double GameState(string name, string arg)
                 {
+                    if (name == "missionscompleted")
+                    {
+                        if (!Modding.ModRaces.TryResolve(arg, null, out int race))
+                            throw new Exception("Unknown mission commissioning race: " + arg);
+                        return RacialMissionCount.Get(Session.RacialFreelanceCompleted, race);
+                    }
                     if (name == "quest")
                         return Session.GraphQuestsDone.Contains(arg) || Session.GraphQuestRepeats.ContainsKey(arg) ? 2 : Session.GraphQuests.Exists(q => q.name == arg) ? 1 : 0;
                     // option(<mod id>:<option id>): a mod's new-game option is on in this game (Modding.ModGameOptions).
@@ -920,8 +1020,10 @@ namespace GoF2Remake.Events
                     switch (name)
                     {
                         case "random" when a.Count == 2:
-                            int lo = (int)Math.Floor(Math.Min(a[0], a[1])), hi = (int)Math.Floor(Math.Max(a[0], a[1]));
-                            return UnityEngine.Random.Range(lo, hi + 1);
+                            double lo = Math.Clamp(Math.Floor(Math.Min(a[0], a[1])), int.MinValue, int.MaxValue);
+                            double hi = Math.Clamp(Math.Floor(Math.Max(a[0], a[1])), int.MinValue, int.MaxValue);
+                            if (hi < int.MaxValue) return UnityEngine.Random.Range((int)lo, (int)hi + 1);
+                            return Math.Min(hi, lo + Math.Floor(UnityEngine.Random.value * (hi - lo + 1)));
                         case "min" when a.Count == 2: return Math.Min(a[0], a[1]);
                         case "max" when a.Count == 2: return Math.Max(a[0], a[1]);
                         case "floor" when a.Count == 1: return Math.Floor(a[0]);

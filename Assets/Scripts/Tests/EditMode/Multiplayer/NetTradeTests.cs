@@ -110,6 +110,19 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(Check(new[] { 0, 85, NetTrade.MaxUnits }, out _));
         }
 
+        /// <summary>A server with profiles settles a trade as one change per profile and item: the same goods from both sides
+        /// cancel out (a change of nothing is refused by the journal).</summary>
+        [Test]
+        public void TheSettlementIsTheDifference()
+        {
+            NetTrade.Net("a", Unpack(new[] { 300, 85, 6, 90, 2 }), "b", Unpack(new[] { 50, 85, 1, 90, 2, 91, 4 }), out var cargo, out var credits);
+            CollectionAssert.AreEqual(new[] { ("a", 85, -5), ("b", 85, 5), ("a", 91, 4), ("b", 91, -4) }, cargo);
+            CollectionAssert.AreEqual(new[] { ("a", -250L), ("b", 250L) }, credits);
+            NetTrade.Net("a", Unpack(new[] { 10, 85, 1 }), "b", Unpack(new[] { 10, 85, 1 }), out cargo, out credits);
+            Assert.IsEmpty(cargo);
+            Assert.IsEmpty(credits);
+        }
+
         [Test]
         public void AtMost16Kinds()
         {

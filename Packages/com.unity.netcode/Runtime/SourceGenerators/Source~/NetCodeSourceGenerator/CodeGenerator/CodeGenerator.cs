@@ -393,7 +393,7 @@ namespace Unity.Netcode.Generators
             }
         }
 
-        public static void GenerateGhostBehaviour(Context context, SyntaxNode syntaxNode, SemanticModel model, INamedTypeSymbol netVarType, INamedTypeSymbol netVarBridgeType, INamedTypeSymbol inputInterfaceType)
+        public static void GenerateGhostBehaviour(Context context, SyntaxNode syntaxNode, SemanticModel model, INamedTypeSymbol netVarType, INamedTypeSymbol netVarBridgeType, INamedTypeSymbol inputInterfaceType, INamedTypeSymbol ghostInputType)
         {
             using var a = new Profiler.Auto("GenerateGhostBehaviour");
 
@@ -404,9 +404,10 @@ namespace Unity.Netcode.Generators
             var fullName = Roslyn.Extensions.GetFullTypeName(ghostBehaviourSymbol);
             var fileName = $"{fullName}_generate.cs";
 
-            // find GhostField and bridge fields for current GhostBehaviour
+            // find GhostField, bridge and input fields for current GhostBehaviour
             List<IFieldSymbol> netVarFields = new();
             List<IFieldSymbol> netVarBridgeFields = new();
+            List<IFieldSymbol> ghostInputFields = new();
             foreach (var member in ghostBehaviourSymbol.GetMembers().OfType<IFieldSymbol>())
             {
                 if (member.Type.OriginalDefinition.Equals(netVarType, SymbolEqualityComparer.Default))
@@ -417,11 +418,15 @@ namespace Unity.Netcode.Generators
                 {
                     netVarBridgeFields.Add(member);
                 }
+                else if (member.Type.OriginalDefinition.Equals(ghostInputType, SymbolEqualityComparer.Default))
+                {
+                    ghostInputFields.Add(member);
+                }
             }
 
-            if (netVarFields.Count == 0 && netVarBridgeFields.Count == 0)
+            if (netVarFields.Count == 0 && netVarBridgeFields.Count == 0 && ghostInputFields.Count == 0)
             {
-                // No need for partial class if there's no GhostFields or GhostComponentRef in it
+                // No need for partial class if there's no GhostFields, GhostComponentRef or GhostInput in it
                 // For example if I have a PredictionUpdate that only touches the transform, no need for partial there.
                 return;
             }
@@ -520,6 +525,22 @@ namespace Unity.Netcode.Generators
                     getGeneratedTypesBlock += $"yield return ComponentType.ReadWrite<InputBufferData<{componentInnerType}>>();\n";
             }
 
+            initializeBlock += "// Input Fields\n";
+            teardownBlock += "// Input Fields\n";
+            getGeneratedTypesBlock += "// Input Fields\n";
+            foreach (var inputRefField in ghostInputFields)
+            {
+                var userFieldName = inputRefField.Name;
+                INamedTypeSymbol ghostInputTypeForField = inputRefField.Type as INamedTypeSymbol;
+                var inputComponentType = Roslyn.Extensions.GetGlobalQualifiedTypeName(ghostInputTypeForField.TypeArguments[0]);
+
+                // generating blocks
+                initializeBlock += $"InitializeGhostInput(ref {userFieldName}, withInitialValue);\n";
+                teardownBlock += $"TearDownGhostInput(ref {userFieldName});\n";
+                getGeneratedTypesBlock += $"yield return ComponentType.ReadWrite<{inputComponentType}>();\n";
+                getGeneratedTypesBlock += $"yield return ComponentType.ReadWrite<InputBufferData<{inputComponentType}>>();\n";
+            }
+
             var finalCodeStringContent = $@"
 using System;
 using System.Collections;
@@ -565,7 +586,7 @@ using UnityEngine;
                 // Build the newly created ghost components structs, so we can generate serializers for them
                 // TODO@potentialSourceOfBugs this works, but seems a bit hacky, since the we're not patching the original compilation, just creating a new one and generating serializers for that new one. If we add new sourcegen code later that only uses the original compilation, it'll skip the newly created components
                 ParseOptions options = ((CSharpCompilation)context.executionContext.Compilation).SyntaxTrees[0].Options;
-                SyntaxTree sourceTree = CSharpSyntaxTree.ParseText(finalCodeStringContent, (CSharpParseOptions)options);
+                SyntaxTree sourceTree = CSharpSyntaxTree.ParseText(finalCodeStringContent, (CSharpParseOptions)options, fileName);
                 Compilation compilation = context.executionContext.Compilation.AddSyntaxTrees(sourceTree);
 
                 var typeBuilder = new TypeInformationBuilder(context.diagnostic, context.executionContext, TypeInformationBuilder.SerializationMode.Component);

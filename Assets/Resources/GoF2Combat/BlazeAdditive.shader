@@ -18,6 +18,7 @@ Shader "GoF2/BlazeAdditive"
     {
         Tags { "Queue" = "Transparent+30" "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" }
         ZWrite Off
+        ZTest LEqual
         Cull Off
         Blend SrcAlpha One
 

@@ -31,6 +31,7 @@ namespace GoF2Remake.Tests
                 var map = go.AddComponent<StarMap>(); Set(map, "assets", assets);
                 Call(map, "Play", zoom);
                 Assert.AreEqual(zoomDispatched, go.GetComponent<AudioSource>() != null, "zoom reaches the source only at original speed");
+                if (go.GetComponent<AudioSource>() is AudioSource source) Object.DestroyImmediate(source);
                 Call(map, "Play", click);
                 Assert.IsNotNull(go.GetComponent<AudioSource>(), "ordinary map controls keep their sounds at every speed");
             }

@@ -52,6 +52,7 @@ namespace GoF2Remake.UI
         struct Letter
         {
             public char c;
+            public string continuation;
             public Color? tint;
             public bool shout, action;
             public string sprite;                   // an inline icon (c = U+FFFC) instead of a letter
@@ -166,6 +167,10 @@ namespace GoF2Remake.UI
                 {
                     char end = c == '*' ? '*' : '>';
                     int close = page.IndexOf(end, i + 1);
+                    if (c == '<')
+                        for (int j = i + 1; j < close; j++)
+                            if (!char.IsLetter(page[j]) && !(page[j] == ' ' && j > i + 1 && j + 1 < close &&
+                                char.IsLetter(page[j - 1]) && char.IsLetter(page[j + 1]))) { close = -1; break; }
                     if (close > i + 1 && page.IndexOf('\n', i + 1, close - i - 1) < 0) { closeMark = end; continue; }
                 }
                 sb.Append(c);
@@ -181,6 +186,8 @@ namespace GoF2Remake.UI
             for (int i = 0; i < text.Length; i++)
             {
                 char c = text[i];
+                string element = c >= 128 || (i + 1 < text.Length && text[i + 1] >= 128)
+                    ? System.Globalization.StringInfo.GetNextTextElement(text, i) : null;
                 if (icons[i] != null) letters.Add(new Letter { c = '\uFFFC', sprite = icons[i], pace = 1f });
                 bool endOfWord = i + 1 >= text.Length || char.IsWhiteSpace(text[i + 1]);
                 float pause = 0f;
@@ -193,9 +200,10 @@ namespace GoF2Remake.UI
                 if (i + 1 >= text.Length) pause = 0f;
                 letters.Add(new Letter
                 {
-                    c = c, tint = tints[i], shout = shout[i], action = action[i], pauseAfter = pause,
+                    c = c, continuation = element != null && element.Length > 1 ? element.Substring(1) : null, tint = tints[i], shout = shout[i], action = action[i], pauseAfter = pause,
                     pace = action[i] ? ActionPace : exclaim[i] ? ExclaimPace : 1f,
                 });
+                if (element != null) i += element.Length - 1;
             }
         }
 
@@ -331,6 +339,7 @@ namespace GoF2Remake.UI
                 }
                 if (l.c == '<') sb.Append("<noparse><</noparse>");
                 else sb.Append(l.c);
+                sb.Append(l.continuation);
             }
             if (close != null) sb.Append(close);
             label.text = sb.ToString();

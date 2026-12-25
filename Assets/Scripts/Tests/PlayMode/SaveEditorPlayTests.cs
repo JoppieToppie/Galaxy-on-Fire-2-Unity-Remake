@@ -24,6 +24,7 @@ namespace GoF2Remake.Tests
             yield return Load("Station");
             var menu = Find<StationMenu>();
             yield return WaitFor(() => !Get<bool>(menu, "UiBlocked") && !Get<bool>(menu, "ArrivalPending"), 15f, "station controls");
+            Session.SystemVisible = null; // also cover opening Debug before the first star-map visit
             Invoke(menu, "OpenSystemMenu");
             var pageType = typeof(StationMenu).GetNestedType("SysPage", BindingFlags.NonPublic);
             Invoke(menu, "ShowSystemPage", Enum.Parse(pageType, "Debug"));
@@ -45,11 +46,15 @@ namespace GoF2Remake.Tests
             ((Slider)Row("saveEdStanding0").Field).value = -60;
             ((Slider)Row("saveEdMod1").Field).value = 2;
             Row("saveEdMedal3").Step(1);
+            int kaamoBefore = Session.KaamoState;
             Row("saveEdKaamoState").Step(1);
+            Assert.AreNotEqual(kaamoBefore, Session.KaamoState);
             ((Toggle)Row("saveEdKaamoVip").Field).value = true;
             var system = controls.First(c => c.def.id.StartsWith("saveEdSystem") && !((Toggle)c.Field).value);
             int systemIndex = int.Parse(system.def.id.Substring("saveEdSystem".Length));
             ((Toggle)system.Field).value = true;
+            Assert.IsNotNull(Session.SystemVisible, "the map state exists before saving edits");
+            Assert.IsTrue(Session.SystemVisible[systemIndex], "the system edit applies immediately");
             var blueprint = controls.First(c => c.def.id.StartsWith("saveEdBlueprint") && !((Toggle)c.Field).value);
             int product = int.Parse(blueprint.def.id.Substring("saveEdBlueprint".Length));
             ((Toggle)blueprint.Field).value = true;

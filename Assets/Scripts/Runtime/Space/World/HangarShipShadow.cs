@@ -51,7 +51,13 @@ namespace GoF2Remake.World
         string baking;   // the assembly ShipShadowBaker is baking for this ship (hidden meanwhile)
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { boxMesh = null; depthCamera = null; }
+        static void ResetStatics()
+        {
+            boxMesh = null;
+            depthCamera = null;
+            Settings.Changed -= ApplyDepth;
+            Settings.Changed += ApplyDepth;
+        }
 
         /// <summary>The option lets this ship's shadow show (off: none; player ship only: the turntable's).</summary>
         bool Allowed => Settings.HangarShadows == Settings.HangarShadowsAll || (player && Settings.HangarShadows == Settings.HangarShadowsPlayer);
@@ -59,10 +65,9 @@ namespace GoF2Remake.World
         /// <summary>The station camera's depth texture: on while the option shows any shadow, else back to its own setting.</summary>
         static void ApplyDepth()
         {
-            var cam = Camera.main;
+            var cam = depthCamera;
             if (cam == null) return;
             var data = cam.GetUniversalAdditionalCameraData();
-            if (depthCamera != cam) { depthCamera = cam; depthBefore = data.requiresDepthOption; }
             var want = Settings.HangarShadows == Settings.HangarShadowsOff ? depthBefore : CameraOverrideOption.On;
             if (data.requiresDepthOption != want) data.requiresDepthOption = want;
         }
@@ -106,6 +111,12 @@ namespace GoF2Remake.World
             if (tex == null || s.size <= 0f) { Destroy(s); return null; }
             s.player = player;
             // The projection reads the scene's depth: the station camera renders its depth texture (unless the option is off).
+            var cam = Camera.main;
+            if (cam != null && depthCamera != cam)
+            {
+                depthCamera = cam;
+                depthBefore = cam.GetUniversalAdditionalCameraData().requiresDepthOption;
+            }
             ApplyDepth();
             s.box = new GameObject("Shadow (" + ship.name + ")");
             s.box.transform.SetParent(ship.transform.parent, false);
@@ -247,13 +258,11 @@ namespace GoF2Remake.World
         void OnEnable()
         {
             if (box != null) box.SetActive(true);
-            Settings.Changed += ApplyDepth;
         }
 
         void OnDisable()
         {
             if (box != null) box.SetActive(false);
-            Settings.Changed -= ApplyDepth;
         }
         void OnDestroy() { if (box != null) Destroy(box); }
     }

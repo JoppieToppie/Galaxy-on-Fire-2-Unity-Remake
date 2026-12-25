@@ -26,7 +26,7 @@ namespace GoF2Remake.Tests
         /// (Session), the Debug tools (Cheats), the tilt steering choice (calibrates the device when turned on), buttons,
         /// and the text language (Settings.ResetToDefaults keeps it: a Defaults button should not put a player back into a
         /// language they can't read).</summary>
-        static readonly HashSet<string> NotSettings = new HashSet<string> { "difficulty", "debugTools", "steering", "language", "presentationPreset", "gameplayExperience" };
+        static readonly HashSet<string> NotSettings = new HashSet<string> { "difficulty", "debugTools", "steering", "language", "presentationPreset", "gameplayExperience", "mountedAmmoCargo", "hullEmpResistance" };
 
         DataUiTestKit.PrefsSnapshot prefs;
         DataUiTestKit.TextLanguage english;
@@ -49,7 +49,7 @@ namespace GoF2Remake.Tests
         public void CosmeticsAndGameplayUseTheAgreedSubsections()
         {
             var all = OptionsCatalog.All();
-            foreach (var id in new[] { "launchCamera", "hangarFlights", "animatedDialogue" })
+            foreach (var id in new[] { "launchCamera", "hangarFlights", "animatedDialogue", "seamlessPlanetJump", "seamlessWormhole" })
             {
                 var row = all.First(o => o.id == id);
                 Assert.AreEqual(OptionPage.Cosmetics, row.page, id);
@@ -64,8 +64,8 @@ namespace GoF2Remake.Tests
             foreach (var id in new[] { "kaamoKeepsEquipment" })
             {
                 var row = all.First(o => o.id == id);
-                Assert.AreEqual(OptionPage.Gameplay, row.page, id);
-                Assert.AreEqual(OptionSection.GameRules, row.section, id);
+                Assert.AreEqual(OptionPage.Cosmetics, row.page, id);
+                Assert.AreEqual(OptionSection.Convenience, row.section, id);
             }
             // These options are supplied by separate PRs; validate placement when integrated, without requiring them.
             foreach (var row in all.Where(o => o.id == "systemMapAnimationSpeed" || o.id == "hostileAutopilotFastForward"))
@@ -74,6 +74,10 @@ namespace GoF2Remake.Tests
                 Assert.AreEqual(cosmetic ? OptionPage.Cosmetics : OptionPage.Gameplay, row.page);
                 Assert.AreEqual(cosmetic ? OptionSection.SpecialFeatures : OptionSection.GameRules, row.section);
             }
+            // (the seamless jump's voice with the other sound effects: a contributor's review of PR #423)
+            var voice = all.First(o => o.id == "seamlessJumpVoice");
+            Assert.AreEqual(OptionPage.Sound, voice.page);
+            Assert.AreEqual(OptionSection.SoundEffects, voice.section);
             Assert.AreEqual(OptionPage.Accessibility, all.First(o => o.id == "discordPresence").page);
             var rules = all.Where(o => o.section == OptionSection.GameRules).ToList();
             Assert.IsFalse(all.Any(o => o.id == "cosmeticExperience"));
@@ -94,7 +98,7 @@ namespace GoF2Remake.Tests
                 for (int i = 0; i < 5; i++) view.StepTab(1);
                 Assert.IsFalse(view.RulesPromptOpen);
                 Assert.IsTrue(view.NavItems().Any(v => view.RowOf(v)?.def.id == "gameplayExperience"));
-                Assert.IsTrue(view.NavItems().Any(v => view.RowOf(v)?.def.id == "empBreaksCloak"), "a rule row, without opening anything");
+                Assert.IsTrue(view.NavItems().Any(v => view.RowOf(v)?.def.id == "smarterNpcTargeting"), "a rule row, without opening anything");
                 Assert.IsFalse(view.NavItems().OfType<UnityEngine.UIElements.Button>().Any(b => b.ClassListContains("options-section-gate")));
                 Assert.IsFalse(GameRulesAccess.Confirmed, "the Debug pages' own consent is not given by looking");
                 Assert.AreEqual(debug, Cheats.Unlocked);
@@ -229,7 +233,7 @@ namespace GoF2Remake.Tests
         }
 
         static IEnumerable<OptionPage> SettingsPages() =>
-            new[] { OptionPage.Sound, OptionPage.Graphics, OptionPage.Controls, OptionPage.Gameplay, OptionPage.Cosmetics, OptionPage.Accessibility, OptionPage.Language };
+            new[] { OptionPage.Sound, OptionPage.Graphics, OptionPage.Controls, OptionPage.Gameplay, OptionPage.Cosmetics, OptionPage.Tools, OptionPage.Accessibility, OptionPage.Language };
 
         [TestCaseSource(nameof(SettingsPages))]
         public void DefaultSettingsForATabResetsEveryOptionOnIt(OptionPage page)
@@ -256,17 +260,22 @@ namespace GoF2Remake.Tests
             var all = OptionsCatalog.All().Where(o => IsValue(o) && !NotSettings.Contains(o.id)).ToList();
             foreach (var page in SettingsPages())
             {
-                // Change one option on every other tab, reset this tab: the others stay changed.
-                var others = all.Where(o => o.page != page).GroupBy(o => o.page).Select(g => g.First()).ToList();
-                var changed = new List<(OptionDef o, float v)>();
-                foreach (var o in others)
+                foreach (var o in all.Where(o => o.page != page))
                 {
-                    float d = Read(o);
-                    if (Change(o, d) && Math.Abs(Read(o) - d) > 1e-4f) changed.Add((o, Read(o)));
+                    float before = Read(o);
+                    if (!Change(o, before)) continue;
+                    float changed = Read(o);
+                    if (Math.Abs(changed - before) > 1e-4f)
+                    {
+                        OptionsCatalog.ResetPage(page);
+                        // Resetting an experience also applies its preset to rows on other tabs.
+                        var preset = page == OptionPage.Cosmetics || page == OptionPage.Gameplay
+                            ? ExperiencePresets.ForScope(page == OptionPage.Cosmetics).FirstOrDefault(v => v.Key == o.id)
+                            : null;
+                        Assert.AreEqual(preset?.Remake ?? changed, Read(o), 1e-4f, $"resetting {page} changed {o.id} ({o.page})");
+                    }
+                    OptionsCatalog.ResetPage(o.page);
                 }
-                OptionsCatalog.ResetPage(page);
-                foreach (var (o, v) in changed) Assert.AreEqual(v, Read(o), 1e-4f, $"resetting {page} changed {o.id} ({o.page})");
-                foreach (var p in SettingsPages()) OptionsCatalog.ResetPage(p);
             }
         }
 
@@ -295,18 +304,19 @@ namespace GoF2Remake.Tests
         public void SaveRulesAreAbsentFromTheGeneralOptions()
         {
             var all = OptionsCatalog.All();
-            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "randomEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "gateTraffic", "cloakBay", "blueprintAutocomplete", "tutorialHints" })
+            Assert.IsTrue(all.Single(o => o.id == "blueprintAutocomplete").inGameOnly);
+            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "randomEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "gateTraffic", "cloakBay", "tutorialHints", "wantedRework", "randomEncounters", "crewCargoDrop", "npcShields", "npcMissiles", "systemScaling", "empBreaksCloak", "cloakLosesPursuers" })
                 Assert.IsFalse(all.Any(o => o.id == id), id);
         }
         [Test]
         public void SessionRuleRowsShowInSinglePlayer()
         {
-            foreach (var id in new[] { "cloakLosesPursuers", "empBreaksCloak",
+            foreach (var id in new[] { "smarterNpcTargeting",
                                        "kaamoKeepsEquipment" })
             {
                 var o = OptionsCatalog.All().FirstOrDefault(x => x.id == id);
                 Assert.IsNotNull(o, id);
-                Assert.AreEqual(OptionPage.Gameplay, o.page, id);
+                Assert.AreEqual(id == "kaamoKeepsEquipment" ? OptionPage.Cosmetics : OptionPage.Gameplay, o.page, id);
                 Assert.IsNotNull(o.visible, id + " hides for a session's client");
                 Assert.IsTrue(o.visible(), id + " shows without a session");
             }
@@ -491,6 +501,7 @@ namespace GoF2Remake.Tests
             Assert.Less(UiLayout.PhoneMaxInches, 8.3f, "an iPad mini stays a desktop layout");
         }
 
+        [Test]
         public void InterfaceStyleBelongsToCosmeticsUiAndItsReset()
         {
             var row = OptionsCatalog.All().Single(o => o.id == "originalUi");
@@ -537,12 +548,12 @@ namespace GoF2Remake.Tests
                 for (int i = 0; i < 5; i++) view.StepTab(1);
                 var field = view.NavItems().Single(e => view.RowOf(e)?.def.id == "gameplayExperience");
                 var choice = (ChoiceRow)field;
-                Assert.IsTrue(view.NavItems().Any(e => view.RowOf(e)?.def.id == "empBreaksCloak"), "the rules show before Custom is picked");
+                Assert.IsTrue(view.NavItems().Any(e => view.RowOf(e)?.def.id == "smarterNpcTargeting"), "the rules show before Custom is picked");
                 choice.Step(1);
                 Assert.IsFalse(view.RulesPromptOpen, "no consent prompt any more");
                 Assert.AreEqual(2, view.RowOf(field).def.getIndex(), "Custom is explicitly Custom");
                 Assert.AreEqual(2, ((ChoiceRow)field).Index, "the visible selection is Custom");
-                Assert.IsTrue(view.NavItems().Any(e => view.RowOf(e)?.def.id == "empBreaksCloak"));
+                Assert.IsTrue(view.NavItems().Any(e => view.RowOf(e)?.def.id == "smarterNpcTargeting"));
                 Assert.AreEqual(vip, Settings.KaamoVipMode);
                 Assert.AreEqual(pirates, Settings.EmpBreaksCloak);
             }

@@ -16,7 +16,7 @@ half3 GoF2Deband(half3 color, float2 pixel)
     if (_GoF2Deband < 0.5) return color;
     // Interleaved gradient noise (Jimenez 2014), two decorrelated samples summed: triangular, -1..1.
     float n1 = frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))));
-    float n2 = frac(52.9829189 * frac(dot(pixel + float2(47.0, 17.0), float2(0.06711056, 0.00583715))));
+    float n2 = frac(52.9829189 * frac(dot(pixel.yx + float2(47.0, 17.0), float2(0.06711056, 0.00583715))));
     float3 s = LinearToSRGB(max(float3(color), 0.0));
     float3 step565 = float3(8.0, 4.0, 8.0) / 255.0;
     s += (n1 + n2 - 1.0) * step565 * saturate(s / step565);

@@ -43,8 +43,8 @@ namespace GoF2Remake.Visuals
                 for (int x = 0; x < seg; x++)
                 {
                     int a = y * (seg + 1) + x, b = a + seg + 1;
-                    tris.Add(a); tris.Add(b); tris.Add(a + 1);
-                    tris.Add(a + 1); tris.Add(b); tris.Add(b + 1);
+                    if (y > 0) { tris.Add(a); tris.Add(a + 1); tris.Add(b); }
+                    if (y < rings - 1) { tris.Add(a + 1); tris.Add(b + 1); tris.Add(b); }
                 }
             m = new Mesh { name = "map planet (wrapped)" };
             m.SetVertices(v);

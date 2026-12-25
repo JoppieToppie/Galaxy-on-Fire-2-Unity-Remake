@@ -15,6 +15,7 @@
         "Unity.XR.Management",
         "Unity.XR.CoreUtils",
         "Unity.XR.OpenXR",
+        "Valve.OpenXR.Utils",
         "Unity.Netcode.Runtime",
         "Unity.Services.UserReporting"
     ],

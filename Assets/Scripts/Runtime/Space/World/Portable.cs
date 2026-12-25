@@ -137,10 +137,33 @@ namespace GoF2Remake.World
             if (marker != null) { Target.RadarObjects.Remove(marker); Destroy(marker); marker = null; }
         }
 
-        static bool NearShip(Vector3 at)
+        internal static bool SegmentNearShip(Vector3 a, Vector3 b, Vector3 centre, float radius, out Vector3 closest)
         {
-            foreach (var t in Target.All) if (ShipCorrosion.Corrodes(t, at, BurstM)) return true;
-            return false;
+            var delta = b - a;
+            float t = delta.sqrMagnitude > 0f ? Mathf.Clamp01(Vector3.Dot(centre - a, delta) / delta.sqrMagnitude) : 0f;
+            closest = a + t * delta;
+            return (centre - closest).sqrMagnitude < radius * radius;
+        }
+
+        bool NearShip(Vector3 next)
+        {
+            var start = transform.position;
+            var delta = next - start;
+            float first = float.MaxValue;
+            foreach (var t in Target.All)
+            {
+                if (t == null || !t.Alive || !t.isShip || t.isPlayer) continue;
+                var centre = t.transform.position;
+                if (!SegmentNearShip(start, next, centre, BurstM, out _)) continue;
+                var offset = centre - start;
+                if (offset.sqrMagnitude < BurstM * BurstM) return true;
+                float along = Vector3.Dot(offset, delta.normalized);
+                float chord = Mathf.Sqrt(Mathf.Max(0f, BurstM * BurstM - offset.sqrMagnitude + along * along));
+                first = Mathf.Min(first, Mathf.Max(0f, along - chord));
+            }
+            if (first == float.MaxValue) return false;
+            transform.position = start + delta.normalized * first;
+            return true;
         }
 
         /// <summary>A thrown acid pouch bursts: BP_Explosion_Corrosion and its corrosion field.</summary>
@@ -197,7 +220,7 @@ namespace GoF2Remake.World
             if (Socketed || dt <= 0f) return;
             if (Carrier == null)
             {
-                if (Thrown && ((thrownS += dt) >= BurstAfterS || NearShip(transform.position))) { Burst(); return; }
+                if (Thrown && ((thrownS += dt) >= BurstAfterS || NearShip(transform.position + Velocity * dt))) { Burst(); return; }
                 transform.position += Velocity * dt;
                 float damping = Type != Kind.Conductor ? Damping : Conducting ? ConductingDamping : ConductorDamping;
                 Velocity *= Mathf.Exp(-damping * dt);

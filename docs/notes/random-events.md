@@ -3,7 +3,8 @@
 Rare, unscripted, large-scale events in free flight (players' feedback 2026-12-01: "players really liked the large scale
 capital ship battle, can we add more rare large scale unscripted events?"). One per orbit at most, in single player and
 multiplayer, under the save / session rule **Random events** (was "Pirate outposts and bosses"; it still keeps the
-pirate outposts and bosses, capital-ships-and-pirates.md "Pirate events").
+pirate outposts and bosses, capital-ships-and-pirates.md "Pirate events"). The master can be narrowed with three
+child switches: Pirate outposts and bosses, Pirate activity board, and Large random events.
 
 ## Status
 
@@ -17,7 +18,7 @@ Numbers are first guesses, to tune: ally hulls (x2 freighters, x3 survey ship) v
 before the player arrives; enemy counts by rank; `RandomEvents.Pay` (4000 + 1500/rank x kind factor 1-3); the hold
 times (120 / 150 s); whether the station police fly out and finish an event first.
 
-An old server settings file's `pirateevents` key is not migrated (falls back to the default, on).
+An old server settings file's `pirateevents` key is migrated when `randomevents` is absent.
 
 ## The rule
 
@@ -25,6 +26,11 @@ An old server settings file's `pirateevents` key is not migrated (falls back to 
   `SessionRules.RandomEvents` ("randomevents"), `NetRules` flag `-norandomevents`, label "Random events". UI ids
   `randomEvents` (New Game toggle `randomEventsToggle/Label/Desc` in MainMenu.uxml, Saves, session settings); texts
   `randomEvents` / `randomEventsHelp` in every `extra_<lang>.json`.
+- The three child switches are opt-outs in saves: `noPirateOutposts`, `noPirateActivityBoard`, and `noLargeEvents`.
+  A missing child tag means on, so old saves keep all three. Their multiplayer session counterparts are the opt-out
+  rules `nopirateoutposts`, `nopirateactivityboard`, and `nolargeevents`, also missing by default. They only matter
+  while `RandomEvents` is on. The corresponding UI ids are `pirateOutposts`, `pirateActivityBoard`, and `largeEvents`;
+  each has a translated label and help string in all 13 extra tables.
 - Old PlayerPrefs key `pirateEvents` stays as is in the legacy migration lists (`Settings.ExperienceKeys`,
   `LegacySaveRules`): it is the old option's stored value, not the rule's name.
 
@@ -42,7 +48,10 @@ An old server settings file's `pirateevents` key is not migrated (falls back to 
   `KnownMinutes` (25, real time, not saved) on the star map (orange ⚔ after the system name, "⚔ title" info line,
   `StarMapOverlay`) and is rebuilt on the next visit; won or lost removes it.
 
-## Event catalogue (`RandomEvents.All`, id = index + 1, append only: ProxySpec sends the id)
+## Stock catalogue
+
+Mods can add, override or disable scenarios with [`random-events.json`](../../Modding/README.md#random-orbit-encounters).
+Stock network IDs stay fixed. Custom IDs derive from their scenario keys.
 
 Sides (`SpawnSpec.eventSide`): Hostile, Boss, Helper (fights beside the player), Protect (all lost = event lost; the
 pay x0.5..1 by how many live), Third (nobody's: the brawl's fleets, the salvage wrecks), Trigger (the ghost wreck).

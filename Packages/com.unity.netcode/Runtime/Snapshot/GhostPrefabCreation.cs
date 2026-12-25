@@ -3,6 +3,7 @@
 #endif
 
 using System;
+using System.ComponentModel;
 using Unity.Entities;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
@@ -115,23 +116,24 @@ namespace Unity.Netcode
     }
 
     /// <summary>
-    /// Single host world mode can do interpolation smoothing via the <see cref="HostTransformInterpolationSystem"/>. It's disabled per prefab by default.
+    /// Ghosts that only move on full ticks can have their rendered transform interpolated between the last two full ticks via the <see cref="FullTickSmoothingSystem"/>,
+    /// for frames that fall between ticks. That's every ghost on a single-world host (hosts never run partial ticks), and predicted ghosts on clients when
+    /// <see cref="NetcodeConfig.PartialTickModeSelection"/> is <see cref="NetcodeConfig.PartialTickMode.FullTicksOnly"/>. It's disabled per prefab by default.
     /// If you're confident that the <see cref="ClientServerTickRate.SimulationTickRate"/> will align with the build target's vSync render rate,
-    /// (for example; when targeting specific consoles and mobile devices), you can keep it disabled entirely via this setting,
+    /// (for example, when targeting specific consoles and mobile devices), you can keep it disabled entirely via this setting,
     /// removing the CPU and memory overhead of caching transform state and performing interpolation.
-    /// Else if you see stuttering issues, you can enable this.
+    /// Else if you see stuttering issues, you can enable this. Refer to <see cref="BaseGhostSettings.FullTickSmoothing"/>.
     /// </summary>
-    [MovedFrom(true, "Unity.NetCode")]
-    public enum SingleWorldHostInterpolationMode
+    public enum FullTickSmoothingMode
     {
         /// <summary>
-        /// Designed for mobile and console, where you expect the SimulationTickRate to <b>perfectly</b> align with
+        /// No interpolation, the rendered transform follows the simulated one. Designed for mobile and console, where you expect the SimulationTickRate to <b>perfectly</b> align with
         /// <see cref="UnityEngine.Application.targetFrameRate"/> (or vSync) render rate.
         /// </summary>
         Disabled = 0,
         /// <summary>
         /// Introduces half a <see cref="ClientServerTickRate.SimulationTickRate"/> tick worth of 'input to render' latency, on average,
-        /// but does so to smooth out transforms on netcode "off frames" (see <see cref="NetworkTime.IsOffFrame"/>).
+        /// but does so to smooth out transforms on frames that fall between ticks (host "off frames", refer to <see cref="NetworkTime.IsOffFrame"/>, or client partial tick frames).
         /// Designed for PC games (which typically have variable render refresh rates), or cases where your <see cref="ClientServerTickRate.SimulationTickRate"/>
         /// is not equal to your <see cref="UnityEngine.Application.targetFrameRate"/> (or vSync) render rate.
         /// </summary>
@@ -211,11 +213,21 @@ namespace Unity.Netcode
             /// Instruct the <see cref="GhostSendSystem"/> to always use a single baseline for this ghost archetype.
             /// </summary>
             public bool UseSingleBaseline;
-            /// <inheritdoc cref="BaseGhostSettings.SingleWorldHostInterpolationSmoothing"/>
-            public SingleWorldHostInterpolationMode SingleWorldHostInterpolationSmoothing;
+            /// <inheritdoc cref="BaseGhostSettings.FullTickSmoothing"/>
+            public FullTickSmoothingMode FullTickSmoothing;
+#if !NETCODE_NO_OBSOLETE_HELPER
+            /// <summary>Deprecated. Use <see cref="FullTickSmoothing"/> instead.</summary>
+            [EditorBrowsable(EditorBrowsableState.Never)]
+            [Obsolete("Renamed to FullTickSmoothing, the same setting now also smooths client predicted ghosts when partial ticks are disabled. (RemovedAfter 7.2) (UnityUpgradable) -> FullTickSmoothing", false)]
+            public SingleWorldHostInterpolationMode SingleWorldHostInterpolationSmoothing
+            {
+                get => (SingleWorldHostInterpolationMode)FullTickSmoothing;
+                set => FullTickSmoothing = (FullTickSmoothingMode)value;
+            }
+#endif
             /// <summary>
-            /// Optional, custom deterministic function that retrieve all no-backing and serializable component types for this ghost. By serializable,
-            /// we means components that either have ghost fields (fields with a <see cref="GhostFieldAttribute"/> attribute)
+            /// Optional, custom deterministic function that retrieves all no-backing and serializable component types for this ghost.
+            /// Serializable means components that either have ghost fields (fields with a <see cref="GhostFieldAttribute"/> attribute)
             /// or a <see cref="GhostComponentAttribute"/>.
             /// </summary>
             public PortableFunctionPointer<GhostPrefabCustomSerializer.CollectComponentDelegate> CollectComponentFunc;
@@ -493,8 +505,27 @@ namespace Unity.Netcode
             if (prefabEntityToStrip != Entity.Null && entityManager.HasComponent<SnapshotDynamicDataBuffer>(prefabEntityToStrip))
                 resList.Add(ComponentType.ReadWrite<SnapshotDynamicDataBuffer>());
             resList.Add(ComponentType.ReadWrite<PredictedGhostSpawnRequest>());
+            resList.Add(ComponentType.ReadWrite<NetcodeFullTickSmoothLocalToWorld>());
             ComponentTypeSet res = new ComponentTypeSet(resList);
             return res;
+        }
+
+        internal static ComponentTypeSet RemoveOnClientWorldsRuntimeList(in WorldUnmanaged world)
+        {
+            FixedList64Bytes<ComponentType> resList = new();
+            var config = NetcodeConfig.Global;
+            if (world.IsClient() && !world.IsHost() && config != null && config.PartialTickModeSelection == NetcodeConfig.PartialTickMode.PartialTicks)
+                resList.Add(ComponentType.ReadWrite<NetcodeFullTickSmoothLocalToWorld>());
+            return new ComponentTypeSet(resList);
+        }
+
+        // Interpolated-only ghosts never predict and servers never render predicted ghosts (hosts add the component themselves in GhostCollectionSystem.RuntimeStripPrefabs).
+        // Whether partial ticks are enabled isn't known at conversion time (baking), GhostCollectionSystem.RuntimeStripPrefabs strips the component from client prefabs in that case.
+        static bool NeedsPredictedGhostSmoothing(in Config ghostConfig, NetcodeConversionTarget target)
+        {
+            return ghostConfig.FullTickSmoothing == FullTickSmoothingMode.Interpolate
+                && ghostConfig.SupportedGhostModes != GhostModeMask.Interpolated
+                && target != NetcodeConversionTarget.Server;
         }
         /// <summary>
         /// Helper method to build a blob asset for a ghost prefab, should not be called directly.
@@ -531,7 +562,7 @@ namespace Unity.Netcode
             root.SnapshotHistorySize = (byte)resolvedHistorySize;
             root.SupportedModes = GhostPrefabBlobMetaData.GhostMode.Both;
             root.DefaultMode = GhostPrefabBlobMetaData.GhostMode.Interpolated;
-            root.SingleWorldHostInterpolationSmoothing = ghostConfig.SingleWorldHostInterpolationSmoothing;
+            root.FullTickSmoothing = ghostConfig.FullTickSmoothing;
             if (ghostConfig.SupportedGhostModes == GhostModeMask.Interpolated)
                 root.SupportedModes = GhostPrefabBlobMetaData.GhostMode.Interpolated;
             else if (ghostConfig.SupportedGhostModes == GhostModeMask.Predicted)
@@ -597,6 +628,9 @@ namespace Unity.Netcode
                 disableOnInterpolated.Add(new GhostPrefabBlobMetaData.ComponentReference(0, TypeManager.GetTypeInfo(ComponentType.ReadWrite<PredictedGhost>().TypeIndex).StableTypeHash));
             else if (ghostConfig.SupportedGhostModes == GhostModeMask.Interpolated)
                 removeOnClient.Add(new GhostPrefabBlobMetaData.ComponentReference(0,TypeManager.GetTypeInfo(ComponentType.ReadWrite<PredictedGhost>().TypeIndex).StableTypeHash));
+            // Only listed when the prefab has it: prediction switching copies every DisableOnInterpolatedClient entry from the prefab
+            if (ghostConfig.SupportedGhostModes == GhostModeMask.All && NeedsPredictedGhostSmoothing(ghostConfig, target))
+                disableOnInterpolated.Add(new GhostPrefabBlobMetaData.ComponentReference(0, TypeManager.GetTypeInfo(ComponentType.ReadWrite<NetcodeFullTickSmoothLocalToWorld>().TypeIndex).StableTypeHash));
 
             var compIdx = 0;
             var blobNumServerComponentsPerEntity = builder.Allocate(ref root.NumServerComponentsPerEntity, linkedEntities.Length);
@@ -855,6 +889,9 @@ namespace Unity.Netcode
             // No need to add the predicted ghost component for interpolated only ghosts if the data is only used by the client
             if (target != NetcodeConversionTarget.Client || ghostConfig.SupportedGhostModes != GhostModeMask.Interpolated)
                 entityManager.AddComponentData(rootEntity, new PredictedGhost());
+            // Predicted client only. Stripped from servers through RemoveOnServerWorldsSharedList, from interpolated instances through DisableOnInterpolatedClient
+            if (NeedsPredictedGhostSmoothing(ghostConfig, target))
+                entityManager.AddComponent<NetcodeFullTickSmoothLocalToWorld>(rootEntity);
             if (ghostConfig.UsePreSerialization)
                entityManager.AddComponentData(rootEntity, default(PreSerializedGhost));
 
@@ -1080,8 +1117,8 @@ namespace Unity.Netcode
 #if NETCODE_DEBUG
             for (int i = 0; i < codePrefabs.Length; ++i)
             {
-                // Skip checking stale entity prefabs in case it was deleted earlier
-                if (!entityManager.Exists(codePrefabs[i].entity))
+                // Skip checking stale entity prefabs in case it was deleted earlier (also those not yet cleaned up)
+                if (!entityManager.HasComponent<GhostType>(codePrefabs[i].entity))
                     continue;
                 var ghostType = entityManager.GetComponentData<GhostType>(prefab);
                 if (entityManager.GetComponentData<GhostType>(codePrefabs[i].entity) == ghostType)

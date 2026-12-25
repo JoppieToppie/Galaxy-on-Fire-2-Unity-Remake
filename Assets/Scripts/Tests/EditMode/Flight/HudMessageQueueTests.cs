@@ -13,6 +13,17 @@ namespace GoF2Remake.Tests
         const HudMessageKind N = HudMessageKind.Normal, Scan = HudMessageKind.Scan, Tgt = HudMessageKind.Target, Gain = HudMessageKind.Gain;
 
         [Test]
+        public void FullQueueAcceptsDuplicatesButRejectsNewMessagesUntilSpaceOpens()
+        {
+            var q = new HudMessageQueue();
+            for (int i = 0; i <= HudMessageQueue.Capacity; i++) Assert.IsTrue(q.Post(i.ToString(), 0, N, 0f));
+            Assert.IsTrue(q.Post("0", 0, N, 0f));
+            Assert.IsTrue(q.Post("1", 0, N, 0f));
+            Assert.IsFalse(q.Post("next", 0, N, 0f));
+            Assert.IsTrue(q.Post("next", 0, N, 4f));
+        }
+
+        [Test]
         public void NormalMessagesQueueForFourSecondsEach()
         {
             var q = new HudMessageQueue();
@@ -45,7 +56,7 @@ namespace GoF2Remake.Tests
         {
             var q = new HudMessageQueue();
             for (int i = 0; i < 30; i++) q.Post("m" + i, 0, N, 0f);
-            Assert.AreEqual(HudMessageQueue.Capacity, q.WaitingCount);
+            Assert.AreEqual(20, q.WaitingCount);
         }
 
         [Test]

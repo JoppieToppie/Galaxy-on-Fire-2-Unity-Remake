@@ -76,7 +76,7 @@ namespace GoF2Remake.Multiplayer
             {
                 e.points[Entry(e, c)] += 20;
                 foreach (var p in NetPlayer.All)
-                    if (p != null && p != c && p.IsSpawned && !p.Observer && c.SquadId > 0 && p.SquadId == c.SquadId && (p.InSpace || p.InHangar)) e.points[Entry(e, p)] += 5;
+                    if (p != null && p != c && p.IsSpawned && !p.Observer && c.SquadId > 0 && p.SquadId == c.SquadId && p.InSpace && p.Station == c.Station) e.points[Entry(e, p)] += 5;
                 Announce(string.Format(X("heistDelivered", "{0} delivered the hot cargo to {1}!"), NetNews.Safe(c.DisplayName), Place(c.Station)), c.Station);
                 EndEvent(e, def, true, now);
                 return;

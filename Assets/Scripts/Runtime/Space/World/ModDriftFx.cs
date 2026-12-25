@@ -99,7 +99,10 @@ namespace GoF2Remake.World
                         }
                         var ps = ModDeathFx.Build(mod, e, root.transform, Vector3.zero, 1f, out float lasts);
                         if (ps == null) continue;
-                        d.longestS = Mathf.Max(d.longestS, e.life != null && e.life.Length > 0 ? e.life[e.life.Length - 1] : 1f);
+                        float tail = e.life != null && e.life.Length > 0 ? e.life[e.life.Length - 1] : 1f;
+                        if (e.loop && e.trail != null && !string.IsNullOrEmpty(e.trail.image) && e.trail.every > 0f)
+                            tail += e.trail.life != null && e.trail.life.Length > 0 ? e.trail.life[e.trail.life.Length - 1] : 1f;
+                        d.longestS = Mathf.Max(d.longestS, tail);
                         if (!e.loop) d.longestS = Mathf.Max(d.longestS, lasts);
                         ps.Play(true);
                         d.systems.Add(ps);

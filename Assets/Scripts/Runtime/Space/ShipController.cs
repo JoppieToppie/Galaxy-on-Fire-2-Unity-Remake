@@ -42,6 +42,77 @@ namespace GoF2Remake.Flight
                                         && !Data.VrFlags.Enabled;
         /// <summary>Remake (2026-11-11): Chorus flight (FlightStyles.Chorus) is in use: free flight's path, FlightModel.StepChorus.</summary>
         public bool ChorusFlightActive => FreeFlightActive && Data.FlightStyles.Current == Data.FlightStyles.Chorus;
+        /// <summary>Remake: view aim (FlightStyles.ViewAim) is the style for this ship: the original's flight, the mouse moves
+        /// ViewAimDirection and the ship turns its nose onto it (ViewAim). Only with the mouse steering (FlightHud captures
+        /// the cursor); keys, a controller and touch steer it as the original.</summary>
+        public bool ViewAimStyle => Data.FlightStyles.Current == Data.FlightStyles.ViewAim && useBuiltInInput && !tiltMode
+                                     && !Data.VrFlags.Enabled;
+        public bool MouseAimStyle => Data.Settings.MouseAim && useBuiltInInput && !tiltMode && !Data.VrFlags.Enabled;
+        bool EyeAimStyle => Data.Settings.VrAimWithEyes && useBuiltInInput && !tiltMode && Data.VrFlags.Enabled
+                            && Data.VrFlags.GazeTracked;
+        public bool MouseAimActive => ViewAimActive && MouseAimStyle && !steeringLocked;
+        /// <summary>The main guns fire at the crosshair (or mouse aim's reticle) instead of along the nose, within
+        /// Settings.MouseGunReachDegrees: mouse aim, and EVERSPACE 2's Free flight under mouse steering.</summary>
+        public bool GunsFollowCrosshair => MouseAimActive || (MouseCrosshairActive && FreeFlightActive);
+        public Vector3 GunAimDirection => ViewAimActive ? ViewAimDirection : transform.forward;
+        public Quaternion GunAimRotation => GunAimRotationAt(0f);
+        /// <summary>Where the main guns fire. GunsFollowCrosshair: at the point under the crosshair 'meters' off (0 = the crosshair's
+        /// distance; the locked ship's, so the shots cross it where that ship is), within MouseGunReachDegrees.</summary>
+        public Quaternion GunAimRotationAt(float meters)
+        {
+            if (GunsFollowCrosshair)
+            {
+                var from = ChaseCamera.AimOrigin(transform);
+                return ViewAim.GunRotation(transform.rotation, CrosshairAimPoint(Camera.main, from, meters) - from, Data.Settings.MouseGunReachDegrees);
+            }
+            var d = GunAimDirection;
+            return Vector3.Angle(transform.forward, d) <= Data.Settings.EyeAimConeDegrees
+                ? Quaternion.LookRotation(d, transform.up) : transform.rotation;
+        }
+        /// <summary>View aim steers this frame (the style, the mouse captured, the ship the player's to fly).</summary>
+        public bool ViewAimActive { get; private set; }
+        /// <summary>View aim: the world direction the mouse points (the HUD's blue circle); the ship's forward while unused.</summary>
+        public Vector3 ViewAimDirection { get; private set; } = Vector3.forward;
+        bool viewAimValid;
+        /// <summary>View aim: W / S move the throttle this much faster than the original's keys (the user's request: x2, 2026-12-10).</summary>
+        public const float ViewAimThrottleFactor = 2f;
+
+        /// <summary>View aim back onto the nose (keys steered, the autopilot flew, a menu held the controls).</summary>
+        public void ResetViewAim() => ResetViewAim(transform.forward);
+
+        /// <summary>View aim: the point in the middle of the screen at the crosshair's distance (Modding.ModShipView
+        /// .CrosshairMeters, as FlightHud projects the crosshair) from 'from', along the aim from the camera: what the nose
+        /// or the turret's gun turns to, so its crosshair lands in the circle.</summary>
+        public Vector3 ViewAimPoint(Camera cam, Vector3 from, float meters = 0f)
+        {
+            float d = meters > 0f ? meters : Modding.ModShipView.CrosshairMeters;
+            return cam == null ? from + ViewAimDirection * d : PointAlong(cam.transform.position, ViewAimDirection, from, d);
+        }
+
+        /// <summary>The point under the crosshair (mouse steering's or mouse aim's) 'meters' from 'from' (0 = the crosshair's
+        /// distance).</summary>
+        public Vector3 CrosshairAimPoint(Camera cam, Vector3 from, float meters = 0f)
+        {
+            if (cam == null || !MouseCrosshairActive) return ViewAimPoint(cam, from, meters);
+            var ray = cam.ScreenPointToRay(cam.pixelRect.center + MouseOffset);
+            return PointAlong(cam.transform.position, ray.direction, from, meters > 0f ? meters : Modding.ModShipView.CrosshairMeters);
+        }
+
+        /// <summary>The ray from the camera at 'c' along 'dir', to where it is 'd' from 'from'.</summary>
+        static Vector3 PointAlong(Vector3 c, Vector3 dir, Vector3 from, float d)
+        {
+            var o = c - from;
+            float b = Vector3.Dot(o, dir), disc = b * b - (o.sqrMagnitude - d * d);
+            float t = disc > 0f ? -b + Mathf.Sqrt(disc) : d;
+            return c + dir * Mathf.Max(t, 0f);
+        }
+
+        /// <summary>View aim onto 'direction' (the turret view: where the turret's gun points as it opens).</summary>
+        public void ResetViewAim(Vector3 direction)
+        {
+            ViewAimDirection = direction.sqrMagnitude > 1e-8f ? direction.normalized : transform.forward;
+            viewAimValid = true;
+        }
         /// <summary>Free flight on the touch controls (TouchControlsFreeFlight): the stick moves, a drag aims, no roll input, so
         /// EVERSPACE 2's auto-roll is on (ES2 turns it on per device, a controller yes).</summary>
         public bool TouchFree => FreeFlightActive && UI.InputMode.Current == UI.InputKind.Touch;
@@ -223,6 +294,29 @@ namespace GoF2Remake.Flight
         /// <summary>The crosshair's offset from the screen centre (screen pixels, x right, y up).</summary>
         public Vector2 MouseOffset { get; private set; }
 
+        /// <summary>The mouse carries the crosshair itself (PlayerEgo::update writes crosshairPos = the screen centre + the
+        /// offset, and Radar::draw centres its lock boxes on it): Original flight under mouse steering, and Free flight, where
+        /// the guns follow it too (EVERSPACE 2, GunsFollowCrosshair). Chorus flight
+        /// has its virtual joystick with a dot, mouse aim its own reticle; on the autopilot, under computer control and
+        /// in the turret view the crosshair stays on the nose or the gun.</summary>
+        public bool MouseCrosshairActive => mouseSteering && useBuiltInInput && !tiltMode && !Data.VrFlags.Enabled && !ChorusFlightActive
+                                            && !MouseAimStyle && !ViewAimStyle && autopilotTarget == null && !steeringLocked
+                                            && !externalControl && !inputLocked;
+
+        /// <summary>What the player points at: under the mouse while it carries the crosshair (Original flight's guns keep
+        /// firing along the nose, crosshairShootPos), under mouse aim's reticle (the guns fire there), else 'nose' (the caller's point on the
+        /// ship's aim line). The lock boxes centre on it.</summary>
+        public Vector3 CrosshairWorldPoint(Camera cam, Vector3 nose) =>
+            cam == null ? nose
+            : MouseCrosshairActive ? MouseCrosshairPoint(cam, MouseOffset, Modding.ModShipView.CrosshairMeters)
+            : MouseAimActive ? ViewAimPoint(cam, ChaseCamera.AimOrigin(transform)) : nose;
+
+        internal static Vector3 MouseCrosshairPoint(Camera cam, Vector2 offset, float meters)
+        {
+            var c = cam.pixelRect.center;
+            return cam.ScreenToWorldPoint(new Vector3(c.x + offset.x, c.y + offset.y, meters));
+        }
+
         /// <summary>Mouse steering's virtual stick back to the centre (the Liberator starts and ends straight).</summary>
         public void CenterMouse() => MouseOffset = Vector2.zero;
         /// <summary>Remake: the mouse offset is inside the steering dead zone (Settings.MouseDeadzone): no turning.</summary>
@@ -236,8 +330,18 @@ namespace GoF2Remake.Flight
         Vector2 ReadMouseSteer()
         {
             var mouse = Mouse.current;
-            if (!mouseSteering || mouse == null) { MouseOffset = Vector2.zero; MouseInDeadzone = true; return Vector2.zero; }
+            ViewAimActive = false;
+            if (EyeAimStyle && !steeringLocked && Data.VrFlags.GazeTracked) return ReadAimDirection(Data.VrFlags.GazeRay.direction, Camera.main);
+            if (!mouseSteering || mouse == null) { MouseOffset = Vector2.zero; MouseInDeadzone = true; viewAimValid = false; return Vector2.zero; }
+            if (MouseAimStyle && !steeringLocked) return ReadMouseAim(mouse);
             if (Model.FreeFlight) return ReadVirtualStick(mouse);
+            // View aim: the ship's flight, and the turret view (steering locked: the mouse moves the aim, PlayerTurret turns
+            // the turret onto it), also docked at an object; not other computer control, nor the other locks (the Liberator,
+            // a co-op gunner's seat, a story's hold), whose steering reads the original's mouse below (the user's report
+            // 2026-12-13: the Liberator didn't steer).
+            bool locked = steeringLocked && !PlayerTurret.ViewActive(gameObject);
+            if (ViewAimStyle && !locked && (!externalControl || steeringLocked)) return ReadViewAim(mouse);
+            viewAimValid = false;
             // Centred while the autopilot steers, as free flight's stick (#132: the offset kept adding up on the autopilot, the
             // HUD drew a steering dot that steered nothing, and the ship lurched when it handed back). Not while steering is
             // locked: the mouse aims the turret view or the Liberator then (SteerInput), the autopilot flying on (a player's
@@ -275,6 +379,64 @@ namespace GoF2Remake.Flight
             return MouseOffset / Mathf.Max(1f, Screen.height * StickRadius);
         }
 
+        /// <summary>View aim (FlightStyles.ViewAim): the mouse turns ViewAimDirection (a pixel of mouse moves the circle about
+        /// a pixel on screen, at Settings.MouseSensitivity), and the stick that turns the nose onto it (ViewAim.Axis), in the
+        /// stick's convention (x right, y up). No limit: the camera looks along the aim
+        /// (ChaseCamera.PlaceViewAim), the circle fixed in the middle of the screen. Centred on the nose while the autopilot
+        /// flies. In the turret view (steering locked) it only moves the aim: PlayerTurret turns the turret onto it.</summary>
+        Vector2 ReadViewAim(Mouse mouse)
+        {
+            MouseOffset = Vector2.zero;   // no steering dot: the circle shows the aim (FlightHud.UpdateViewAim)
+            MouseInDeadzone = true;
+            if (!viewAimValid || (autopilotTarget != null && !steeringLocked)) ResetViewAim();
+            if (autopilotTarget != null && !steeringLocked) return Vector2.zero;
+            ViewAimActive = true;
+            var cam = Camera.main;
+            float vfov = cam != null ? cam.fieldOfView : 60f;
+            const float maxDeg = 180f;
+            float degPerPx = vfov / Mathf.Max(1f, Screen.height);
+            var basis = cam != null ? cam.transform : transform;
+            ViewAimDirection = ViewAim.Move(ViewAimDirection, Data.Settings.MouseMove(mouse.delta.ReadValue()), degPerPx,
+                                              basis.up, basis.right, transform.forward, maxDeg);
+            if (steeringLocked) return Vector2.zero;   // the turret view: the turret follows the aim, the ship flies straight
+            // The nose goes to the screen's middle at the crosshair's distance (the camera's point along the aim), not
+            // along the aim from the ship: the camera sits above and behind, and a nose parallel to its view puts the
+            // crosshair that far below the circle (the user's report 2026-12-10: the crosshair settled under it).
+            var to = ViewAimPoint(cam, ChaseCamera.AimOrigin(transform)) - ChaseCamera.AimOrigin(transform);
+            // The aim's angles off the nose, then per axis the stick that brings the nose there without overshooting.
+            var off = ViewAim.Offset(transform.rotation, to.sqrMagnitude > 1e-6f ? to.normalized : ViewAimDirection);
+            float x = ViewAim.Axis(off.x, Model.TopTurnDegPerMs(false), Model.TurnRampDegPerMs2(false));
+            float y = ViewAim.Axis(off.y, Model.TopTurnDegPerMs(true), Model.TurnRampDegPerMs2(true));
+            return new Vector2(x, y);
+        }
+
+        Vector2 ReadMouseAim(Mouse mouse)
+        {
+            MouseOffset = Vector2.zero;
+            MouseInDeadzone = true;
+            if (!viewAimValid || (autopilotTarget != null && !steeringLocked)) ResetViewAim();
+            if (autopilotTarget != null && !steeringLocked) return Vector2.zero;
+            ViewAimActive = true;
+            var cam = Camera.main;
+            var basis = cam != null ? cam.transform : transform;
+            float degPerPx = (cam != null ? cam.fieldOfView : 60f) / Mathf.Max(1f, Screen.height);
+            ViewAimDirection = ViewAim.Move(ViewAimDirection, Data.Settings.MouseMove(mouse.delta.ReadValue()), degPerPx,
+                                             basis.up, basis.right, transform.forward, 180f);
+            return ReadAimDirection(ViewAimDirection, cam);
+        }
+
+        Vector2 ReadAimDirection(Vector3 direction, Camera cam)
+        {
+            ViewAimDirection = direction.sqrMagnitude > 1e-6f ? direction.normalized : transform.forward;
+            ViewAimActive = true;
+            var to = ViewAimPoint(cam, ChaseCamera.AimOrigin(transform)) - ChaseCamera.AimOrigin(transform);
+            var aimPoint = to.sqrMagnitude > 1e-6f ? to.normalized : ViewAimDirection;
+            if (Model.FreeFlight) return Model.AimInputForDirection(transform.rotation, aimPoint);
+            var off = ViewAim.Offset(transform.rotation, aimPoint);
+            return new Vector2(ViewAim.Axis(off.x, Model.TopTurnDegPerMs(false), Model.TurnRampDegPerMs2(false)),
+                               ViewAim.Axis(off.y, Model.TopTurnDegPerMs(true), Model.TurnRampDegPerMs2(true)));
+        }
+
         Target selfTarget;
         bool freeSettle;   // free flight brakes the fly-in's speed away (StepFree)
         Transform enginePartsModel;
@@ -308,8 +470,13 @@ namespace GoF2Remake.Flight
             return false;
         }
 
+        static Vector3 AutopilotDirection(Vector3 forward, Vector3 right, Vector3 to) =>
+            Vector3.Dot(forward, to) < -0.9999f ? (to + right * 0.02f).normalized : to;
+
         void Update()
         {
+            ManeuverSlide = Vector3.zero;
+            StrafeSlide = Vector3.zero;
             UpdateEngineParts();
             // Remake: a boost shakes off the homing missiles locked on this ship (Gun, Target.boosting).
             if (selfTarget == null)
@@ -346,11 +513,13 @@ namespace GoF2Remake.Flight
             Model.UpdateCruise(Navigation.Cruising, dtMs);   // remake, multiplayer: cruise looks like a boost
             if (externalControl)
             {
+                ViewAimActive = false;   // computer control: the camera follows the ship (the docked turret view reads it again)
                 // The turret view while docked at an object (PlayerTurret aims by SteerInput): the stick still reads.
                 if (steeringLocked && useBuiltInInput && !inputLocked)
                 {
                     var turretSteer = ReadInput();
                     if (externalSteer.sqrMagnitude > turretSteer.sqrMagnitude) turretSteer = externalSteer;
+                    if (ViewAimStyle) ReadMouseSteer();   // view aim: the turret follows ViewAimDirection (PlayerTurret)
                     SteerInput = turretSteer;
                 }
                 Model.FreeFlight = FreeFlightActive;
@@ -384,8 +553,6 @@ namespace GoF2Remake.Flight
             Model.ChorusFlight = ChorusFlightActive;
             if (useBuiltInInput && !inputLocked) ReadDodgeInput();
             if (Maneuver.Active && (inputLocked || steeringLocked)) Maneuver.Cancel();
-            ManeuverSlide = Vector3.zero;
-            StrafeSlide = Vector3.zero;
             if (Maneuver.Active)
             {
                 // PlayerEgo::updateManeuver instead of handleShip (also over the autopilot's steering).
@@ -411,12 +578,21 @@ namespace GoF2Remake.Flight
             // flies on as it was (a player's report: the pause menu still steered it).
             bool halted = Navigation.InputHalted;
             bool live = useBuiltInInput && !inputLocked && !halted;
+            bool aimSteers = false;
             if (!live) Model.Braking = false;
             if (inputLocked) freeSettle = true;   // free flight takes over at rest once the fly-in is over (StepFree)
             Vector2 steer = live ? ReadInput() : Vector2.zero;
             if (!inputLocked && !halted && externalSteer.sqrMagnitude > steer.sqrMagnitude) steer = externalSteer;
+            if (inputLocked || halted) ViewAimActive = false;
             var mouseSteer = !inputLocked && !halted ? ReadMouseSteer() : Vector2.zero;
-            if (mouseSteer.sqrMagnitude > steer.sqrMagnitude) steer = mouseSteer;
+            if (!inputLocked && !halted && ViewAimActive && !steeringLocked)
+            {
+                // View aim: the keys / a stick steer over it and bring the aim along with the nose; else the aim steers
+                // (the controller's own output, so the invert options don't apply to it: they apply to the mouse's move).
+                if (steer.sqrMagnitude > 1e-4f) ResetViewAim();
+                else { steer = mouseSteer; aimSteers = true; }
+            }
+            else if (mouseSteer.sqrMagnitude > steer.sqrMagnitude) steer = mouseSteer;
             // Remake: a motion controller's gyro (ControllerGyro); Level out re-centres it.
             if (live && !Navigation.PressesBlocked && GameControls.LevelOut.WasPressedThisFrame()) ControllerGyro.Recenter();
             var gyroSteer = live && autopilotTarget == null ? ControllerGyro.Steer(Time.timeScale > 0f ? Time.unscaledDeltaTime : 0f) : Vector2.zero;
@@ -426,7 +602,7 @@ namespace GoF2Remake.Flight
             if (autopilotTarget != null || steeringLocked) steer = Vector2.zero;
 
             // Model convention: +x = yaw left, +y = pitch down. Map "stick right = turn right".
-            var model = new Vector2(invertYaw ? steer.x : -steer.x, invertPitch ? steer.y : -steer.y);
+            var model = aimSteers ? -steer : new Vector2(invertYaw ? steer.x : -steer.x, invertPitch ? steer.y : -steer.y);
 
             Model.BoostHeld = Model.FreeFlight && BoostInput(live);
             // Chorus flight's drift is held (Drift binding; GameControls' Chorus layout); not while a mode or menu holds the ship.
@@ -458,6 +634,7 @@ namespace GoF2Remake.Flight
                 // world up (the ship levels out, no roll).
                 float turn = Mathf.Min(stats.handling / 100f + 0.2f * stats.handlingUpgrades + 2.7f, 4f) * Model.TurnScale;   // remake debug: a heavy hull turns slower
                 var to = (autopilotTarget() - transform.position).normalized;
+                to = AutopilotDirection(transform.forward, transform.right, to);
                 // Remake: without the original's (int): at 30 fps it rounds off under 1 %, at 261 fps up to 10 % a frame, a
                 // wobble on the autopilot (Discord report, 2026-10-18).
                 var dir = (transform.forward + (to - transform.forward) * (dtMs * turn / 4096f)).normalized;
@@ -474,7 +651,8 @@ namespace GoF2Remake.Flight
                 // Original: yaw positive = left. Unity yaw positive = right, so negate.
                 transform.Rotate(r.pitchDeg, -r.yawDeg, r.rollDeg, Space.Self);
                 // Remake: manual roll (keys 1 / 3, the touch Level button slid sideways); rolling ends an auto-level.
-                float roll = inputLocked || steeringLocked || halted ? 0f : Mathf.Clamp((useBuiltInInput ? GameControls.Roll.ReadValue<float>() : 0f) + touchRoll, -1f, 1f);
+                float roll = inputLocked || steeringLocked || halted ? 0f : Mathf.Clamp((useBuiltInInput ? GameControls.Roll.ReadValue<float>() : 0f) + touchRoll
+                    + Data.VrFlags.FlightRoll, -1f, 1f);
                 if (Mathf.Abs(roll) > 0.01f)
                 {
                     Model.StopLeveling();
@@ -579,7 +757,7 @@ namespace GoF2Remake.Flight
             if (freeLook == null) freeLook = GetComponent<FreeLookCamera>();
             // In free look the throttle keys zoom the camera instead (FreeLookCamera; a controller has no wheel or pinch).
             if (Mathf.Abs(throttle) > 0.01f && (freeLook == null || !freeLook.FreeLookActive))
-                Model.ChangeThrottle(throttle * throttleChangePerSecond * Time.deltaTime);
+                Model.ChangeThrottle(throttle * throttleChangePerSecond * (ViewAimStyle ? ViewAimThrottleFactor : 1f) * Time.deltaTime);
             // Brake (S): the engines stop while it is held (FlightModel.Braking); a boost overrides it until it is pressed again.
             bool brake = GameControls.Brake.IsPressed();
             // Presses wait while a menu holds the controls and on the frame it closes (#85: A in the pause, autopilot and quick

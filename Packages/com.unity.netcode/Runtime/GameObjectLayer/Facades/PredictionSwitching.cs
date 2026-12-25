@@ -5,11 +5,13 @@ using Unity.Entities;
 namespace Unity.Netcode
 {
     /// <summary>
+    /// <para>
     /// Client-only, allows to change how ghost are simulated at runtime by switching in between
     /// interpolated and predicted mode.
+    /// </para>
     /// <para>
     /// In order to use prediction-switching, ghosts must have their `Supported Ghost Modes` set to `All`
-    /// (via <see cref="GhostObject"/>) and the <see cref="GhostObject.DefaultGhostMode"/> should
+    /// (via <see cref="GhostObject"/>) and the <see cref="GhostObject.DefaultGhostMode"/> should not be <see cref="GhostMode.OwnerPredicted"/>.
     /// </para>
     /// <para>When the ghost mode changes, the `timeline` for that specific ghost is affected.
     /// Predicted ghost are ahead of the server, (roughly one round trip time / SimulationTickRate ticks).
@@ -28,9 +30,9 @@ namespace Unity.Netcode
     /// When smoothing is applied, for the whole duration of the transition, the GameObject.Transform is affected as following,
     /// trying to mimic GameObject physics' Rigidbody's interpolation behaviour:
     /// <list type="bullet">
-    /// <li>In the first LateUpdate after the conversion, the GameObject.Transform (position, rotation and scale) will match the interpolated position.</li>
-    /// <li>For all the subsequent GameObject.Update until the transition end, the position, rotation and scale match the interpolated position.</li>
-    /// <li>Inside the <see cref="GhostBehaviour.PredictionUpdate"/> the gameObject.transform's position, rotation and scale match the actual gameplay predicted transform values. In the background, those are stored in LocalTransform entities side.</li>
+    /// <item><description>In the first LateUpdate after the conversion, the GameObject.Transform (position, rotation and scale) will match the interpolated position.</description></item>
+    /// <item><description>For all the subsequent GameObject.Update until the transition end, the position, rotation and scale match the interpolated position.</description></item>
+    /// <item><description>Inside the <see cref="GhostBehaviour.PredictionUpdate"/> the gameObject.transform's position, rotation and scale match the actual gameplay predicted transform values. In the background, those are stored in LocalTransform entities side.</description></item>
     /// </list>
     /// </para>
     /// </summary>
@@ -39,15 +41,12 @@ namespace Unity.Netcode
     /// It is used internally to schedule the mode changes. The <see cref="GhostPredictionSwitchingSystem"/> is responsible to convert
     /// the entity from one mode to the other by:
     /// <list type="bullet">
-    /// <li>Adding/Removing components, based on the <see cref="GhostComponentAttribute.PrefabType"/> rule</li>
-    /// <li>Adding/Removing the <see cref="PredictedGhost"/> component, that state how the ghost should be simulated</li>
+    /// <item><description>Adding/Removing components, based on the <see cref="GhostComponentAttribute.PrefabType"/> rule</description></item>
+    /// <item><description>Adding/Removing the <see cref="PredictedGhost"/> component, that state how the ghost should be simulated</description></item>
     /// </list>
     /// </para>
     /// </remarks>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    struct PredictionSwitching
+    public struct PredictionSwitching
     {
         private EntityQuery m_PredictionQueueEntity;
         private EntityQueryMask m_PredictedGhostMask;
@@ -76,7 +75,7 @@ namespace Unity.Netcode
         /// - the ghost is interpolated
         /// - the ghost is not smoothing a previous mode transition.
         /// </summary>
-        /// <param name="ghost"></param>
+        /// <param name="ghost">The ghost to check.</param>
         /// <returns>true if the interpolated ghost can be converted to be predicted.</returns>
         [ExcludeFromBurstCompatTesting("Use managed types")]
         public bool CanSwitchToPredicted(GhostObject ghost)
@@ -89,7 +88,7 @@ namespace Unity.Netcode
         /// - the ghost is predicted
         /// - the ghost is not smoothing a previous mode transition.
         /// </summary>
-        /// <param name="ghost"></param>
+        /// <param name="ghost">The ghost to check.</param>
         /// <returns>true if the predicted ghost can be converted to interpolated.</returns>
         [ExcludeFromBurstCompatTesting("Use managed types")]
         public bool CanSwitchToInterpolated(GhostObject ghost)
@@ -102,19 +101,21 @@ namespace Unity.Netcode
         /// and it cannot be owner predicted. Owner predicted ghost are automatically changing prediction mode when the owner is changed.
         /// </summary>
         /// <remarks>
+        /// <para>
         /// If this method is called from a MonoBehaviour, and the entity is associated to a GhostObject,
         /// all the <see cref="GhostBehaviour.PredictionUpdate"/> are going to be invoked this frame.
         /// If this method is called from a System, running after the <see cref="GhostPredictionSmoothingSystem"/>, the ghost conversion will occur
         /// the next frame, thus the ghost will be still be seen as interpolated for the whole world update.
+        /// </para>
         /// <para>
         /// From a GhostBehaviour perspective the ghost is going to be seen as:
         /// - `Interpolated` in the next Update
         /// - `Predicted` in the next LateUpdate
         /// </para>
         /// </remarks>
-        /// <param name="ghost"></param>
-        /// <param name="transitionDuration"></param>
-        /// <returns></returns>
+        /// <param name="ghost">The ghost to convert.</param>
+        /// <param name="transitionDuration">Duration in seconds of the visual smoothing applied during the transition. 0 disables smoothing.</param>
+        /// <returns>true if the conversion was requested, false if the ghost is not allowed to switch mode.</returns>
         [ExcludeFromBurstCompatTesting("Use managed types")]
         public bool ToPredicted(GhostObject ghost, float transitionDuration=0)
         {
@@ -130,19 +131,21 @@ namespace Unity.Netcode
         /// and it cannot be owner predicted. Owner predicted ghost are automatically changing prediction mode when the owner is changed.
         /// </summary>
         /// <remarks>
+        /// <para>
         /// If this method is called from a MonoBehaviour, and the entity is associated to a GhostObject,
         /// all the <see cref="GhostBehaviour.PredictionUpdate"/> are not going to be invoked this frame.
         /// If this method is called from a System, running after the <see cref="GhostPredictionSmoothingSystem"/>, the ghost conversion will occur
         /// the next frame, thus the ghost will be still be seen as predicted for the whole world update.
+        /// </para>
         /// <para>
         /// From a GhostBehaviour perspective the ghost is going to be seen as:
         /// - `Predicted` in the next Update
         /// - `Interpolated` in the next LateUpdate
         /// </para>
         /// </remarks>
-        /// <param name="ghost"></param>
-        /// <param name="transitionDuration"></param>
-        /// <returns></returns>
+        /// <param name="ghost">The ghost to convert.</param>
+        /// <param name="transitionDuration">Duration in seconds of the visual smoothing applied during the transition. 0 disables smoothing.</param>
+        /// <returns>true if the conversion was requested, false if the ghost is not allowed to switch mode.</returns>
         [ExcludeFromBurstCompatTesting("Use managed types")]
         public bool ToInterpolated(GhostObject ghost, float transitionDuration=0)
         {
@@ -157,8 +160,8 @@ namespace Unity.Netcode
         /// Denote if the ghost has been converted to either interpolated or predicted and if it
         /// is still smoothing the transition (visually).
         /// </summary>
-        /// <param name="ghost"></param>
-        /// <returns></returns>
+        /// <param name="ghost">The ghost to check.</param>
+        /// <returns>true if the ghost is still smoothing a mode transition.</returns>
         [ExcludeFromBurstCompatTesting("Use managed types")]
         public bool IsSmoothingModeChange(GhostObject ghost)
         {
@@ -201,19 +204,21 @@ namespace Unity.Netcode
         /// and it cannot be owner predicted. Owner predicted ghost are automatically changing prediction mode when the owner is changed.
         /// </summary>
         /// <remarks>
+        /// <para>
         /// If this method is called from a MonoBehaviour, and the entity is associated to a GhostObject,
         /// all the <see cref="GhostBehaviour.PredictionUpdate"/> are going to be invoked this frame.
         /// If this method is called from a System, running after the <see cref="GhostPredictionSmoothingSystem"/>, the ghost conversion will occur
         /// the next frame, thus the ghost will be still be seen as interpolated for the whole world update.
+        /// </para>
         /// <para>
         /// From a GhostBehaviour perspective the ghost is going to be seen as:
         /// - `Interpolated` in the next Update
         /// - `Predicted` in the next LateUpdate
         /// </para>
         /// </remarks>
-        /// <param name="entity"></param>
-        /// <param name="transitionDuration"></param>
-        /// <returns></returns>
+        /// <param name="entity">The ghost entity to convert.</param>
+        /// <param name="transitionDuration">Duration in seconds of the visual smoothing applied during the transition. 0 disables smoothing.</param>
+        /// <returns>Always true. This is also the case when the ghost is already predicted.</returns>
         public bool ToPredicted(Entity entity, float transitionDuration=0)
         {
             if (m_PredictedGhostMask.MatchesIgnoreFilter(entity))
@@ -233,19 +238,21 @@ namespace Unity.Netcode
         /// and it cannot be owner predicted. Owner predicted ghost are automatically changing prediction mode when the owner is changed.
         /// </summary>
         /// <remarks>
+        /// <para>
         /// If this method is called from a MonoBehaviour, and the entity is associated to a GhostObject,
         /// all the <see cref="GhostBehaviour.PredictionUpdate"/> are not going to be invoked this frame.
         /// If this method is called from a System, running after the <see cref="GhostPredictionSmoothingSystem"/>, the ghost conversion will occur
         /// the next frame, thus the ghost will be still be seen as predicted for the whole world update.
+        /// </para>
         /// <para>
         /// From a GhostBehaviour perspective the ghost is going to be seen as:
         /// - `Predicted` in the next Update
         /// - `Interpolated` in the next LateUpdate
         /// </para>
         /// </remarks>
-        /// <param name="entity"></param>
-        /// <param name="transitionDuration"></param>
-        /// <returns></returns>
+        /// <param name="entity">The ghost entity to convert.</param>
+        /// <param name="transitionDuration">Duration in seconds of the visual smoothing applied during the transition. 0 disables smoothing.</param>
+        /// <returns>Always true. This is also the case when the ghost is already interpolated.</returns>
         public bool ToInterpolated(Entity entity, float transitionDuration=0)
         {
             if (!m_PredictedGhostMask.MatchesIgnoreFilter(entity))
@@ -264,21 +271,22 @@ namespace Unity.Netcode
         /// Denote if the ghost has been converted to either interpolated or predicted and if it
         /// is still smoothing the transition (visually).
         /// </summary>
-        /// <param name="entity"></param>
-        /// <returns></returns>
+        /// <param name="entity">The ghost entity to check.</param>
+        /// <returns>true if the ghost is still smoothing a mode transition.</returns>
         public bool IsSmoothingModeChange(Entity entity)
         {
             return m_IsSmoothing.MatchesIgnoreFilter(entity);
         }
     }
 
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    static class GhostObjectPredictionSwitchExtension
+    /// <summary>
+    /// Extension methods to switch a <see cref="GhostObject"/> between predicted and interpolated mode on the client.
+    /// </summary>
+    public static class GhostObjectPredictionSwitchExtension
     {
         /// <inheritdoc cref="PredictionSwitching.ToPredicted(GhostObject, float)"/>
-        /// <param name="transitionTime"></param>
+        /// <param name="self">The ghost to convert.</param>
+        /// <param name="transitionTime">Duration in seconds of the visual smoothing applied during the transition. 0 disables smoothing.</param>
         /// <returns>true if the ghost can switch mode.</returns>
         public static bool ConvertToPredicted(this GhostObject self, float transitionTime = 0f)
         {
@@ -293,7 +301,8 @@ namespace Unity.Netcode
         }
 
         /// <inheritdoc cref="PredictionSwitching.ToInterpolated(GhostObject, float)"/>
-        /// <param name="transitionTime"></param>
+        /// <param name="self">The ghost to convert.</param>
+        /// <param name="transitionTime">Duration in seconds of the visual smoothing applied during the transition. 0 disables smoothing.</param>
         /// <returns>true if the ghost can switch mode.</returns>
         public static bool ConvertToInterpolated(this GhostObject self, float transitionTime = 0f)
         {

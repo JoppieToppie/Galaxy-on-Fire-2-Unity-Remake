@@ -30,6 +30,8 @@ namespace GoF2Remake.Multiplayer
     public static class NetMods
     {
         public const int MaxListLength = 4000;
+        internal static string LobbyList(string list) => list.Length <= 2000 ? list : "";
+        const string TooManyInstalledMods = "!too-many-installed-mods";
 
         /// <summary>The session this game hosts runs its mods (set before hosting).</summary>
         public static bool HostAllowsMods { get; set; }
@@ -46,7 +48,8 @@ namespace GoF2Remake.Multiplayer
             get
             {
                 var s = string.Join(";", ModManager.Installed.Where(m => !m.Broken).Select(m => m.Id + "#" + m.NetHash));
-                return s.Length > MaxListLength ? s.Substring(0, MaxListLength) : s;
+                if (s.Length <= MaxListLength) return s;
+                return TooManyInstalledMods;
             }
         }
 
@@ -59,7 +62,7 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>Hosting: the session runs this game's single-player mods when modded content is allowed, else none.</summary>
-        public static void BeginHost()
+        public static bool BeginHost()
         {
             // A dedicated server has no mod browser: every usable mod in its Mods folders (in name order, dependencies first).
             if (DedicatedServer.Enabled) ModScripts.AutoApprove = true;   // nobody to ask: its operator put the mods there
@@ -74,12 +77,12 @@ namespace GoF2Remake.Multiplayer
             SessionList = string.Join(";", ModManager.UserMods.Select(m => m.NetSignature));
             if (SessionList.Length > MaxListLength)
             {
-                Debug.LogWarning("NetMods: too many mods for a session; it runs without them");
-                ModManager.BeginSession(null);
-                SessionList = "";
+                End();
+                return false;
             }
             NetGame.ResetDb();
             Debug.Log(SessionList.Length > 0 ? $"NetMods: the session runs {SessionList}" : "NetMods: the session runs no mods");
+            return true;
         }
 
         /// <summary>Joined: the session's mods from NetState turned on for the session.</summary>
@@ -136,6 +139,8 @@ namespace GoF2Remake.Multiplayer
         public static string Refusal(string installed)
         {
             if (SessionList.Length == 0) return null;
+            if (installed == TooManyInstalledMods)
+                return "This client has too many installed mods to advertise safely. Remove unused mods and try again.";
             var missing = Missing(SessionList, installed);
             if (missing.Count == 0) return null;
             return string.Format(Localization.Extra("mpNeedsMods",
@@ -162,7 +167,13 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>The server browser: this game lacks some of a listed game's mods (names), empty = it can join.</summary>
-        public static List<string> MissingForListing(string listedMods) => Missing(listedMods, InstalledList);
+        public static List<string> MissingForListing(string listedMods)
+        {
+            string installed = InstalledList;
+            return installed == TooManyInstalledMods
+                ? new List<string> { "Too many installed mods to compare" }
+                : Missing(listedMods, installed);
+        }
 
         /// <summary>The session's mods by name for the listing ("Plasma Arsenal 1.0, ...").</summary>
         public static string SessionNames => string.Join(", ", ModManager.UserMods.Select(m => $"{m.Name} {m.Version}"));

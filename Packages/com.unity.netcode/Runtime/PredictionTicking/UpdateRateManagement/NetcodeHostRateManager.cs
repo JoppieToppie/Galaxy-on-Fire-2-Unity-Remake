@@ -69,7 +69,8 @@ namespace Unity.Netcode
             // The InterpolationTick is simply one tick behind.
             networkTime.InterpolationTick = networkTime.ServerTick;
             networkTime.InterpolationTick.Subtract(1);
-            networkTime.InterpolationTickFraction = (timeTracker.AccumulatedTime / tickRate.SimulationFixedTimeStep);
+            // Frames longer than the tick budget (MaxSimulationStepsPerFrame x MaxSimulationStepBatchSize) leave more than a tick accumulated, which would extrapolate
+            networkTime.InterpolationTickFraction = math.saturate(timeTracker.AccumulatedTime / tickRate.SimulationFixedTimeStep);
             // TODO - Note that the InterpolationTickFraction could be bumped forward by a fraction of a tick - without
             // introducing extrapolation - if we can be confident the off ticks wont push the fraction over 1.
             // E.g. |-------------------|

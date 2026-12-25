@@ -30,7 +30,7 @@
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?label=release"></a>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases"><img alt="下载量" src="https://img.shields.io/github/downloads/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/total"></a>
   <img alt="平台" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20UWP-blue">
-  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0a12-black?logo=unity">
+  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0b2-black?logo=unity">
   <a href="../../LICENSE.md"><img alt="许可证" src="https://img.shields.io/badge/license-Apache%202.0-green"></a>
   <br>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/stargazers"><img alt="Star 数" src="https://img.shields.io/github/stars/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?style=flat&logo=github"></a>
@@ -244,7 +244,7 @@
 
 ### 环境要求
 
-- **Unity 7000.0.0a12**（一个 alpha 版本，通过 Unity Hub 安装）。为你要构建的平台添加构建支持模块：*Windows Build Support (IL2CPP)*、*Linux Build Support (IL2CPP)*、*Android Build Support*，构建服务器还需要 *Dedicated Server* 模块。
+- **Unity 7000.0.0b2**（一个 beta 版本，通过 Unity Hub 安装）。为你要构建的平台添加构建支持模块：*Windows Build Support (IL2CPP)*、*Linux Build Support (IL2CPP)*、*Android Build Support*，构建服务器还需要 *Dedicated Server* 模块。
 - **Git** 和 **[Git LFS](https://git-lfs.com)**。模型、贴图和音效在 LFS 中约有 2.1 GB，从项目自己的 LFS 服务器获取（在 [.lfsconfig](../../.lfsconfig) 中设置）。
 - 构建 **Windows 版**需要：Visual Studio 2022 或更新版本，带有 *Desktop development with C++* 工作负载，以及 Windows 10 / 11 SDK（IL2CPP）。构建 UWP 版还需要 *C++ Universal Windows Platform tools*。
 
@@ -258,7 +258,7 @@ git lfs install
 git clone https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake.git
 ```
 
-1. 在 Unity Hub 中用 Unity 7000.0.0a12 打开克隆下来的文件夹（*Add > Add project from disk*）。第一次导入需要一段时间。
+1. 在 Unity Hub 中用 Unity 7000.0.0b2 打开克隆下来的文件夹（*Add > Add project from disk*）。第一次导入需要一段时间。
 2. 打开 `Assets/Scenes/Splash.unity`（想跳过开场 Logo 就打开 `MainMenu.unity`），然后点击 **Play**。
 
 场景有 `Splash`（构建索引 0）、`MainMenu`、`Space`（飞行关卡）和 `Station`（停靠状态）。生成的素材（预制体、材质、图标、HUD 图片）已经在仓库中；编辑器中的 **GoF2** 菜单可以重新生成它们，**GoF2 > Tools Overview** 列出了所有工具。

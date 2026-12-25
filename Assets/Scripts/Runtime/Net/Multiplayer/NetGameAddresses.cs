@@ -27,7 +27,7 @@ namespace GoF2Remake.Multiplayer
         static bool CanHost(ushort port)
         {
             SuggestedPort = 0;
-            if (PortFree(port)) return true;
+            if (port < ushort.MaxValue && PortFree(port) && PortFree(port + 1)) return true;
             int free = FreePortFrom(port + 1);
             Status = free > 0
                 ? string.Format(Localization.Extra("mpPortInUse", "Port {0} is in use (another program, or the game hosting already). Try port {1}."), port, free)
@@ -44,7 +44,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The first free port from 'port' on (20 tried), 0 = none.</summary>
         public static int FreePortFrom(int port)
         {
-            for (int p = port; p < port + 20 && p <= 65535; p++) if (PortFree(p)) return p;
+            for (int p = port; p < port + 20 && p < 65535; p++) if (PortFree(p) && PortFree(p + 1)) return p;
             return 0;
         }
         /// <summary>"host", "host:port" (a name is looked up; an IPv6 address has no port part here) -> the IPv4 address and
@@ -61,7 +61,14 @@ namespace GoF2Remake.Multiplayer
                 if (!ushort.TryParse(text.Substring(colon + 1), out port) || port == 0) return false;
                 text = text.Substring(0, colon).Trim();
             }
-            if (IPAddress.TryParse(text, out var parsed)) { ip = parsed.ToString(); return true; }
+            if (IPAddress.TryParse(text, out var parsed))
+            {
+                if (parsed.IsIPv4MappedToIPv6) parsed = parsed.MapToIPv4();
+                if (parsed.AddressFamily != AddressFamily.InterNetwork)
+                { Status = Localization.Extra("mpIpv6Unsupported", "IPv6 is not supported."); return false; }
+                ip = parsed.ToString();
+                return true;
+            }
             try
             {
                 foreach (var a in Dns.GetHostAddresses(text))

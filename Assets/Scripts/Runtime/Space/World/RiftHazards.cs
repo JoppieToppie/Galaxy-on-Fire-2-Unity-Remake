@@ -13,6 +13,15 @@ namespace GoF2Remake.World
     public static class RiftHazards
     {
         static Material look;
+        static MaterialPropertyBlock tint;
+
+        internal static void SetTint(Renderer renderer, Color color)
+        {
+            tint ??= new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(tint);
+            tint.SetColor(renderer.sharedMaterial.HasProperty("_BaseColor") ? "_BaseColor" : "_Color", color);
+            renderer.SetPropertyBlock(tint);
+        }
 
         /// <summary>A see-through sphere of 'radius' metres in 'color' under 'parent' (no collider).</summary>
         public static GameObject Sphere(Transform parent, Vector3 at, float radius, Color color, string name)
@@ -29,7 +38,11 @@ namespace GoF2Remake.World
                 var shader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
                 if (shader != null) look = new Material(shader) { name = "Rift hazard" };
             }
-            if (look != null) { r.sharedMaterial = look; r.material.color = color; }
+            if (look != null)
+            {
+                r.sharedMaterial = look;
+                SetTint(r, color);
+            }
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             return go;
@@ -137,7 +150,7 @@ namespace GoF2Remake.World
             {
                 case Kind.Corrosion:
                     // inside: corroded for CorrosionDebuffS more, a tick every CorrosionTickS past the shield
-                    if (inside) corrodedS = RiftRun.CorrosionDebuffS;
+                    if (inside && ageS <= lifeS) corrodedS = RiftRun.CorrosionDebuffS;
                     if (corrodedS > 0f && p != null)
                     {
                         corrodedS -= dt;

@@ -84,12 +84,13 @@ namespace GoF2Remake.UI
                 return;
             }
             var s = Current;
-            gizmo.Bind(boundTransform, EditedMounts ?? new List<WeaponMount>());
+            if (kind == ModBuilder.Kind.Kits && !EditsMounts) gizmo.Bind(null, null);
+            else gizmo.Bind(boundTransform, EditedMounts ?? new List<WeaponMount>());
             if (InHangar && ShipKind(kind)) level.BeginInspect(0.55f);
             ApplyEngines();   // the rebuilt ship comes with its engines off
-            // A new ship's first hardpoints (just imported, or never given any).
+            // A new ship's first hardpoints (just imported).
             // Not on a game model: it came with that ship's own hardpoints (or, a model that is no ship's, none on purpose).
-            if (s != null && !s.IsOverride && !s.HasGameModel && !s.IsKitShip && (s.NeedsLayout || s.Mounts.Count == 0) && ModBuilder.IndexOf(s) == index) AutoLayout(s);
+            if (s != null && !s.IsOverride && !s.HasGameModel && !s.IsKitShip && s.NeedsLayout && ModBuilder.IndexOf(s) == index) AutoLayout(s);
             else if (autoHeightAfterReload && s != null && ModBuilder.IndexOf(s) == index)
             {
                 autoHeightAfterReload = false;
@@ -106,7 +107,8 @@ namespace GoF2Remake.UI
         void RebindShip()
         {
             boundTransform = level.PlayerShip;
-            gizmo.Bind(boundTransform, EditedMounts ?? new List<WeaponMount>());
+            if (kind == ModBuilder.Kind.Kits && !EditsMounts) gizmo.Bind(null, null);
+            else gizmo.Bind(boundTransform, EditedMounts ?? new List<WeaponMount>());
             ApplyEngines();
             MaybeMakeIcon(Current, Session.ShipIndex);
         }
@@ -126,7 +128,9 @@ namespace GoF2Remake.UI
             if (tex != null) image.style.backgroundImage = new StyleBackground(tex);
             void Redraw()
             {
-                if (index < 0 || ModBuilder.IndexOf(s) != Session.ShipIndex || !MaybeMakeIcon(s, index, true))
+                bool? drawn = index >= 0 && ModBuilder.IndexOf(s) == Session.ShipIndex ? MaybeMakeIcon(s, index, true) : false;
+                if (drawn == null) return;   // keep the save error
+                if (!drawn.Value)
                     Status(T("mbIconWait", "The icon can be drawn once the ship's model is on the turntable."), true);
                 else BuildShipPage();
             }
@@ -143,8 +147,8 @@ namespace GoF2Remake.UI
         /// <summary>A new ship's shop icon, rendered from its model once (ShipIconMaker) into icons/&lt;id&gt;.png: when it has
         /// none, or the builder's own no longer matches its look (another model file, a turn, other hull textures). An icon
         /// the modder set by hand is left alone, unless 'force' (Recreate icon) draws it again whatever it is. True when an
-        /// icon was drawn.</summary>
-        bool MaybeMakeIcon(ProjectShip s, int index, bool force = false)
+        /// icon was drawn, null on a save error.</summary>
+        bool? MaybeMakeIcon(ProjectShip s, int index, bool force = false)
         {
             if (!MakesIcon(s) || ModBuilder.IndexOf(s) != index) return false;
             if (s.IsKitShip && kind == ModBuilder.Kind.Kits) return false;   // a preview build, not the default the icon shows
@@ -161,22 +165,33 @@ namespace GoF2Remake.UI
             var icon = ShipIconMaker.Make(ModShips.Template(entry.name), Project.IconTurn(s));
             if (icon == null) return false;
             ModBuilder.History?.Commit();   // the edits so far are their own step: the icon joins it, not a step of its own
-            Project.SetGeneratedIcon(s, icon.EncodeToPNG(), key);
-            Project.Save();
+            try
+            {
+                Project.SetGeneratedIcon(s, icon.EncodeToPNG(), key);
+                Project.Save();
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+            {
+                UnityEngine.Object.Destroy(icon);
+                MarkDirty();
+                Status("Could not save the project: " + e.Message, true);
+                return null;
+            }
             ModBuilder.History?.Absorb();
             ModShips.SetIcon(index, icon);
             RebuildShips();
             return true;
         }
         /// <summary>What the icon is drawn from: the model file, its turn and the hull textures. The leading version goes up
-        /// when ShipIconMaker draws differently, so the icons it drew before are drawn again (2: wide hulls no longer turned).</summary>
+        /// when ShipIconMaker draws differently, so the icons it drew before are drawn again (2: wide hulls no longer turned; 3: the
+        /// flames parked; 4: light-only cards and nozzle shimmers left out).</summary>
         string IconKey(ProjectShip s)
         {
             if (s.IsKitShip)
             {
                 // A kit ship: its default build, the kit's parts and their files.
                 var kit = Project.FindKit(s.Kit);
-                var sb = new System.Text.StringBuilder("kit2|" + Project.IconTurn(s) + "|" + s.Kit + "|" + s.KitType + "|" + s.BuildText());
+                var sb = new System.Text.StringBuilder("kit4|" + Project.IconTurn(s) + "|" + s.Kit + "|" + s.KitType + "|" + s.BuildText());
                 if (kit != null)
                 {
                     kit.Flush();
@@ -193,7 +208,7 @@ namespace GoF2Remake.UI
             var file = new System.IO.FileInfo(System.IO.Path.Combine(Project.Folder, s.Model));
             string stamp = file.Exists ? file.Length + "@" + file.LastWriteTimeUtc.Ticks : "missing";
             var materials = s.ToJson()["materials"];
-            return $"2|{Project.IconTurn(s)}|{s.Model}|{stamp}|{s.ModelYaw}|{s.ModelPitch}|{s.ModelRoll}|{materials?.ToString(Newtonsoft.Json.Formatting.None)}";
+            return $"4|{Project.IconTurn(s)}|{s.Model}|{stamp}|{s.ModelYaw}|{s.ModelPitch}|{s.ModelRoll}|{materials?.ToString(Newtonsoft.Json.Formatting.None)}";
         }
         void ReadKeys(float dt)
         {
@@ -201,8 +216,8 @@ namespace GoF2Remake.UI
             var kb = Keyboard.current;
             // Delete only (a player's wish, 2026-10-17): Backspace corrects a number, and a field that lost its focus let it
             // delete the point without a word.
-            if (EditsMounts && kb.deleteKey.wasPressedThisFrame) DeleteSelected();
-            if (EditsMounts && kb.mKey.wasPressedThisFrame) Mirror();
+            if (EditsMounts && (kind != ModBuilder.Kind.Ships || tab == 1) && kb.deleteKey.wasPressedThisFrame) DeleteSelected();
+            if (EditsMounts && (kind != ModBuilder.Kind.Ships || tab == 1) && kb.mKey.wasPressedThisFrame) Mirror();
             if (!InHangar || !ShipKind(kind)) return;   // the Space Lounge, the map, a room: no ship to fly or turn around
             if (kb.lKey.wasPressedThisFrame && Flies(kind)) StartTestFlight();
             float frames = dt / OriginalFrame.Ms;
@@ -257,7 +272,13 @@ namespace GoF2Remake.UI
             {
                 if (zoom != 1f) level.Inspect.Zoom(zoom);
                 if (pan != Vector2.zero) level.Inspect.Pan(pan);
-                if (drag == Drag.Camera) drag = Drag.None;
+                if (dragPointer >= 0)
+                {
+                    int pointer = dragPointer;
+                    if (drag == Drag.Gizmo) EndDrag();
+                    else { drag = Drag.None; dragPointer = -1; }
+                    viewport.ReleasePointer(pointer);
+                }
                 pendingTurn = fling = Vector2.zero;
                 return;
             }
@@ -292,7 +313,7 @@ namespace GoF2Remake.UI
             for (int i = 0; i < n; i++)
             {
                 var m = s[i];
-                int type = m.slotType == 8 ? 4 : Mathf.Clamp(m.slotType, 0, 3);
+                int type = MountType(m.slotType);
                 counts[type]++;
                 var tag = (Label)labels[i];
                 var sp = cam.WorldToScreenPoint(gizmo.WorldOf(m));
@@ -307,19 +328,24 @@ namespace GoF2Remake.UI
         }
         // ---- the pointer over the 3D view -----------------------------------------------------------------------
         static Vector2 ScreenPos() => Pointer.current != null ? Pointer.current.position.ReadValue() : Vector2.zero;
+        int dragPointer = -1;
+        Vector2 DragPosition(Vector3 position) => new Vector2(position.x * Screen.width / root.layout.width,
+            Screen.height - position.y * Screen.height / root.layout.height);
+
         void OnPointerDown(PointerDownEvent e)
         {
             if (ModalOpen) return;
             if (KindPointerDown(e)) return;   // the kinds with a view of their own (a room)
-            if (!InHangar || !ShipKind(kind)) return;
+            if (dragPointer >= 0 || !InHangar || !ShipKind(kind)) return;
             // While the preview rebuilds (reloading) the camera still turns and pans; only the hardpoints wait for the ship.
             // (It refused every drag then, and a rebuild that never finished left the camera stuck.)
             bool shipReady = boundTransform != null && !reloading;
             if (!shipReady && !level.Inspect.Active) return;
-            var p = ScreenPos();
+            var p = DragPosition(e.position);
             downAt = last = p;
             travel = 0f;
             fling = Vector2.zero;
+            dragPointer = e.pointerId;
             viewport.CapturePointer(e.pointerId);
             if (e.button == 2) { drag = Drag.Pan; return; }   // the middle button pans the view (a click centres it again)
             if (!EditsMounts || EditedMounts == null || !shipReady || mountsLocked || (kind == ModBuilder.Kind.Ships && tab != 1))
@@ -343,9 +369,9 @@ namespace GoF2Remake.UI
         void OnPointerMove(PointerMoveEvent e)
         {
             if (KindPointerMove(e)) return;
-            if (drag == Drag.None || !viewport.HasPointerCapture(e.pointerId)) return;
+            if (e.pointerId != dragPointer || drag == Drag.None || !viewport.HasPointerCapture(e.pointerId)) return;
             if (!UiPointerButtons.AnyHeld(e)) { viewport.ReleasePointer(e.pointerId); EndDrag(); return; }   // released where we didn't hear it
-            var p = ScreenPos();
+            var p = DragPosition(e.position);
             float scale = 1080f / Mathf.Max(1, Screen.height);
             var delta = (p - last) * scale;
             delta.y = -delta.y;   // a drag up takes the camera down (the ship tips up with the finger), as in Inspect ship
@@ -371,12 +397,13 @@ namespace GoF2Remake.UI
         void OnPointerUp(PointerUpEvent e)
         {
             if (KindPointerUp(e)) return;
-            if (!viewport.HasPointerCapture(e.pointerId)) return;
+            if (e.pointerId != dragPointer || !viewport.HasPointerCapture(e.pointerId)) return;
             viewport.ReleasePointer(e.pointerId);
             EndDrag();
         }
         void EndDrag()
         {
+            dragPointer = -1;
             if (drag == Drag.Gizmo)
             {
                 gizmo.EndDrag();

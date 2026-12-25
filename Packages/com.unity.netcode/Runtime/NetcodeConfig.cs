@@ -23,6 +23,18 @@ namespace Unity.Netcode
         /// </summary>
         public static NetcodeConfig Global { get; internal set; }
 
+        internal const int k_CurrentVersion = 1;
+
+        [SerializeField, HideInInspector]
+        internal int m_Version = k_CurrentVersion;
+
+        /// <summary>
+        /// This is used to persist the netcode protocol version as calculated from the package
+        /// version at build time so it can be accessed internally at runtime.
+        /// </summary>
+        [SerializeField, HideInInspector]
+        internal int m_NetcodeVersion = NetworkProtocolVersion.k_FallbackNetCodeVersion;
+
         /// <summary> <see cref="ClientServerBootstrap"/> to either be <see cref="EnableAutomaticBootstrap"/> or <see cref="DisableAutomaticBootstrap"/>.</summary>
         public enum AutomaticBootstrapSetting
         {
@@ -47,6 +59,26 @@ namespace Unity.Netcode
             /// This world acts as both client and server. There's no client to server connection, only a listening driver. A fake connection entity is generated for convenience.
             /// </summary>
             SingleWorld = 1,
+        }
+
+        /// <summary>
+        /// Whether the client prediction loop runs partial ticks. Refer to <see cref="PartialTickModeSelection"/>.
+        /// </summary>
+        public enum PartialTickMode
+        {
+            /// <summary>
+            /// The prediction loop ends each frame with a partial tick covering the time elapsed since the last full tick (<see cref="NetworkTime.IsPartialTick"/>).
+            /// Predicted ghosts move every frame and input is previewed immediately, at the cost of rolling back and re-simulating that partial step every frame.
+            /// </summary>
+            PartialTicks = 0,
+            /// <summary>
+            /// The prediction loop only runs full ticks. On frames that fall between two ticks, predicted ghosts don't move: to smooth their
+            /// rendered transform in between, enable <see cref="BaseGhostSettings.FullTickSmoothing"/> on the ghost prefab.
+            /// Input gathered during such a frame is first simulated when its tick runs in full, adding up to one tick of input latency.
+            /// Simpler mental model (every predicted step is a whole tick, like a classic FixedUpdate) and less CPU (no per-frame partial resimulation).
+            /// The default.
+            /// </summary>
+            FullTicksOnly = 1,
         }
 
         /// <summary>
@@ -107,6 +139,39 @@ namespace Unity.Netcode
         [SerializeField]
         public HostWorldMode HostWorldModeSelection = HostWorldMode.SingleWorld;
 
+        /// <summary>
+        /// Whether the client prediction loop runs partial ticks (<see cref="NetworkTime.IsPartialTick"/>) on frames that fall between two full ticks.
+        /// Applies to everything in the <see cref="PredictedSimulationSystemGroup"/>, ECS systems and <see cref="GhostBehaviour.PredictionUpdate"/> alike.
+        /// Defaults to <see cref="PartialTickMode.FullTicksOnly"/>. Project wide, read when worlds are created.
+        /// </summary>
+        /// <remarks>
+        /// Outside the prediction loop, <see cref="NetworkTime.IsPartialTick"/> and <see cref="NetworkTime.ServerTickFraction"/> still describe the frame's position between ticks in both modes.
+        /// Single-world hosts never run partial ticks regardless of this setting, refer to <see cref="BaseGhostSettings.FullTickSmoothing"/>.
+        /// </remarks>
+        // Dev note: field initializer and Reset(): Unity runs the constructor for loaded assets too, but only sends the Reset message to assets created in the editor.
+        // Assets saved before this setting existed thus keep partial ticks, new assets get FullTicksOnly from Reset().
+        // Dev note: client prediction only for now, this option may later also decide whether a single-world host runs partial ticks.
+        [Tooltip("Whether the client prediction loop runs a partial tick on frames that fall between two full ticks. Full Ticks Only (the default) skips it, which saves the per-frame partial resimulation, but adds up to one tick of input latency. Enable Full Tick Smoothing on your ghost prefabs to interpolate their visuals between full ticks.")]
+        [SerializeField]
+        public PartialTickMode PartialTickModeSelection = PartialTickMode.PartialTicks;
+
+        /// <summary>
+        /// Denotes when netcode takes control over the Physics simulation stepping, for both Unity.Physics and GameObject PhysX physics.
+        /// Note: A <c>NetcodePhysicsConfig</c> baked into a scene overrides this value, unless set to <see cref="PhysicGroupRunMode.InheritOrAuto"/>.
+        /// Note2: When netcode takes control, we tick physics at <b>Prediction Loop</b> and/or <see cref="Unity.Netcode.ClientServerTickRate.SimulationTickRate"/> cadence.
+        /// </summary>
+        [Tooltip("When netcode steps physics, for both Unity Physics and GameObject physics. When netcode takes control, we tick physics at <b>Prediction Loop</b> and/or <b>SimulationTickRate</b> cadence.")]
+        public PhysicGroupRunMode PhysicsRunMode = PhysicGroupRunMode.AlwaysRun;
+
+        /// <summary>
+        /// When enabled (the default), Netcode adds <see cref="NetworkStreamInGame"/> to a connection on both the client and the server
+        /// as soon as it's fully connected (when its <see cref="NetworkId"/> has been assigned), so snapshots and commands start flowing immediately.
+        /// When disabled, connections only process RPCs until your game logic adds <see cref="NetworkStreamInGame"/> manually.
+        /// </summary>
+        [Tooltip("When enabled (the default), connections are placed in-game (NetworkStreamInGame) on both the client and the server as soon as they're fully connected (have a NetworkId), so snapshots and commands start flowing immediately. Disable this to keep connections RPC-only until your game logic adds NetworkStreamInGame itself.")]
+        [SerializeField]
+        public bool AutomaticStateReplication = true;
+
         // TODO - Add a helper link to open the NetDbg when viewing the NetConfig asset.
         /// <inheritdoc cref="Unity.Netcode.ClientServerTickRate" path="/summary"/>
         public ClientServerTickRate ClientServerTickRate;
@@ -146,9 +211,11 @@ namespace Unity.Netcode
         public int ReconnectionTimeoutMS;
 
         /// <inheritdoc cref="NetcodeConfigConstants.GhostPrefabLoadingTimeout"/>
-        [Tooltip("Missing ghost prefabs on the client will not result in an error until this timeout timer has expired. Starts when the first instance of the ghost prefab is seen in a snapshot. A value of `0` will result in immediate errors if the client doesn't have a ghost prefab already loaded by the time it's needed. `-1` means it will never fail.")]
+        [Tooltip(@"Missing ghost prefabs on the client will not result in an error until this timeout timer has expired. Starts when the first instance of the ghost prefab is seen in a snapshot. A value of `0` will result in immediate errors if the client doesn't have a ghost prefab already loaded by the time it's needed and `-1` means it will never fail.
+
+With a non-zero value the clients also report which ghost prefabs they have loaded, and the server only streams those types. Client and server must use the same setting.")]
         [Min(-1)]
-        public int GhostPrefabLoadingTimeout;
+        public int GhostPrefabLoadingTimeout = -1;
 
         /// <summary>
         ///     Capacity of the send queue (per pipeline-stage) on the client.
@@ -224,11 +291,18 @@ Default value: 512 i.e. <b>NetworkParameterConstants.ReceiveQueueCapacity</b>")]
         internal NetcodeConfig()
         {
             // Note that these will be clobbered by any ScriptableObject in-place deserialization.
-            Reset();
+            ResetSharedDefaults();
         }
 
         /// <summary>Setup default values.</summary>
+        // Also the Unity Reset message: sent to assets created in the editor, not to loaded ones. Defaults that only apply to new assets go here, not in the constructor.
         public void Reset()
+        {
+            ResetSharedDefaults();
+            PartialTickModeSelection = PartialTickMode.FullTicksOnly;
+        }
+
+        void ResetSharedDefaults()
         {
             ClientServerTickRate = default;
             ClientServerTickRate.ResolveDefaults();
@@ -355,6 +429,8 @@ Default value: 512 i.e. <b>NetworkParameterConstants.ReceiveQueueCapacity</b>")]
         /// <summary>
         /// Default amount of time after which a missing ghost prefab on the client will result in
         /// an error and forced disconnect from the server.
+        /// With a non-zero value the clients also report which ghost prefabs they have loaded, so they can load
+        /// them in any order and the server only streams ghosts of the loaded types.
         /// </summary>
         /// <value>Timeout in seconds.</value>
         public const int GhostPrefabLoadingTimeout = 0;

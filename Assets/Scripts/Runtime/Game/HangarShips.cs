@@ -9,12 +9,27 @@ namespace GoF2Remake.Data
 {
     public partial class Hangar
     {
+
+
         // ---- ships ---------------------------------------------------------------------------------------------
-        public int ShipPrice(int ship) => Shop.ShipPrice(db, ship, Station);
+
+        int HullMarketPrice(int ship, bool buy)
+        {
+            int basis = Shop.ShipPrice(db, ship, Station);
+            return Storage ? basis : GameHooks.NpcMarketPrice?.Invoke(Station, -1, basis, buy) ?? basis;
+        }
+        // ---- ships ---------------------------------------------------------------------------------------------
+        public int ShipPrice(int ship) => HullMarketPrice(ship, false);
+
+        public int CurrentShipTradeValue => Session.DeathLoaner ? 0 : ShipPrice(Session.ShipIndex);
         /// <summary>What a dealer ship costs here (multiplayer: a faction station's VAT markup for non-members); ShipPrice is
         /// its value (a trade-in, the club's storage).</summary>
-        public int BuyShipPrice(int ship) => CronusGift(ship) ? 0
-            : Storage ? ShipPrice(ship) : (GameHooks.FactionShipBuyPrice != null ? GameHooks.FactionShipBuyPrice(Station, ShipPrice(ship)) : ShipPrice(ship));
+        public int BuyShipPrice(int ship)
+        {
+            if (CronusGift(ship)) return 0;
+            int price = HullMarketPrice(ship, true);
+            return Storage ? price : GameHooks.FactionShipBuyPrice?.Invoke(Station, price) ?? price;
+        }
         /// <summary>#122: Khador's Cronus at Kothar during step 77, once (Session.KhadorCronusGift; ModStation::OnTouchEnd
         /// 0xea4ec's makeShip(37, 0)). Its value (ShipPrice, a later trade-in) stays the table's, as the original rebuilds the
         /// flown ship with makeShip(-1).</summary>
@@ -24,9 +39,9 @@ namespace GoF2Remake.Data
         public Result CanBuyShip(int ship, out int need)
         {
             need = 0;
-            if (Session.Passengers > 0 && Crew.Editing == null) return Result.Passengers;   // 336 (not for a crew member's ship)
-            if (ship == Session.ShipIndex) return Result.SameShip;
-            int cost = Cheats.FreeShopping ? 0 : BuyShipPrice(ship) - ShipPrice(Session.ShipIndex);
+            if (Session.Passengers > 0 && Crew.Editing == null) return Result.Passengers;   // 336
+            if (ship == Session.ShipIndex && !Session.DeathLoaner) return Result.SameShip;
+            int cost = Cheats.FreeShopping ? 0 : BuyShipPrice(ship) - CurrentShipTradeValue;
             if (Session.Credits < cost) { need = (int)(cost - Session.Credits); return Result.NoCredits; }
             return Result.Ok;
         }
@@ -39,13 +54,18 @@ namespace GoF2Remake.Data
             if (CanBuyShip(ship, out _) != Result.Ok) return false;
             int old = Session.ShipIndex;
             var oldMods = new List<int>(Session.ShipMods ?? new List<int>());
-            if (!Cheats.FreeShopping) ChangeCredits(ShipPrice(old) - BuyShipPrice(ship));
+            bool loaner = Session.DeathLoaner;
+            if (!Cheats.FreeShopping) ChangeCredits(CurrentShipTradeValue - BuyShipPrice(ship));
             if (CronusGift(ship)) Session.KhadorCronusGift = false;   // the gift is taken: a row of it later is priced
             SwitchTo(ship, Stock.TakeMods(ship), dismount: true);
             int row = Stock.ships.IndexOf(ship);
-            if (row >= 0) Stock.ships[row] = old; else Stock.ships.Add(old);
-            Stock.PutMods(old, oldMods);
-            GameHooks.StockShipChanged?.Invoke(Station, ship, old);   // multiplayer: the shared dealer list
+            if (loaner) { if (row >= 0) Stock.ships.RemoveAt(row); }
+            else
+            {
+                if (row >= 0) Stock.ships[row] = old; else Stock.ships.Add(old);
+                Stock.PutMods(old, oldMods);
+            }
+            GameHooks.StockShipChanged?.Invoke(Station, ship, loaner ? -1 : old);   // multiplayer: the shared dealer list
             return true;
         }
         /// <summary>Remake mods: the ship blueprints' ships finished for this station (Blueprints.TakeBuiltShips), taken like
@@ -65,9 +85,10 @@ namespace GoF2Remake.Data
                 int old = Session.ShipIndex;
                 var oldMods = new List<int>(Session.ShipMods ?? new List<int>());
                 string oldName = GameNames.Ship(old);
-                bool rebuilt = bp != null && bp.requiresShip >= 0 && bp.requiresShip == old;
+                bool rebuilt = !Session.DeathLoaner && bp != null && bp.requiresShip >= 0 && bp.requiresShip == old;
                 string how;
-                if (rebuilt) how = string.Format(Localization.Extra("bpShipRebuilt", "Your {0} was rebuilt into it."), oldName);
+                if (Session.DeathLoaner) how = "Your emergency loaner was returned.";
+                else if (rebuilt) how = string.Format(Localization.Extra("bpShipRebuilt", "Your {0} was rebuilt into it."), oldName);
                 else if (KaamoClub.HasStorage && !KaamoClub.HasShip(old))
                 {
                     KaamoClub.Store(old, 0, oldMods, EquipmentToStore());
@@ -116,24 +137,34 @@ namespace GoF2Remake.Data
             if (bought) Session.ShipsBought.Add(Session.ShipRef(ship));
             var mounted = (mount ?? Session.Equipment).Where(e => !e.builtIn).ToList();   // the old hull's built-ins stay with it
             Session.ShipIndex = ship;
+            Session.DeathLoaner = false;
             Session.ShipMods = mods != null ? new List<int>(mods) : new List<int>();
             Session.Equipment = new List<ItemStack>();
             Session.SelectedSecondary = -1;
             // The flown ship's keep their slots' order on the new hull (what sits in the last slots goes to the hold), packed
             // below; a stored hull's gear goes in list order (the story's first).
             var at = SlotPositions(db, mounted);
-            for (int i = 0; i < mounted.Count; i++) mounted[i].slot = mount == null ? at[i] + 1 : 0;
+            bool reserved = Modding.ShipClassRules.HasSecondaryReservations(db.Ship(ship));
+            for (int i = 0; i < mounted.Count; i++)
+            {
+                // A stored hull keeps its own dedicated replacements; moving gear to a different hull never transfers the factory mount.
+                if (mount == null || IntegratedItemDefault(db, ship, mounted[i]) == null)
+                { mounted[i].integratedMount = 0; mounted[i].integratedAmmo = 0; }
+                mounted[i].slot = mount == null || (reserved && TypeOf(mounted[i].item) == 1) ? at[i] + 1 : 0;
+            }
             var listOrder = new List<ItemStack>(mounted);
             if (mount == null) mounted = Enumerable.Range(0, mounted.Count).OrderBy(i => at[i]).Select(i => listOrder[i]).ToList();
             foreach (var e in mounted)
             {
                 int type = TypeOf(e.item);
-                if ((!dismount || !IsSaleable(e.item)) && (MountedOfType(type).Count < SlotCount(type) || BayTakes(db, ship, e.item, Session.Equipment))) Session.Equipment.Add(e);
+                if ((!dismount || !IsSaleable(e.item)) && (reserved && type == 1 ||
+                    IntegratedItemDefault(db, ship, e) != null || MountedOfType(type).Count < SlotCount(type) || BayTakes(db, ship, e.item, Session.Equipment))) Session.Equipment.Add(e);
                 else if (UnitsOf(db, e) > 0) AddToCargo(e.item, UnitsOf(db, e));
             }
             Session.Equipment = Session.Equipment.OrderBy(e => listOrder.IndexOf(e)).ToList();
             for (int type = 0; type <= 3; type++)
             {
+                if (reserved && type == 1) continue;
                 int n = 0;
                 foreach (var e in Session.Equipment.Where(x => HasSlot(db, x) && TypeOf(x.item) == type).OrderBy(x => x.slot).ToList()) e.slot = ++n;
             }
@@ -149,20 +180,21 @@ namespace GoF2Remake.Data
             need = 0;
             if (Session.Passengers > 0) return Result.Passengers;   // 336
             if (ship == Session.ShipIndex) return Result.SameShip;
-            int cost = Cheats.FreeShopping ? 0 : price - ShipPrice(Session.ShipIndex);
+            int cost = Cheats.FreeShopping ? 0 : price - CurrentShipTradeValue;
             if (Session.Credits < cost) { need = (int)(cost - Session.Credits); return Result.NoCredits; }
             return Result.Ok;
         }
         public bool BuyShipFor(int ship, int price)
         {
             if (CanBuyShipFor(ship, price, out _) != Result.Ok) return false;
-            if (!Cheats.FreeShopping) ChangeCredits(ShipPrice(Session.ShipIndex) - price);
+            if (!Cheats.FreeShopping) ChangeCredits(CurrentShipTradeValue - price);
             SwitchTo(ship, null, dismount: true);
             return true;
         }
         public Result CanKeepAndBuyShipFor(int ship, int price, out int need)
         {
             need = 0;
+            if (Session.DeathLoaner) return Result.NotSaleable;
             if (Session.Passengers > 0) return Result.Passengers;
             if (ship == Session.ShipIndex) return Result.SameShip;
             if (KaamoClub.HasShip(Session.ShipIndex)) return Result.AlreadyStored;   // 328
@@ -221,6 +253,7 @@ namespace GoF2Remake.Data
         public Result CanKeepAndBuyShip(int ship, out int need)
         {
             need = 0;
+            if (Session.DeathLoaner) return Result.NotSaleable;
             if (KaamoClub.HasShip(Session.ShipIndex)) return Result.AlreadyStored;   // 328 (the old ship's type)
             int cost = Cheats.FreeShopping ? 0 : BuyShipPrice(ship);
             if (Session.Credits < cost) { need = (int)(cost - Session.Credits); return Result.NoCredits; }
@@ -246,7 +279,7 @@ namespace GoF2Remake.Data
         {
             if (index < 0 || index >= KaamoClub.Ships.Count) return Result.NoStock;
             if (Session.Passengers > 0 && Crew.Editing == null) return Result.Passengers;   // (not for a crew member's ship)
-            if (KaamoClub.Ships[index].ship == Session.ShipIndex) return Result.SameShip;
+            if (!Session.DeathLoaner && KaamoClub.Ships[index].ship == Session.ShipIndex) return Result.SameShip;
             // remake (Data.Crew): a crew pilot's old hull takes the row: not a type stored already (one hull per type, 328)
             if (Crew.Editing != null && KaamoClub.HasShip(Session.ShipIndex)) return Result.AlreadyStored;
             return Result.Ok;
@@ -257,6 +290,7 @@ namespace GoF2Remake.Data
         public bool UseStored(int index)
         {
             if (CanUseStored(index) != Result.Ok) return false;
+            bool loaner = Session.DeathLoaner;
             var stored = KaamoClub.Ships[index];
             var storedGear = stored.equipment ?? new List<ItemStack>();
             var kept = EquipmentToStore();
@@ -267,7 +301,12 @@ namespace GoF2Remake.Data
                 SwitchTo(stored.ship, stored.mods, bought: false);
                 KaamoClub.AddToStorage(storedGear);
             }
-            KaamoClub.Ships[index] = old;
+            if (loaner)
+            {
+                if (kept != null) KaamoClub.AddToStorage(kept);
+                KaamoClub.Ships.RemoveAt(index);
+            }
+            else KaamoClub.Ships[index] = old;
             return true;
         }
         // ---- remake (Data.Crew, the user's wish 2026-11-29 "give them my ship"): the player's ship for a crew pilot's -------
@@ -277,7 +316,7 @@ namespace GoF2Remake.Data
         public Result CanSwapWithCrew(CrewMember m, out bool theirs)
         {
             theirs = false;
-            if (m == null || m.ship < 0 || Crew.Editing != null || Crew.CargoPartner != null || Session.ParkedShip != null) return Result.NoStock;
+            if (Session.DeathLoaner || m == null || m.ship < 0 || Crew.Editing != null || Crew.CargoPartner != null || Session.ParkedShip != null) return Result.NoStock;
             if (Session.Passengers > 0) return Result.Passengers;
             if (m.ship == Session.ShipIndex) return Result.SameShip;
             if (Shop.CargoLoad() > Shop.ShipCargo(db, m.ship, Session.ModLevel(m.mods, 1), m.equipment)) return Result.HoldFull;

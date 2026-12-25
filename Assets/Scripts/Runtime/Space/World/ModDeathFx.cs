@@ -78,7 +78,12 @@ namespace GoF2Remake.World
         {
             var f = Find(ship, out var mod);
             if (f?.main?.emitters == null || f.main.emitters.Length == 0) return false;
-            Play(mod, f.main, at, rotation, velocity, scale);
+            var root = Play(mod, f.main, at, rotation, velocity, scale, out int started);
+            if (started == 0)
+            {
+                if (Application.isPlaying) Object.Destroy(root); else Object.DestroyImmediate(root);
+                return false;
+            }
             var assets = CombatAssets.Load();
             if (assets != null) Sfx.PlayAt(Random.value < 0.5f ? CombatAssets.Pick(assets.explosionBig) : CombatAssets.Pick(assets.explosionMid), at);
             return true;
@@ -93,17 +98,22 @@ namespace GoF2Remake.World
         }
 
         /// <summary>Plays 'fx' at 'at' (the root is gone once its last particle is). -> the root.</summary>
-        public static GameObject Play(Modding.ModInfo mod, CustomFx fx, Vector3 at, Quaternion rotation, Vector3 velocity, float scale = 1f)
+        public static GameObject Play(Modding.ModInfo mod, CustomFx fx, Vector3 at, Quaternion rotation, Vector3 velocity, float scale = 1f) =>
+            Play(mod, fx, at, rotation, velocity, scale, out _);
+
+        public static GameObject Play(Modding.ModInfo mod, CustomFx fx, Vector3 at, Quaternion rotation, Vector3 velocity, float scale, out int started)
         {
+            started = 0;
             var root = new GameObject("Death effect");
             root.transform.SetPositionAndRotation(at, rotation);
             float longest = 0f;
             foreach (var e in fx.emitters)
             {
                 if (e == null) continue;
-                if (e.light > 0f) { longest = Mathf.Max(longest, FxFlash.Spawn(e, root.transform, scale).Lasts); continue; }   // a light, no particles
+                if (e.light > 0f) { started++; longest = Mathf.Max(longest, FxFlash.Spawn(e, root.transform, scale).Lasts); continue; }   // a light, no particles
                 var ps = Build(mod, e, root.transform, velocity, scale, out float lasts);
                 if (ps == null) continue;
+                started++;
                 longest = Mathf.Max(longest, lasts);
                 ps.Play(true);
             }
@@ -118,25 +128,25 @@ namespace GoF2Remake.World
         public static ParticleSystem Build(Modding.ModInfo mod, CustomFxEmitter e, Transform root, Vector3 velocity, float scale, out float lasts, bool asTrail = false)
         {
             lasts = 0f;
-            var go = new GameObject("Emitter");
-            go.transform.SetParent(root, false);
-            var ps = go.AddComponent<ParticleSystem>();
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            float k = M * Mathf.Max(0.01f, scale);
-
             int count = 0;
             float lastBurst = 0f;
             var bursts = new List<ParticleSystem.Burst>();
             if (e.bursts != null)
                 for (int i = 0; i + 1 < e.bursts.Length; i += 2)
                 {
-                    int n = Mathf.Max(0, Mathf.RoundToInt(e.bursts[i + 1]));
+                    int n = Mathf.RoundToInt(Mathf.Clamp(e.bursts[i + 1], 0f, 2000f));
                     bursts.Add(new ParticleSystem.Burst(Mathf.Max(0f, e.bursts[i]), (short)n));
                     count += n; lastBurst = Mathf.Max(lastBurst, e.bursts[i]);
                 }
             float duration = Mathf.Max(0.05f, Mathf.Max(e.duration, lastBurst + 0.02f));
             count += Mathf.CeilToInt(Mathf.Max(0f, e.rate) * duration);
-            if (count == 0 && !asTrail) { Object.Destroy(go); return null; }
+            if (count == 0 && !asTrail) return null;
+
+            var go = new GameObject("Emitter");
+            go.transform.SetParent(root, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            float k = M * Mathf.Max(0.01f, scale);
 
             var main = ps.main;
             main.duration = duration;

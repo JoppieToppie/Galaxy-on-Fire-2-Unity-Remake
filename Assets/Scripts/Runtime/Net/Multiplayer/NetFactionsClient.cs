@@ -19,7 +19,7 @@ namespace GoF2Remake.Multiplayer
         static readonly Dictionary<int, int> vats = new Dictionary<int, int>();   // station -> the holder's VAT rate
 
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { parsedFrom = siegesFrom = null; owners.Clear(); vats.Clear(); sieges.Clear(); TollStation = -1; }
+        static void ResetStatics() { parsedFrom = siegesFrom = null; owners.Clear(); vats.Clear(); sieges.Clear(); ResetToll(); }
 
         /// <summary>A siege as the players see it: the seconds left counted from when the line arrived (to the arming, the
         /// call-off while armed, or the fight's end). armed = waiting for both sides or fighting, started = fighting.</summary>
@@ -135,14 +135,28 @@ namespace GoF2Remake.Multiplayer
         /// <summary>What the local pilot pays for the toll now (the server's fixed amount, or its share of their credits; 0 = none).</summary>
         public static int TollAmount => NetState.Instance != null && NetState.Instance.Toll != 0 ? NetFactions.TollFor(NetState.Instance.Toll, Session.Credits) : 0;
 
-        public static bool PayToll(int station)
+        static readonly Dictionary<int, long> worldPayments = new();
+        internal static bool WorldPaymentPending => worldPayments.Count != 0;
+        static int pendingStation = -1, reservedToll;
+        internal static bool TollPending => reservedToll > 0;
+        public static int RetryStation { get; set; } = -1;
+        internal static void ResetToll()
         {
-            int toll = TollAmount;
-            if (toll <= 0 || Session.Credits < toll) return false;
-            Session.Credits -= toll;
-            TollStation = station;
-            NetState.Instance.TollPaidRpc(station, toll);
-            NetProfileClient.Upload();
+            worldPayments.Clear();
+            TollStation = pendingStation = RetryStation = -1;
+            reservedToll = 0;
+        }
+
+        public static bool PayToll(int station, int toll)
+        {
+            if (TollPending || toll <= 0 || Session.Credits < toll || NetState.Instance == null) return false;
+            // Upload the unreserved balance first. A host reads its own balance synchronously.
+            int upload = NetGame.IsServer ? 0 : NetProfileClient.UploadForStationStorage();
+            if (!NetGame.IsServer && upload == 0) { RetryStation = station; return false; }
+            pendingStation = station;
+            reservedToll = toll;
+            if (!NetGame.IsServer) Session.Credits -= toll;
+            NetState.Instance.TollPaidRpc(station, toll, upload);
             return true;
         }
 
@@ -200,22 +214,43 @@ namespace GoF2Remake.Multiplayer
         internal static void OnCharge(int token, long amount)
         {
             bool paid = amount > 0 && Session.Credits >= amount;
+            bool world = token >= NetWorld.TokenBase;
+            if (world && worldPayments.ContainsKey(token)) return;
+            if (paid && world) worldPayments.Add(token, amount);
             if (paid) Session.Credits -= amount;
             NetState.Instance?.ChargedRpc(token, paid);
-            if (paid) { NetProfileClient.Upload(); RefreshStationCredits(); }
+            if (paid && !world) { NetProfileClient.Upload(); RefreshStationCredits(); }
+        }
+
+        internal static void OnWorldPayment(int token, bool accepted)
+        {
+            if (!worldPayments.Remove(token, out long amount)) return;
+            if (!accepted) Session.AddCredits(amount);
+            NetProfileClient.Upload();
+            RefreshStationCredits();
         }
 
         static void RefreshStationCredits() => UI.UiHooks.RefreshStationCredits?.Invoke();
 
-        /// <summary>The server didn't take the toll paid at 'station' (the profile's saved game hasn't the credits): they come
-        /// back, and the holder's fighters treat this pilot as unpaid again.</summary>
+        internal static void OnTollAccepted(int station, int amount)
+        {
+            if (station != pendingStation || amount != reservedToll) return;
+            if (NetGame.IsServer) Session.Credits -= amount;
+            reservedToll = 0;
+            pendingStation = -1;
+            if (NetPlayer.Local != null && NetPlayer.Local.Station == station) TollStation = station;
+            NetProfileClient.Upload();
+            RefreshStationCredits();
+        }
+
         internal static void OnTollRefused(int station, int amount)
         {
-            if (amount > 0) Session.Credits += amount;
-            if (TollStation == station) TollStation = -1;
-            NetChat.Notice(string.Format(Localization.Extra("mpTollRefused",
-                "Toll refused: your saved game holds under {0:N0} credits. Dock to save; until then you're unpaid."), amount));
-            NetProfileClient.Upload();
+            if (station != pendingStation || !TollPending) return;
+            if (!NetGame.IsServer) Session.AddCredits(reservedToll);
+            if (amount > 0 && NetPlayer.Local?.Station == station) RetryStation = station;
+            reservedToll = 0;
+            pendingStation = -1;
+            NetChat.Notice(Localization.Extra("mpTollNotTaken", "Toll not accepted. No credits were taken."));
             RefreshStationCredits();
         }
 

@@ -37,13 +37,14 @@ namespace GoF2Remake.UI
         public static string ReleaseUrl { get; private set; }
         /// <summary>The answer came in (on the main thread).</summary>
         public static event Action Changed;
+        internal static string RepairTarget { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             running = done = false;
             Available = false;
-            LatestTag = ReleaseUrl = null;
+            LatestTag = ReleaseUrl = RepairTarget = null;
             assets = null;
             Changed = null;
         }
@@ -135,7 +136,10 @@ namespace GoF2Remake.UI
                 LatestTag = release.tag_name.Trim();
                 ReleaseUrl = string.IsNullOrEmpty(release.html_url) ? ReleasesPage : release.html_url;
                 assets = release.assets;
-                Available = IsNewer(LatestTag, buildVersion);
+                if (GamePatcher.KindHere == GamePatcher.Kind.Files && TryParseDate(LatestTag, out int released) &&
+                    TryParseDate(buildVersion, out int built) && released == built)
+                    RepairTarget = PatchInstall.FailedTarget(GamePatcher.UpdateDir, buildVersion);
+                Available = IsNewer(LatestTag, buildVersion) || RepairTarget != null;
                 if (Available) Debug.Log($"UpdateCheck: {LatestTag} is out (this build {buildVersion})");
                 Changed?.Invoke();
             }

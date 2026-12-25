@@ -72,6 +72,15 @@ namespace GoF2Remake.Data
         public static StoryMission Mission => Session.StoryMission;
         public static StoryStep Step => StoryTable.Step(Index);
 
+        /// <summary>Story ore missions leave the player in a mining orbit with a dockable plant. The plant is a useful
+        /// landmark, but it must not own the radar while the player is choosing an asteroid to mine. Keep this rule data
+        /// driven so another story ore step cannot reintroduce the same sticky target.</summary>
+        public static bool ManualAsteroidTargetingAllowed(StoryMission mission, int index, bool freePlay) =>
+            !freePlay && index >= 0 && mission != null && mission.type == StoryType.AmountReached
+            && mission.goodsItem >= 154 && mission.goodsItem <= 164;
+
+        public static bool AllowsManualAsteroidTargeting => ManualAsteroidTargetingAllowed(Mission, Index, Session.FreePlay);
+
         /// <summary>Where the current mission is: its target station, or for type 0xa1 (index 40) the station the Void attack
         /// (Status+0x80, shown on the map by the early-warning wormhole). -1 = none / the alien orbit.</summary>
         public static int TargetStation => Mission == null ? -1
@@ -364,6 +373,8 @@ namespace GoF2Remake.Data
         {
             if (station == Session.VoidOrbit) return true;   // Level::collideStation: no docking at the Void station
             if (Index >= 49 && Index <= 54 && station != 74) return true;
+            // The prism pickup advances the story in space. Leave Bra'Murr before docking again.
+            if (!Session.FreePlay && station == 131 && (Index == 139 || Index == 140)) return true;
             return BlocksJumps(station, storyOrbit);
         }
 
@@ -758,7 +769,7 @@ namespace GoF2Remake.Data
         {
             // Generator::getItemBuyList (shop.md 4.3): Var Hastra before step 7 stocks the tutorial gear 0 / 22 / 55 at price 0
             // (steps 5-6: "go and get yourself a weapon and some armor plating"); selling there pays the same 0.
-            if (station == 78 && Session.CampaignMission < 7) return 0;
+            if (station == 78 && Session.CampaignMission < 7 && (item == 0 || item == 22 || item == 55)) return 0;
             return Index == 20 && station == 55 && item == 41 ? 0 : price;
         }
 
@@ -789,7 +800,7 @@ namespace GoF2Remake.Data
                     // signature (0xbe is asked only of the other Vossk ships, DAT_0025454c = race 1); it was asked of it too.
                     int ship = Session.ShipIndex;
                     if (ship == 42) return -1;
-                    bool vossk = ship >= 0 && ship < Shop.ShipRace.Length && Shop.ShipRace[ship] == 1;
+                    bool vossk = Shop.RaceOfShip(ship) == 1;
                     return vossk && Session.Equipment.Exists(e => e.item == 190) ? -1 : 3215;
                 }
                 case 142:   // a spectral filter, a plasma collector and 15 ionizing missiles; 1 t free cargo

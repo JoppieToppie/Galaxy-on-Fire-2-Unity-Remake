@@ -64,12 +64,21 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   other side's last change. Both accepted: the server asks each game to pay its own offer (`TradePayRpc`: checked, out of
   the wallet and the hold), and only once both paid sends each the other's (`TradeDeliverRpc`); a side that can't pay,
   doesn't answer in 15 s or leaves fails it and whoever paid gets their offer back (a late payment too). Either side
-  cancelling, taking off or leaving the station ends it. Profiles: the recorded worth moves with what each gave and got
-  (`NetProfiles.AdjustWorth`), so the upload check stays right; the credits move in the saved games (`MoveCredits`): each
-  side's out as its payment arrives (`NetTrade.Debit`; at the end, a periodic upload sent while the other side still paid
-  already had them out and they were taken twice), back if it fails (`Refund`, also for a side that left), the other
-  side's in when it completes. Goods past the hold's capacity are allowed (a warning; the
+  cancelling, taking off or leaving the station ends it. Goods past the hold's capacity are allowed (a warning; the
   launch refuses as for the shop).
+  - **On a server with profiles** (2026-12-24; before, only the credits were checked, and a changed game could hand over
+    goods it never had): both offers have to be in the saved games, credits, goods and no story items, before the payment
+    starts (`NetTrade.Missing`; Accept uploads the profile first), and both sides need a profile they control. The payment
+    only locks the offer in the running game; the saved games stay whole (uploads wait: `Provisional`) until both have
+    paid, then everything moves in one journalled commit (`NetTrade.Settle` -> `NetPlayerStations.CommitTransfer`: both
+    sides or neither, also through a crash; the recorded worth is recomputed). A failed trade or a side that left changes
+    nothing on disk; an upload made between paying and the refund is turned away (`InvalidateEconomyUploads`), also when
+    both sides offered the same and nothing is written. A device link ends the payments under way (`SettleBeforeSave`), and
+    a payment settles or goes back only while the connection still plays the profile it was asked of (`PlaysAs`).
+  - The world's host is its own server: the commit moves the goods in its running game, so its `OnPay` / `OnDeliver` only
+    check and tell (`NetProfiles.ServerMovesOwnGoods`). It moves with the journal, before the files (`MoveHostGame`): a
+    file that can't be written yet is retried without setting the running game back (`hostGameMoved`). Without profiles the paying game's word counts, as before.
+  - Tests: `NetTradeTests` (the offers, the difference), `ServerSettlementTests` (play mode: a hosted world's commits).
 - **Bar missions** (the freelance missions, `NetMissions`): a squad has **one mission**, the same for every member
   (one squad id, `FreelanceMission.netId`), with shared goals. It can only be accepted with the whole squad docked at the
   agent's station (`NetMissions.AcceptRefusal`, in `Freelance.AcceptRefusal`); every member gets it (their own mission

@@ -97,12 +97,13 @@ namespace GoF2Remake.Flight
         public Entry Update(float dtMs, bool cruising, Func<Entry, bool> allowed, Func<float> random)
         {
             dtMs = Math.Max(0f, dtMs);
+            float eligible = Math.Max(0f, dtMs - cooldownMs);
             if (cooldownMs > 0f) cooldownMs = Math.Max(0f, cooldownMs - dtMs);
             if (!cruising) { cruiseMs = 0f; sinceCheckMs = 0f; return null; }
             float before = cruiseMs;
             cruiseMs += dtMs;
             if (cruiseMs < MinCruiseMs || cooldownMs > 0f || Count >= MaxPerOrbit) return null;
-            sinceCheckMs += cruiseMs - Math.Max(before, MinCruiseMs);   // only the time past the first MinCruiseMs counts
+            sinceCheckMs += Math.Min(eligible, cruiseMs - Math.Max(before, MinCruiseMs));   // only the time past the first MinCruiseMs counts
             if (sinceCheckMs < CheckIntervalMs) return null;
             sinceCheckMs -= CheckIntervalMs;
             if (random() * 100f >= ChancePercent) return null;
@@ -147,10 +148,10 @@ namespace GoF2Remake.Flight
         /// <summary>One of 'table' by weight among those 'allowed' accepts ('r' 0..1), null when none may come.</summary>
         public static Entry Pick(IReadOnlyList<Entry> table, Func<Entry, bool> allowed, float r)
         {
-            int total = 0;
+            long total = 0;
             foreach (var e in table) if (e != null && e.weight > 0 && (allowed == null || allowed(e))) total += e.weight;
             if (total <= 0) return null;
-            float at = Math.Min(Math.Max(r, 0f), 0.999999f) * total;
+            double at = Math.Min(Math.Max((double)r, 0d), 0.9999999999999999d) * total;
             foreach (var e in table)
             {
                 if (e == null || e.weight <= 0 || (allowed != null && !allowed(e))) continue;

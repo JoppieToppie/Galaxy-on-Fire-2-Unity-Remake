@@ -127,11 +127,21 @@ namespace GoF2Remake.Data
             foreach (float ms in frameMs)
             {
                 span += ms;
+                // A long frame belongs to the interval in which it finishes.
+                if (!(span <= 86400000d)) break;
+                while (span > GraphStepMs)
+                {
+                    graph.Add(count * 1000f / GraphStepMs);
+                    span -= GraphStepMs;
+                    count = 0;
+                }
                 count++;
-                if (span < GraphStepMs) continue;
-                graph.Add((float)(count * 1000.0 / span));
-                span = 0;
-                count = 0;
+                if (span == GraphStepMs)
+                {
+                    graph.Add(count * 1000f / GraphStepMs);
+                    span = 0;
+                    count = 0;
+                }
             }
             if (graph.Count == 0) graph.Add(s.average);
             s.fps = graph.ToArray();
@@ -143,17 +153,17 @@ namespace GoF2Remake.Data
                                     int timed, int[] limits, double waitMsSum = 0)
         {
             var s = Measure(name, allFrameMs, cpuMsSum, gpuMsSum, timed, limits, 1f, waitMsSum);
-            double shown = 0, seconds = 0;
+            double shown = 0, frames = 0;
             var graph = new List<float>();
             foreach (var scene in scenes)
             {
-                shown += scene.shownPerFrame * scene.seconds;
-                seconds += scene.seconds;
+                shown += scene.shownPerFrame * scene.frames;
+                frames += scene.frames;
                 graph.AddRange(scene.fps);
                 s.ramMb = Mathf.Max(s.ramMb, scene.ramMb);
                 s.vramMb = Mathf.Max(s.vramMb, scene.vramMb);
             }
-            s.shownPerFrame = seconds > 0 ? (float)(shown / seconds) : 1f;
+            s.shownPerFrame = frames > 0 ? (float)(shown / frames) : 1f;
             s.fps = graph.ToArray();   // (scene by scene: a half second never spans two)
             return s;
         }

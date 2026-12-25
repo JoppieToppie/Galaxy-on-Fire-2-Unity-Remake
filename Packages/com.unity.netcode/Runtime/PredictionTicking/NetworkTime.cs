@@ -137,6 +137,8 @@ namespace Unity.Netcode.NetcodeTime
         /// <summary>
         /// True if the current tick is running with delta time that is a fraction of the ServerTickDeltaTime. Only true on the client when
         /// running at variable frame rate.
+        /// With <see cref="NetcodeConfig.PartialTickModeSelection"/> set to <see cref="NetcodeConfig.PartialTickMode.FullTicksOnly"/>, this is never true inside
+        /// the prediction loop. It's still true outside of it on frames that fall between two ticks.
         /// </summary>
         public bool IsPartialTick => ServerTickFraction < 1f;
         /// <summary>
@@ -185,7 +187,7 @@ namespace Unity.Netcode.NetcodeTime
         /// Server side: written right before the simulation group (<see cref="SimulationSystemGroup"/>).
         /// </summary>
         /// <remarks>
-        /// With Single World Host, it's possible to have "off" frames where no game prediction group executes. If there will be or if there has been a
+        /// With Single World Host, or <see cref="NetcodeConfig.PartialTickMode.FullTicksOnly"/> clients, it's possible to have "off" frames where no game prediction group executes. If there will be or if there has been a
         /// prediction group execution this frame, this value will be set.
         /// To see if a tick will execute this frame, use <see cref="IsOffFrame"/>, which is set much earlier in the frame.
         /// </remarks>
@@ -193,8 +195,10 @@ namespace Unity.Netcode.NetcodeTime
 
         /// <summary>
         /// Indicates whether we're in an "off" frame where no netcode tick is executing.
-        /// Always false on clients worlds, since they always have partial ticks.
-        /// For server and host worlds, this will depend on the tick rate and <see cref="ClientServerTickRate.FrameRateMode"/>
+        /// For server and host worlds, this will depend on the tick rate and <see cref="ClientServerTickRate.FrameRateMode"/>.
+        /// For client worlds with <see cref="NetcodeConfig.PartialTickMode.FullTicksOnly"/>, true when no new full tick is due this frame: the frame falls between two ticks
+        /// and its last full tick is already predicted. A snapshot (or late input) arriving during such a frame can still make the prediction loop roll back and re-predict
+        /// already predicted ticks, that part is only known later in the frame. With <see cref="NetcodeConfig.PartialTickMode.PartialTicks"/> every frame runs a tick, so always false.
         /// This value is updated in <see cref="UpdateNetworkTimeSystem"/> so make sure to read it after this system executes
         /// </summary>
         public bool IsOffFrame;
@@ -290,10 +294,19 @@ namespace Unity.Netcode.NetcodeTime
     /// In order to get <see cref="NetworkTime.IsOffFrame"/>, make sure your system executes after this system.
     /// </summary>
     [UpdateInGroup(typeof(InitializationSystemGroup))]
-    [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation | WorldSystemFilterFlags.ClientSimulation)]
+    // Thin clients included so NetworkTimeSystem's UpdateBefore on this system resolves in every world it runs in. The ordering holds for a disabled system,
+    // so OnCreate disables it there: thin clients have no prediction loop to report on.
+    [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation | WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ThinClientSimulation)]
     [MovedFrom(true, "Unity.NetCode")]
     public partial struct UpdateNetworkTimeSystem : ISystem
     {
+        /// <inheritdoc cref="ISystem.OnCreate"/>
+        public void OnCreate(ref SystemState state)
+        {
+            if (state.WorldUnmanaged.IsThinClient())
+                state.Enabled = false;
+        }
+
         /// <inheritdoc cref="ISystem.OnUpdate"/>
         public void OnUpdate(ref SystemState state)
         {
@@ -316,7 +329,11 @@ namespace Unity.Netcode.NetcodeTime
             }
             else
             {
-                networkTime.IsOffFrame = false; // clients have partial ticks, they always tick
+                // Time-based only, like the host. Rollbacks (snapshot or late input received this frame) aren't known yet: the rollback tick comes out of GhostUpdateSystem's
+                // CalculateNumPredictedGhostToRollback pre-pass, on deserialized data. Dev note: an exact flag would need that deserialization + pre-pass split out and run before this system.
+                // Peeking the transport instead isn't an option, drivers are updated in NetworkStreamReceiveSystem and UTP has no peek.
+                var predictionRateManager = state.World.GetExistingSystemManaged<PredictedSimulationSystemGroup>()?.RateManager as NetcodeClientPredictionRateManager;
+                networkTime.IsOffFrame = predictionRateManager != null && !predictionRateManager.WillPredictInternal();
             }
         }
     }

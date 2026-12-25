@@ -30,7 +30,7 @@
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?label=release"></a>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases"><img alt="Загрузки" src="https://img.shields.io/github/downloads/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/total"></a>
   <img alt="Платформы" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20UWP-blue">
-  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0a12-black?logo=unity">
+  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0b2-black?logo=unity">
   <a href="../../LICENSE.md"><img alt="Лицензия" src="https://img.shields.io/badge/license-Apache%202.0-green"></a>
   <br>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/stargazers"><img alt="Звёзды" src="https://img.shields.io/github/stars/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?style=flat&logo=github"></a>
@@ -310,7 +310,7 @@
 
 ### Требования
 
-- **Unity 7000.0.0a12** (альфа-версия, устанавливается через Unity Hub). Добавьте модули поддержки сборки для платформ,
+- **Unity 7000.0.0b2** (бета-версия, устанавливается через Unity Hub). Добавьте модули поддержки сборки для платформ,
   которые собираете: *Windows Build Support (IL2CPP)*, *Linux Build Support (IL2CPP)*, *Android Build Support*, а для
   серверных сборок модули *Dedicated Server*.
 - **Git** с **[Git LFS](https://git-lfs.com)**. Модели, текстуры и звуки занимают около 2,1 ГБ в LFS и загружаются с
@@ -328,7 +328,7 @@ git lfs install
 git clone https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake.git
 ```
 
-1. Откройте клонированную папку в Unity Hub (*Add > Add project from disk*) с Unity 7000.0.0a12. Первый импорт идёт
+1. Откройте клонированную папку в Unity Hub (*Add > Add project from disk*) с Unity 7000.0.0b2. Первый импорт идёт
    довольно долго.
 2. Откройте `Assets/Scenes/Splash.unity` (или `MainMenu.unity`, чтобы пропустить логотипы) и нажмите **Play**.
 

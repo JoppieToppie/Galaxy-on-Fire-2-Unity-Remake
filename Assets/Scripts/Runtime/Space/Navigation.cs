@@ -145,6 +145,20 @@ namespace GoF2Remake.Flight
             return t;
         }
         public bool GoingToGate => AutopilotTarget?.kind == Kind.Jumpgate;
+
+        /// <summary>Add the landmark when a timed player-built gate becomes operational during this orbit.</summary>
+        internal void AddPlayerJumpgateTarget()
+        {
+            if (layout == null || !layout.hasJumpgate) return;
+            gateRadiusUnits = layout.JumpgateRadius;
+            if (Targets.Exists(t => t.kind == Kind.Jumpgate)) return;
+            Targets.Add(new Target
+            {
+                kind = Kind.Jumpgate,
+                fixedPosition = OrbitLayout.ToUnity(layout.Place(layout.jumpgate)),
+                name = Localization.Get(547)
+            });
+        }
         /// <summary>A campaign level's player route (Level+0x108, PlayerEgo::setRoute): its current waypoint is a landmark
         /// target named "Waypoint" (548): marked on the HUD, lockable, and the autopilot flies to it; "Waypoint reached."
         /// (543) / "Last waypoint reached." (544) as the route advances.</summary>
@@ -231,6 +245,17 @@ namespace GoF2Remake.Flight
         [NonSerialized] public List<NpcShip> Ships;
 
         // A loop, not Targets.Exists(t => t.dockingShip == s): that closure was allocated per traffic ship per frame.
+        internal void RemoveDockingTarget(NpcShip ship)
+        {
+            if (Locked?.dockingShip == ship || Candidate?.dockingShip == ship)
+            {
+                Locked = Candidate = null;
+                LockTimer = 0f;
+            }
+            if (AutopilotTarget?.dockingShip == ship) SetAutopilot(null);
+            Targets.RemoveAll(target => target.dockingShip == ship);
+        }
+
         bool HasDockingTarget(NpcShip s)
         {
             foreach (var t in Targets) if (t.dockingShip == s) return true;
@@ -310,7 +335,9 @@ namespace GoF2Remake.Flight
         /// candidate (+8, and local_f8 in the candidate test), a crate on the tractor beam (+0x1c) or the autopilot; a
         /// landmark or planet that is only a candidate (+0x28 / +0x18) doesn't stop it (both rings fill).</summary>
         /// The remake's lockable route waypoint blocks nothing (the original can't lock it, #28).</summary>
-        public bool BlocksAsteroidLock => (Locked != null && Locked.kind != Kind.Waypoint) || Autopilot || Jumping || ShipLockActive;
+        public bool BlocksAsteroidLock => (!GoF2Remake.Data.Story.AllowsManualAsteroidTargeting && Locked != null && Locked.kind != Kind.Waypoint)
+                                          || Autopilot || Jumping
+                                          || (!GoF2Remake.Data.Story.AllowsManualAsteroidTargeting && ShipLockActive);
         /// <summary>A landmark (station, jumpgate, docking target) is locked: Radar+0x24, which stops the ship lock's timer
         /// (Radar::draw 0x1558ae); a planet lock (+0x14) doesn't, nor the remake's waypoint (the junk of a Junk removal lies
         /// around it: its lock wiped every junk candidate, #28).</summary>
@@ -320,6 +347,9 @@ namespace GoF2Remake.Flight
         /// <summary>Modified: the ship locked by the scanner when it is one to dock at now (NpcShip.ShipMarker, OffersDocking):
         /// the action docks there, as a docking target lock does.</summary>
         public NpcShip ShipLockDocking => ShipLocked != null && ShipLocked.TryGetComponent<NpcShip>(out var s) && s.ShipMarker && s.OffersDocking && !s.Inactive ? s : null;
+        /// <summary>CombatRadar clears its ship lock when Mining selects an asteroid. This prevents the scanner's old
+        /// station lock from being republished after the player has chosen ore.</summary>
+        [NonSerialized] public Action ClearShipLock;
         /// <summary>CombatRadar's ship lock this frame, null = none (StillLockUnits).</summary>
         [NonSerialized] public Transform ShipLocked;
         /// <summary>Radar+0x54: hostile ships around (Traffic): no fast-forward.</summary>
@@ -333,9 +363,9 @@ namespace GoF2Remake.Flight
         public string PromptText =>
             Jumping ? null
             : Autopilot ? Localization.Extra("hudAutopilotOff", "AUTOPILOT OFF")
-            : Locked == null ? (ShipLockDocking != null ? Localization.Extra("hudDock", "DOCK") : null)
+            : Locked == null ? (ShipLockDocking != null && DockPromptVisible(ShipLockDocking) ? Localization.Extra("hudDock", "DOCK") : null)
             : Locked.kind == Kind.Planet ? Localization.Extra("hudJump", "JUMP")
-            : Locked.kind == Kind.DockingTarget ? Localization.Extra("hudDock", "DOCK")
+            : Locked.kind == Kind.DockingTarget ? (DockPromptVisible(Locked.dockingShip) ? Localization.Extra("hudDock", "DOCK") : null)
             : layout != null && layout.alienOrbit ? null   // MGame::OnTouchBegin: no autopilot to the Void station
             : Localization.Extra("hudAutopilot", "AUTOPILOT");
 
@@ -352,6 +382,27 @@ namespace GoF2Remake.Flight
         bool wasLocked, fastForwardHeld;
         float jumpMs, gateRadiusUnits = OrbitLayout.GateRadius;
         Target jumpTarget;
+
+        /// <summary>Set by SpaceLevel for object-docking targets. A null callback keeps the normal lock behavior for
+        /// lightweight tests and non-scene users.</summary>
+        [NonSerialized] public Func<NpcShip, bool> DockPromptInRange;
+
+        bool DockPromptVisible(NpcShip station) => TargetLockRules.DockPromptVisible(
+            station != null && (ShipLockDocking == station || Locked != null && Locked.dockingShip == station),
+            DockPromptInRange == null || DockPromptInRange(station));
+
+        /// <summary>Mining has explicit ownership of asteroid selection during story ore missions. Drop every competing
+        /// lock at once; otherwise the next HUD frame can still show DOCK or AUTOPILOT.</summary>
+        public void PreferAsteroidTarget()
+        {
+            if (!GoF2Remake.Data.Story.AllowsManualAsteroidTargeting) return;
+            Locked = Candidate = null;
+            LockTimer = 0f;
+            wasLocked = false;
+            ShipLockActive = false;
+            ShipLocked = null;
+            ClearShipLock?.Invoke();
+        }
 
         public void Setup(Database database, OrbitLayout layout, Backdrop backdrop, ShipController controller,
                           Mining miningSystem, ChaseCamera chaseCamera, WeaponSystem weaponSystem)
@@ -375,8 +426,9 @@ namespace GoF2Remake.Flight
             // Level::getLandmarks: [0] station (none in empty orbits), [1] the visible jumpgate (gate orbit only).
             var st = db.Stations.Find(s => s.index == layout.stationIndex);
             if (layout.hasStation && st != null)
-                Targets.Add(new Target { kind = Kind.Station, fixedPosition = Vector3.zero, station = st.index,
-                                         name = st.index == 101 ? st.name : $"{st.name} {Localization.Get(136)}" });
+                Targets.Add(new Target { kind = Kind.Station,
+                    fixedPosition = SpaceHooks.StationPosition(st.index), station = st.index,
+                                         name = GameNames.Station(st) });
             else if (layout.hasStation && layout.alienOrbit)   // the Void station: distance only, no autopilot
             {
                 // Radar::Radar: 415 "Void" + " Station" (the Void pseudo-station's index is -1, not 101); after the Valkyrie
@@ -399,6 +451,7 @@ namespace GoF2Remake.Flight
 
         void OnDisable()
         {
+            if (weapons != null) weapons.MenuBlocked = false;
             MenuOpen = false;
             paused = false;
             SetFastForward(false);
@@ -487,7 +540,7 @@ namespace GoF2Remake.Flight
         /// <summary>MGame::OnTouchEnd, autopilot button: only while nothing else flies the ship; pauses the game.</summary>
         /// <summary>MGame::OnTouchEnd's autopilot button: not in the Supernova Challenge (mission type 0xb7: Hud::initHudMenu(3)
         /// isn't opened and Hud::draw leaves the button out).</summary>
-        public bool CanOpenMenu => !Autopilot && !Jumping && !paused && (mining == null || mining.State == Mining.Phase.Idle) && (Docking == null || !Docking.Busy)
+        public bool CanOpenMenu => !Autopilot && !Jumping && !HyperArriving && HyperSettling == null && !paused && (mining == null || mining.State == Mining.Phase.Idle) && (Docking == null || !Docking.Busy)
                                    && !SupernovaChallenge.Active && !MenuEmpty;
         /// <summary>Modified: the autopilot menu would have no entry: in the alien orbit (Hud::initHudMenu(3) offers nothing
         /// there but the named docking targets, and the Void has none), so its button is dimmed and does nothing.</summary>
@@ -496,7 +549,7 @@ namespace GoF2Remake.Flight
         /// <summary>MGame::OnTouchEnd, quick menu button (key 4): refused only while mining (PlayerEgo::isMining), so it opens
         /// on the autopilot and docked at an object too (remake: not while jumping, easing in or out of a docking or hacking;
         /// docked it was refused until a player's report at 135's mining plant).</summary>
-        public bool CanOpenActions => !Jumping && !paused && (mining == null || mining.State == Mining.Phase.Idle)
+        public bool CanOpenActions => !Jumping && !HyperArriving && HyperSettling == null && !paused && (mining == null || mining.State == Mining.Phase.Idle)
                                       && (Docking == null || ((Docking.State == ObjectDocking.Phase.Idle || Docking.State == ObjectDocking.Phase.Approach
                                                                || Docking.State == ObjectDocking.Phase.Docked) && Docking.Hacking == null));
 
@@ -509,7 +562,7 @@ namespace GoF2Remake.Flight
             if (!force && (actions ? !CanOpenActions : !CanOpenMenu)) return;
             MenuIsActions = actions;
             MenuOpen = true;
-            if (weapons != null) weapons.Blocked = true;
+            if (weapons != null) weapons.MenuBlocked = true;
             ApplyTimeScale();
         }
 
@@ -517,7 +570,7 @@ namespace GoF2Remake.Flight
         {
             if (!MenuOpen) return;
             MenuOpen = false;
-            if (weapons != null) weapons.Blocked = false;
+            if (weapons != null) weapons.MenuBlocked = false;
             ApplyTimeScale();
         }
 
@@ -584,7 +637,7 @@ namespace GoF2Remake.Flight
         {
             get
             {
-                if (Interstellar || Jumping || TimeExtender.Active) return false;   // (the drive has the button there)
+                if (Interstellar || Jumping || RideHeld || TimeExtender.Active) return false;   // (the drive has the button there)
                 // Only waive the radar-contact restriction, not arrival/jump/device restrictions or session authority.
                 if (FastForwardRadioBlocked) return false;
                 if (HostilesPresent && !(Autopilot && !NetSession.Active && !Settings.FastForwardCruise
@@ -628,12 +681,12 @@ namespace GoF2Remake.Flight
 
         /// <summary>Remake (OrbitScale): a distance to a target (units) as the original's would be, for its thresholds (the
         /// 20000 of AboutToReach, the cruise drive's arrival): from the station unmapped (OrbitScale.Unradius), from the grown
-        /// jumpgate over its scale; anything else as it is. The identity without the station scale.</summary>
+        /// jumpgate over its scale; anything else as it is.</summary>
         float ReachUnits(Target t, float units)
         {
-            if (t == null || !OrbitScale.Active) return units;
+            if (t == null) return units;
             if (t.kind == Kind.Station && t.transform == null) return OrbitScale.Unradius(units);
-            if (t.kind == Kind.Jumpgate) return units / OrbitScale.Factor;
+            if (t.kind == Kind.Jumpgate) return units / OrbitScale.JumpgateFactor;
             return units;
         }
 
@@ -655,7 +708,9 @@ namespace GoF2Remake.Flight
                 eventRoute?.Update(at);
             }
             TravelBoostAllowed = false;   // set again at the end, when nothing below returned early
-            if (Jumping) { UpdateJump(dtMs); return; }
+            if (UpdateHyperSettle(dtMs)) return;   // remake: the ship settles before the seamless planet jump
+            if (Jumping) { if (!hyperDriven) UpdateJump(dtMs); return; }
+            if (HyperArriving) return;   // remake: the seamless planet jump slows into the orbit (World.HyperJump)
             if (paused || pauseMenuOpen) return;
             if (Autopilot) AboutToReach = RunPlanet == null && ReachUnits(AutopilotTarget, (AutopilotTarget.Position - ship.transform.position).magnitude / M) < AboutToReachUnits;
             if (MenuOpen) return;   // paused
@@ -671,7 +726,7 @@ namespace GoF2Remake.Flight
         {
             if (InputHalted) lastHaltedFrame = Time.frameCount;
             // dockToPlanet: TargetFollowCamera look-at mode, the camera stays put and keeps looking at the ship.
-            if (!Jumping) return;
+            if (!Jumping || hyperDriven) return;   // (the seamless jump's camera rides with the ship, World.HyperJump)
             var cam = Camera.main;
             if (cam != null) cam.transform.rotation = Quaternion.LookRotation(ship.transform.position - cam.transform.position, ship.transform.up);
         }
@@ -679,6 +734,37 @@ namespace GoF2Remake.Flight
         /// <summary>The orbit's station object (SpaceLevel): a level script that hides it (78: the Valkyrie jumps away) takes
         /// its landmark with it.</summary>
         public GameObject StationObject;
+
+        Target PlayerStationTarget(int orbit) =>
+            Targets.Find(value => value.kind == Kind.Station && value.station == orbit && value.transform == null);
+
+        internal void RefreshPlayerStationName(int orbit, string name)
+        {
+            var target = PlayerStationTarget(orbit);
+            if (target != null) target.name = name;
+        }
+
+        internal void RefreshPlayerStation(int orbit, bool operational, string name)
+        {
+            var target = PlayerStationTarget(orbit);
+            if (!operational)
+            {
+                if (target == null) return;
+                if (Locked == target || Candidate == target) { Locked = Candidate = null; LockTimer = 0f; }
+                if (AutopilotTarget == target) SetAutopilot(null);
+                Targets.Remove(target);
+            }
+            else
+            {
+                if (target == null)
+                {
+                    target = new Target { kind = Kind.Station, station = orbit };
+                    Targets.Add(target);
+                }
+                target.fixedPosition = SpaceHooks.StationPosition(orbit);
+                target.name = name;
+            }
+        }
 
         /// <summary>Set by a level whose station a docking target stands in for (remake, 102: Tadram's pads): the station's own
         /// landmark leaves the locks, markers and the autopilot menu, so the two don't sit on top of each other.</summary>
@@ -706,6 +792,14 @@ namespace GoF2Remake.Flight
             UpdateRoute();
             UpdateDockingTargets();
             if (Docking != null && Docking.Busy) { Candidate = Locked = null; LockTimer = 0f; wasLocked = false; return; }
+            // Once the ore lock has a candidate, the story's waypoint or plant must not win the next navigation frame.
+            // Mining calls PreferAsteroidTarget as it acquires the candidate; this guard covers either script update order.
+            if (GoF2Remake.Data.Story.AllowsManualAsteroidTargeting && mining != null
+                && (mining.Candidate != null || mining.Locked != null))
+            {
+                PreferAsteroidTarget();
+                return;
+            }
             if (wormholeTarget != null) wormholeTarget.hidden = !wormhole.Visible;
             if (eventWormholeTarget != null) eventWormholeTarget.hidden = eventWormhole == null || !eventWormhole.Visible;
             UpdateStationShown();
@@ -726,7 +820,7 @@ namespace GoF2Remake.Flight
             bool miningBusy = mining != null && (mining.State != Mining.Phase.Idle || mining.Locked != null);
             if (cam != null && !miningBusy)
             {
-                var c = cam.WorldToScreenPoint(ChaseCamera.AimOrigin(ship.transform) + ship.transform.forward * CrosshairDistanceMeters);
+                var c = cam.WorldToScreenPoint(ship.CrosshairWorldPoint(cam, ChaseCamera.AimOrigin(ship.transform) + ship.transform.forward * CrosshairDistanceMeters));
                 float w = Screen.width, h = Screen.height;
                 float box = w / 16f, centre = w / 6f, planetBox = w / 32f;
                 if (c.z > 0f)
@@ -780,7 +874,7 @@ namespace GoF2Remake.Flight
         public bool ContinueToProgrammedStation()
         {
             int prog = Session.ProgrammedStation;
-            if (prog < 0 || Jumping) return false;
+            if (prog < 0 || Jumping || ArrivalHeld) return false;
             if (prog == layout.stationIndex) { Session.ProgrammedStation = -1; return false; }
             int system = db.Stations.Find(s => s.index == prog)?.system ?? -1;
             Target target;
@@ -804,7 +898,7 @@ namespace GoF2Remake.Flight
         /// so the touch fire button shoots instead.</summary>
         public bool Interact()
         {
-            if (Jumping) return false;
+            if (Jumping || RideHeld) return false;
             if (Autopilot)
             {
                 Say(Localization.Get(571) + " " + Localization.Get(39));   // Autopilot Off
@@ -813,13 +907,13 @@ namespace GoF2Remake.Flight
                 return true;
             }
             var lockDock = Locked == null ? ShipLockDocking : null;
-            if (lockDock != null) { SetAutopilot(null); Docking?.Dock(lockDock); return true; }
+            if (lockDock != null) { SetAutopilot(null); return Docking?.Dock(lockDock) == true; }
             if (Locked == null) return false;
             if (layout.alienOrbit && !ActsInAlienOrbit(Locked.kind)) return false;
             if (Locked.kind == Kind.Planet && JumpsBlocked != null && JumpsBlocked()) { Say(JumpRefusal); return false; }
             if (Locked.kind == Kind.Planet && PlanetJumpRefused != null && PlanetJumpRefused(Locked.station)) return false;
             if (Locked.kind == Kind.Planet) StartJump(Locked);
-            else if (Locked.kind == Kind.DockingTarget) { var s = Locked.dockingShip; SetAutopilot(null); Docking?.Dock(s); }
+            else if (Locked.kind == Kind.DockingTarget) { var s = Locked.dockingShip; SetAutopilot(null); return Docking?.Dock(s) == true; }
             else
             {
                 Say($"{Localization.Get(546)}: {Locked.name}", HudMessageKind.Target);                 // Target: Var Hastra Station
@@ -831,6 +925,17 @@ namespace GoF2Remake.Flight
 
         /// <summary>Remake: an arrival's warp is easing out: it runs its course, no drive and no autopilot till then.</summary>
         public bool ArrivalHeld { get; set; }
+
+        /// <summary>Remake (World.WormholeRide): the ship is in a wormhole's passage, from the mouth to its arrival: no
+        /// fast-forward, cruise or cruise drive, and nothing to interact with.</summary>
+        public bool RideHeld { get; private set; }
+        /// <summary>The passage takes the ship ('held') or lets it go. Taking it ends the fast-forward at once (the time's
+        /// scale; the cruise runs down by itself, UpdateCruise); the cruise drive drops by its own rules (DriveBlock).</summary>
+        public void HoldForRide(bool held)
+        {
+            RideHeld = held;
+            if (held) SetFastForward(false);
+        }
 
         /// <summary>PlayerEgo::setAutoPilot: throttle to 100 % when turning on; turning off clears the locks.</summary>
         public void SetAutopilot(Target target)
@@ -850,7 +955,11 @@ namespace GoF2Remake.Flight
 
         void StartJump(Target planet)
         {
-            if (!StartPlanetRun(planet)) JumpToPlanet(planet);
+            // The Khador Slipstream's run first (a rule of the save's), then, remake, experimental, the seamless planet jump
+            // (NavigationHyperJump; a presentation option, so it never takes a run's place) when its option is on and it can run here.
+            if (StartPlanetRun(planet)) return;
+            if (HyperJumpPossible(planet)) { BeginHyperJump(planet); return; }
+            JumpToPlanet(planet);
         }
 
         void JumpToPlanet(Target planet)

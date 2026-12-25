@@ -30,7 +30,7 @@ namespace GoF2Remake.Tests
                 { 'id': 'soft', 'base': 0, 'name': 'Soft', 'stats': { 'shieldDamage': 50 } },
                 { 'id': 'hard', 'base': 183, 'name': 'Hard', 'stats': { 'shieldDamage': 300 } },
                 { 'id': 'fixer', 'base': 188, 'name': 'Fixer', 'stats': { 'repairHullMs': 200, 'repairArmorMs': 250 } },
-                { 'id': 'pump', 'base': 227, 'name': 'Pump', 'stats': { 'injectorRate': 40 } }
+                { 'id': 'pump', 'base': 227, 'name': 'Pump', 'stats': { 'injectorRate': 40, 'deviceCooldownMs': 30000, 'energyConsumption': 3 } }
             ]"));
             ScanAndEnable("t_eq");
             Assert.IsFalse(Installed("t_eq").Broken, AllMessages(Installed("t_eq")));
@@ -106,6 +106,35 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(1f, new Gun(db.Item(183), 10f, 500f, 4, 3000f, 16f).shieldFactor);
         }
 
+        [TestCase(0f, true, false, true)]
+        [TestCase(0f, false, false, false)]
+        [TestCase(50f, true, false, false)]
+        [TestCase(50f, false, true, true)]
+        [TestCase(50f, true, true, true)]
+        [TestCase(100f, false, true, false)]
+        public void ShieldInjectorStartsOnlyWhenRequested(float shield, bool automatic, bool manual, bool expected)
+        {
+            Assert.AreEqual(expected, PlayerHealth.ShouldStartInjection(shield, 100f, automatic, manual));
+        }
+
+        [Test]
+        public void InjectorCooldownAndFuelCanBeOverridden()
+        {
+            var db = ModOn();
+            var phoenix = db.Item(227);
+            var custom = db.Item(ModContent.ItemIndexOf("t_eq:pump"));
+            Assert.AreEqual(0, PlayerHealth.InjectorCooldownMs(phoenix));
+            Assert.AreEqual(30000, PlayerHealth.InjectorCooldownMs(custom));
+            Assert.AreEqual((202, 30), (PlayerHealth.InjectorFuelItem(phoenix), PlayerHealth.InjectorFuelCost(phoenix)));
+            Assert.AreEqual((122, 3), (PlayerHealth.InjectorFuelItem(custom), PlayerHealth.InjectorFuelCost(custom)));
+            string cooldown = Localization.Extra("statInjectorCooldownTime", "Cooldown time");
+            Assert.That(UI.ItemInfo.ItemStats(phoenix), Does.Contain((cooldown, "0 ms")));
+            var rows = UI.ItemInfo.ItemStats(custom);
+            Assert.That(rows, Does.Contain((cooldown, "30000 ms")));
+            Assert.That(rows, Does.Contain((Localization.Get(150), "3")));
+            Assert.IsFalse(rows.Exists(row => row.label == Localization.Get(163)));
+        }
+
         [Test]
         public void RepairAndInjectorRates()
         {
@@ -117,10 +146,29 @@ namespace GoF2Remake.Tests
             Assert.AreEqual((420f, 700f), (h, a), "Ketar Repair Bot II");
             PlayerHealth.RepairRates(db.Item(ModContent.ItemIndexOf("t_eq:fixer")), out h, out a);
             Assert.AreEqual((200f, 250f), (h, a));
-            Assert.AreEqual(12f, PlayerHealth.InjectorRefill(db.Item(227), 10f, 100f, 16f), "10 + 2.4, cut to whole points");
-            Assert.AreEqual(11f, PlayerHealth.InjectorRefill(db.Item(227), 10f, 100f, 1f), "at least 1 a frame");
-            Assert.AreEqual(10.64f, PlayerHealth.InjectorRefill(db.Item(ModContent.ItemIndexOf("t_eq:pump")), 10f, 100f, 16f), 1e-4f);
-            Assert.AreEqual(100f, PlayerHealth.InjectorRefill(db.Item(ModContent.ItemIndexOf("t_eq:pump")), 99.9f, 100f, 16f), "capped");
+            var phoenix = db.Item(227);
+            var custom = db.Item(ModContent.ItemIndexOf("t_eq:pump"));
+            Assert.AreEqual(150, PlayerHealth.InjectorRate(phoenix));
+            Assert.AreEqual(40, PlayerHealth.InjectorRate(custom));
+            string speed = Localization.Extra("statShieldInjectionPerSecond", "Shield injection per second");
+            Assert.That(UI.ItemInfo.ItemStats(phoenix), Does.Contain((speed, "150.00")));
+            Assert.That(UI.ItemInfo.ItemStats(custom), Does.Contain((speed, "40.00")));
+            Assert.AreEqual(12.4f, PlayerHealth.InjectorRefill(phoenix, 10f, 100f, 16f), 1e-4f);
+            Assert.AreEqual(10.15f, PlayerHealth.InjectorRefill(phoenix, 10f, 100f, 1f), 1e-4f);
+            Assert.AreEqual(10.64f, PlayerHealth.InjectorRefill(custom, 10f, 100f, 16f), 1e-4f);
+            Assert.AreEqual(100f, PlayerHealth.InjectorRefill(custom, 99.9f, 100f, 16f), "capped");
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(240)]
+        public void PhoenixInjects150ShieldPointsInOneSecond(int frames)
+        {
+            var phoenix = ModOn().Item(227);
+            float shield = 0f;
+            for (int i = 0; i < frames; i++)
+                shield = PlayerHealth.InjectorRefill(phoenix, shield, 500f, 1000f / frames);
+            Assert.AreEqual(150f, shield, 1e-3f);
         }
     }
 }

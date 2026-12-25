@@ -10,6 +10,8 @@ using System.Collections.Generic;
 using System.Linq;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
+using GoF2Remake.Modding;
+using GoF2Remake.Multiplayer;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -44,6 +46,65 @@ namespace GoF2Remake.Tests
             }
             Assert.IsNull(RandomEvents.Get(0));
             Assert.IsNull(RandomEvents.Get(RandomEvents.All.Length + 1));
+        }
+
+        [Test]
+        public void ModsCanOverrideAddDisableAndRestoreScenarios()
+        {
+            var catalog = RandomEvents.BuiltIn.ToDictionary(k => k.key);
+            var warnings = new List<string>();
+            try
+            {
+                ModRandomEvents.ApplyFile(null, catalog, """
+                    [
+                      {"key":"convoy","remove":true},
+                      {"key":"armada","orbit":false},
+                      {"key":"test_convoy","template":"convoy","title":"Custom convoy"},
+                      {"key":"test_patrol","worldEvent":true,"ships":[{"side":"hostile","count":3},{"side":"protect","freighter":true}]}
+                    ]
+                    """, warnings.Add);
+                RandomEvents.ReplaceCatalog(catalog.Values);
+                Assert.IsEmpty(warnings);
+                Assert.IsNull(RandomEvents.Get("convoy"));
+                Assert.IsFalse(RandomEvents.Get("armada").orbit);
+                Assert.AreEqual("convoy", RandomEvents.Get("test_convoy").template);
+                var custom = RandomEvents.Get("test_patrol");
+                Assert.AreSame(custom, RandomEvents.Get(custom.id));
+
+                var ships = new List<SpawnSpec>();
+                TrafficPlan.AddRandomEventShips(null, ships, custom.id, 20, 0, Vector3.zero);
+                Assert.AreEqual(3, ships.Count(s => s.eventSide == RandomEvents.Hostile && s.alwaysNeutral));
+                Assert.AreEqual(1, ships.Count(s => s.eventSide == RandomEvents.Protect && s.freighter));
+                Assert.IsTrue(ships.All(s => s.randomEvent == custom.id));
+
+                ModRandomEvents.ApplyFile(null, catalog, """[{"key":"convoy","enabled":true},{"key":"test_patrol","enabled":false}]""", warnings.Add);
+                RandomEvents.ReplaceCatalog(catalog.Values.Reverse());
+                Assert.IsEmpty(warnings);
+                Assert.AreEqual(5, RandomEvents.Get("convoy").id);
+                Assert.IsNull(RandomEvents.Get(custom.id));
+            }
+            finally { RandomEvents.ReplaceCatalog(RandomEvents.BuiltIn); }
+        }
+
+        [Test]
+        public void ScheduledRandomEventsRequireTheSessionRuleAndAnEnabledScenario()
+        {
+            var before = NetRules.Host;
+            try
+            {
+                var world = new WorldEventDef { key = "test", kind = "random", scenario = "convoy" };
+                NetRules.Host = RuleSet.Empty;
+                Assert.IsFalse(WorldDefs.CanRun(world));
+                NetRules.Host = RuleSet.Of(SessionRules.RandomEvents);
+                Assert.IsTrue(WorldDefs.CanRun(world));
+                world.scenario = "armada";
+                Assert.IsFalse(WorldDefs.CanRun(world));
+                NetRules.Host = NetRules.Host.With(SessionRules.CapitalShips, true);
+                Assert.IsTrue(WorldDefs.CanRun(world));
+                world.scenario = "missing";
+                Assert.IsFalse(WorldDefs.CanRun(world));
+            }
+            finally { NetRules.Host = before; }
         }
 
         [Test]

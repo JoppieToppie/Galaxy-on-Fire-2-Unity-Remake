@@ -51,6 +51,12 @@ FACE_FIXES = {S + 'station_78_midorian__emissive_x2_modified.obj': {'5/8/9 8/20/
 
 def read_obj(rel, only, offset):
     """Corners of the triangles in Unity space: [(position, uv, normal)] * 3 per triangle, in the OBJ's order."""
+    def resolve(values, token):
+        n = int(token)
+        if not n or n > len(values) or n < -len(values):
+            raise ValueError(f'{rel}: invalid OBJ index {token}')
+        return values[n - 1 if n > 0 else n]
+
     pos, tex, nrm, tris = [], [], [], []
     current = None
     fixes = FACE_FIXES.get(rel, {})
@@ -76,9 +82,9 @@ def read_obj(rel, only, offset):
             corners = []
             for c in p[1:]:
                 i = c.split('/')
-                corners.append((pos[int(i[0]) - 1],
-                                tex[int(i[1]) - 1] if len(i) > 1 and i[1] else (0.0, 0.0),
-                                nrm[int(i[2]) - 1] if len(i) > 2 and i[2] else None))
+                corners.append((resolve(pos, i[0]),
+                                resolve(tex, i[1]) if len(i) > 1 and i[1] else (0.0, 0.0),
+                                resolve(nrm, i[2]) if len(i) > 2 and i[2] else None))
             for k in range(1, len(corners) - 1):   # a fan
                 tris.append((corners[0], corners[k], corners[k + 1]))
     return tris
@@ -133,7 +139,10 @@ def convert(rel, parts):
     for i, pieces in enumerate(parts):
         tris = []
         for obj, only, offset in pieces:
-            tris += read_obj(obj, only, offset)
+            piece = read_obj(obj, only, offset)
+            if only is not None and not piece:
+                raise RuntimeError(f'{obj}: object {only!r} not found or empty')
+            tris += piece
         build_part(f'{base}_part{i}', tris, root, mat)
     out = os.path.join(OUT, rel + '.fbx')
     os.makedirs(os.path.dirname(out), exist_ok=True)

@@ -3,6 +3,7 @@
     "rootNamespace": "GoF2Remake.Tests",
     "references": [
         "GoF2.Core",
+        "GoF2.TextureEncoder",
         "GoF2.Game",
         "GoF2.Space",
         "GoF2.Net",
@@ -11,8 +12,12 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "Unity.InputSystem",
+        "Unity.Netcode.Runtime",
         "Unity.RenderPipelines.Universal.Runtime",
-        "glTFast"
+        "glTFast",
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
+        "Unity.Collections"
     ],
     "includePlatforms": [
         "Editor"

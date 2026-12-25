@@ -37,6 +37,7 @@ namespace GoF2Remake.Modding
     /// <summary>One NPC ship type: a game one (its unset fields the game's) or a mod's.</summary>
     public class NpcShipType
     {
+        internal NpcShipType Copy() => (NpcShipType)MemberwiseClone();
         public string key;              // "battleship" ... or "mod:id"
         public bool game;               // one of the game's own (GameKeys)
         public string kind;             // Capital / Freighter / Boss
@@ -52,6 +53,7 @@ namespace GoF2Remake.Modding
         public int shield;              // optional NPC shield capacity; 0 = none
         public int shieldRechargeMs;    // full recharge time; 0 = no regeneration
         public float energyResistance, ballisticResistance; // percentages, 0..100
+        public float empResistance; // percentage, 0..95
         public float hullFactor = 1f;
         public float gunFactor = 1f;
         public float speed = -1f;
@@ -150,7 +152,7 @@ namespace GoF2Remake.Modding
         {
             "id", "override", "kind", "ship", "looksLike", "name", "race", "hostile", "hull", "hullFactor", "gunFactor", "speed",
             "explosionScale", "scale", "missiles", "retreat", "hardpoints", "escorts", "loot", "spawn", "docking", "launches",
-            "shield", "shieldRechargeMs", "energyResistance", "ballisticResistance",
+            "shield", "shieldRechargeMs", "energyResistance", "ballisticResistance", "empResistance",
         };
         static readonly string[] SpawnFields = { "chance", "count", "races", "systems", "stations", "security", "minRank", "maxRank",
                                                  "minStep", "maxStep", "freePlayOnly", "storyOnly", "condition", "position", "distance", "replaceGame" };
@@ -193,7 +195,7 @@ namespace GoF2Remake.Modding
                 if (ModJson.Str(o, "looksLike") is string look && Array.IndexOf(Looks, look.ToLowerInvariant()) < 0)
                     throw new ModJsonException($"{where}: \"looksLike\" must be one of {string.Join(", ", Looks)}");
                 foreach (var f in new[] { "hull", "shield", "shieldRechargeMs" }) ModJson.Int(o, f, 0, File);
-                foreach (var f in new[] { "energyResistance", "ballisticResistance" }) ModJson.Float(o, f, 0f, File);
+                foreach (var f in new[] { "energyResistance", "ballisticResistance", "empResistance" }) ModJson.Float(o, f, 0f, File);
                 foreach (var f in new[] { "hullFactor", "gunFactor", "speed", "explosionScale", "scale" }) ModJson.Float(o, f, 0f, File);
                 foreach (var f in new[] { "hostile", "missiles", "retreat" }) ModJson.Bool(o, f, false, File);
                 foreach (var f in new[] { "hardpoints" })
@@ -239,7 +241,10 @@ namespace GoF2Remake.Modding
                         {
                             if (!byKey.TryGetValue(d.overrideRef, out var target))
                             { Warn(mod, $"{d.where}: no NPC ship \"{d.overrideRef}\" to change ({string.Join(", ", GameKeys)} or a mod's \"mod:id\") (ignored)"); continue; }
-                            Apply(db, d, target);
+                            var replacement = target.Copy();
+                            Apply(db, d, replacement);
+                            list[list.IndexOf(target)] = replacement;
+                            byKey[target.key] = replacement;
                             continue;
                         }
                         var e = new NpcShipType { key = d.key, kind = (ModJson.Str(d.json, "kind") ?? Capital).ToLowerInvariant() };
@@ -319,6 +324,7 @@ namespace GoF2Remake.Modding
             t.shieldRechargeMs = Mathf.Max(0, ModJson.Int(o, "shieldRechargeMs", t.shieldRechargeMs, File));
             t.energyResistance = Mathf.Clamp(ModJson.Float(o, "energyResistance", t.energyResistance, File), 0f, 100f);
             t.ballisticResistance = Mathf.Clamp(ModJson.Float(o, "ballisticResistance", t.ballisticResistance, File), 0f, 100f);
+            t.empResistance = Mathf.Clamp(ModJson.Float(o, "empResistance", t.empResistance, File), 0f, 95f);
             t.hullFactor = Mathf.Max(0.01f, ModJson.Float(o, "hullFactor", t.hullFactor, File));
             t.gunFactor = Mathf.Max(0f, ModJson.Float(o, "gunFactor", t.gunFactor, File));
             t.speed = ModJson.Float(o, "speed", t.speed, File);
@@ -401,7 +407,7 @@ namespace GoF2Remake.Modding
         static NpcShipType.Escorts ReadEscorts(Database db, ModInfo mod, JObject o, string where)
         {
             var e = new NpcShipType.Escorts();
-            if (Range(ModJson.Get(o, "count"), out int a, out int b)) { e.min = Mathf.Max(0, a); e.max = Mathf.Clamp(b, e.min, 30); }
+            if (Range(ModJson.Get(o, "count"), out int a, out int b)) { e.min = Mathf.Clamp(a, 0, 30); e.max = Mathf.Clamp(b, e.min, 30); }
             if (ModJson.Get(o, "ships") is JToken ships)
                 foreach (var s in ships is JArray arr ? (IEnumerable<JToken>)arr : new[] { ships })
                     if (ShipRef(s, mod, where, "escorts.ships") is int n && n >= 0) e.ships.Add(n);

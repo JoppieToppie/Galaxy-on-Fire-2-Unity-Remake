@@ -30,6 +30,7 @@ namespace GoF2Remake.EditorTools
         public static int Strip()
         {
             Restore();   // never strip on top of a backup that wasn't put back
+            AssetDatabase.SaveAssets();
             int cleared = 0, files = 0;
             var paths = AssetDatabase.GetAllAssetPaths()
                 .Where(p => p.StartsWith("Assets/") && p.Contains("/Resources/") && (p.EndsWith(".asset") || p.EndsWith(".prefab")))

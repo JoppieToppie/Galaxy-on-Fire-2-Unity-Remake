@@ -70,15 +70,20 @@ namespace GoF2Remake.Multiplayer
             return h != IntPtr.Zero && h != new IntPtr(-1) && GetConsoleMode(h, out uint mode) && SetConsoleMode(h, mode | EnableVirtualTerminalProcessing);
         }
 
+        static ConsoleInput.Key repeatedKey;
+        static int repeats;
+
         /// <summary>The next key press (blocking; key releases and other events skipped), null when the input is gone.</summary>
         public static ConsoleInput.Key? ReadKey()
         {
+            if (repeats > 0) { repeats--; return repeatedKey; }
             IntPtr h = GetStdHandle(StdInput);
             while (true)
             {
                 if (!ReadConsoleInput(h, out InputRecord r, 1, out uint read) || read == 0) return null;
                 if (r.EventType != KeyEvent || r.KeyDown == 0) continue;
-                return new ConsoleInput.Key
+                repeats = Math.Max(0, r.RepeatCount - 1);
+                return repeatedKey = new ConsoleInput.Key
                 {
                     character = r.UnicodeChar,
                     enter = r.VirtualKeyCode == 0x0D, backspace = r.VirtualKeyCode == 0x08, escape = r.VirtualKeyCode == 0x1B,

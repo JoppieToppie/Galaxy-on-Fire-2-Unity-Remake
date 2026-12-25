@@ -71,6 +71,7 @@ namespace GoF2Remake.Multiplayer
             if (me.Leading && (me.SquadId == 0 || CoopCampaign.Active)) me.SetLeading(false);   // a squad of one leads nobody
             var leader = me.Leading || CoopCampaign.Active ? null : LeaderOf(me);
             ulong id = leader != null ? leader.OwnerClientId : NetFollow.None;
+            if (optedOut != id) optedOut = NetFollow.None;
             // The leader changed or stopped leading: out of the old formation.
             if (autoFollowed != NetFollow.None && autoFollowed != id)
             {
@@ -85,6 +86,8 @@ namespace GoF2Remake.Multiplayer
             if (autoFollowed == id && NetFollow.Following != id)
             {
                 optedOut = id;
+                launchAt = -1f;
+                dockSet = false;
                 autoFollowed = NetFollow.None;
                 NetChat.Notice(string.Format(X("mpLeadLeft", "You fly your own way: {0} leads the others. The Pilots tab's Travel with them takes you back."), leader.DisplayName));
             }

@@ -18,7 +18,8 @@ namespace GoF2Remake.Data
         static readonly Dictionary<int, float> freedAt = new Dictionary<int, float>();
 
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => freedAt.Clear();
+        static void ResetStatics() => Clear();
+        public static void Clear() => freedAt.Clear();
 
         /// <summary>Its mod marks the station held by pirates (whether or not they were driven out lately).</summary>
         public static bool Marked(int station, int system) => station != KaamoClub.Station && Modding.ModWorld.PirateHeld(station, system);

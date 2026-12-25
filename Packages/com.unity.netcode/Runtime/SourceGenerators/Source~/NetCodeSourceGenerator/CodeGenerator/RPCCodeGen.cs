@@ -19,7 +19,7 @@ namespace Unity.Netcode.Generators
             m_CommandGenerator = generator.Clone();
         }
 
-        public void Generate(CodeGenerator.Context context, TypeInformation typeInfo) 
+        public void Generate(CodeGenerator.Context context, TypeInformation typeInfo)
         {
             var replacements = new Dictionary<string, string>
             {
@@ -33,7 +33,7 @@ namespace Unity.Netcode.Generators
             if ( typeInfo.Namespace != "" )
             {
                 m_CommandGenerator.GenerateFragment("HAS_RPC_NAMESPACE_START", replacements);
-                m_CommandGenerator.GenerateFragment("HAS_RPC_NAMESPACE_END", replacements);   
+                m_CommandGenerator.GenerateFragment("HAS_RPC_NAMESPACE_END", replacements);
             }
 
 

@@ -1,0 +1,30 @@
+{
+  "per_package": {
+    "com.unity.netcode@7": {
+      "exempts": {
+        "PVP-25-1": {
+          "errors": [
+            "Runtime/SourceGenerators/NetCodeAnalyzers.dll",
+            "Runtime/SourceGenerators/NetCodeSourceGenerator.dll",
+            "Runtime/Stats/netdbg.js"
+          ]
+        },
+        "PVP-41-1": {
+          "errors": [
+            "CHANGELOG.md: line 5: Unreleased section is not allowed for public release"
+          ]
+        },
+        "PVP-132-2": {
+          "errors": [
+            "Runtime/GameObjectLayer/RPCs/CodeGen/Unity.NetCode.RPCs.CodeGen.asmdef: name of editor assembly should end with '.Editor'"
+          ]
+        },
+        "PVP-133-2": {
+          "errors": [
+            "Runtime/GameObjectLayer/RPCs/CodeGen/Unity.NetCode.RPCs.CodeGen.asmdef: editor assembly should be located in 'Editor/', not 'Runtime/'"
+          ]
+        }
+      }
+    }
+  }
+}

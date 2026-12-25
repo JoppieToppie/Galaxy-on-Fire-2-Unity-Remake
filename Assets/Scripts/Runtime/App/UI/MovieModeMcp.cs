@@ -227,13 +227,17 @@ namespace GoF2Remake.UI
         internal string ExternalPlay(bool record)
         {
             if (Playing) return "A take is running already.";
+            if (record && !ScreenRecorder.Supported) return "Recording is unavailable.";
+            if (record && ScreenRecorder.Recording) return "A recording is already running.";
             bool players = recordTakes;   // (Record takes stays as the player set it)
             recordTakes = record && ScreenRecorder.Supported;
             message.text = "";
-            Play();
-            recordTakes = players;
+            try { Play(); }
+            finally { recordTakes = players; }
             return Playing ? null : message.text.Length > 0 ? message.text : "The take didn't start.";
         }
+
+        internal bool ExternalTakeRecorded => takeRecorded;
 
         internal void ExternalStop() => StopTake();
 

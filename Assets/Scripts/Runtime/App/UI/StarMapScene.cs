@@ -56,7 +56,10 @@ namespace GoF2Remake.UI
             cam.farClipPlane = 64000f * M;
             cam.depth = 50f;
             var data = camGo.AddComponent<UniversalAdditionalCameraData>();
-            data.renderPostProcessing = true;
+            // The hangar camera is disabled immediately before this camera is created. Do not carry its global bloom or
+            // exposure history into the first map frame: on Metal that history can brighten the solid clear before the map
+            // background has covered it. The map's own sprites are authored at their final brightness and do not need it.
+            data.renderPostProcessing = false;
             data.stopNaN = true;   // #248: one bad pixel on the camera's first frame can't bloom over the whole screen
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             Visuals.ScreenAntialiasing.Register(cam);   // SMAA, FXAA or none by the Post-process AA option
@@ -84,6 +87,7 @@ namespace GoF2Remake.UI
                 if (mat != null) foreach (var r in sun.GetComponentsInChildren<Renderer>()) r.sharedMaterial = mat;
                 suns[s.index] = sun.transform;
             }
+            BuildMapGalaxies();   // remake mods: the map scenes' nebulae behind their systems
             // The wormhole (galaxymap_wormhole, looping animation, rotation (0, pi, 0)) at the attacked system's sun, turned to
             // the camera every frame; scale 0.02 - 0.014 * zoom; in that system's view it moves to the attacked station's planet.
             int wsys = Session.VoidInvasionSystem;
@@ -98,23 +102,30 @@ namespace GoF2Remake.UI
                     foreach (var a in w.GetComponentsInChildren<GoF2Remake.Visuals.PartAnimation>(true)) a.loop = true;
                 }
             }
+            RecomputeOverviewBounds();
+            start = current != null ? new Vector2(GalaxyMap.SunPosition(current).x, GalaxyMap.SunPosition(current).y) / 20f : Vector2.zero;
+            pan = Vector2.zero;
+            UpdateCamera();
+        }
+        void RecomputeOverviewBounds()
+        {
             // The overview's frame: every visible system's sun (game units).
             overviewMin = new Vector2(float.MaxValue, float.MaxValue);
             overviewMax = new Vector2(float.MinValue, float.MinValue);
-            float zSum = 0f; int zCount = 0;
+            overviewNearZ = float.MaxValue;
+            overviewFarZ = float.MinValue;
+            int zCount = 0;
             foreach (var s in db.Systems)
             {
                 if (s.index >= suns.Length || suns[s.index] == null) continue;
                 var g = GalaxyMap.SunPosition(s);
                 overviewMin = Vector2.Min(overviewMin, new Vector2(g.x, g.y));
                 overviewMax = Vector2.Max(overviewMax, new Vector2(g.x, g.y));
-                zSum += g.z; zCount++;
+                overviewNearZ = Mathf.Min(overviewNearZ, g.z);
+                overviewFarZ = Mathf.Max(overviewFarZ, g.z);
+                zCount++;
             }
-            if (zCount == 0) overviewMin = overviewMax = Vector2.zero;
-            overviewZ = zCount > 0 ? zSum / zCount : 3000f;
-            start = current != null ? new Vector2(GalaxyMap.SunPosition(current).x, GalaxyMap.SunPosition(current).y) / 20f : Vector2.zero;
-            pan = Vector2.zero;
-            UpdateCamera();
+            if (zCount == 0) { overviewMin = overviewMax = Vector2.zero; overviewNearZ = overviewFarZ = 3000f; }
         }
         void UpdateWormhole()
         {
@@ -155,7 +166,7 @@ namespace GoF2Remake.UI
         /// visible sun (remake, see Update).</summary>
         Vector2 PanMin => Vector2.Min(new Vector2(-500f, -400f), overviewMin / 20f);
         Vector2 PanMax => Vector2.Max(new Vector2(120f, 140f), overviewMax / 20f);
-        Vector3 GalaxyCameraGame => new Vector3((start.x + pan.x) * 20f, (start.y + pan.y) * 20f, 0f);
+        Vector3 GalaxyCameraGame => new Vector3((start.x + pan.x) * 20f, (start.y + pan.y) * 20f, Mathf.Min(0f, overviewNearZ - 1000f));
         Vector3 SystemCameraGame(int system) => SunGame(system) - new Vector3(0f, 0f, 500f);
         float ZoomEase => 0.5f - 0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(zoomMs / ZoomMs));
         /// <summary>Remake: the overview camera, back along game -Z until every visible sun (plus a margin for the labels) fits.</summary>
@@ -166,7 +177,7 @@ namespace GoF2Remake.UI
             float tanV = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad), tanH = tanV * Mathf.Max(0.1f, cam.aspect);
             // The header and the footer take about a fifth of the height.
             float d = Mathf.Max(half.y / (tanV * 0.8f), half.x / tanH);
-            return new Vector3(centre.x, centre.y, Mathf.Min(0f, overviewZ - d));
+            return new Vector3(centre.x, centre.y, Mathf.Min(GalaxyCameraGame.z, overviewNearZ - d));
         }
         Vector3 GalaxyViewGame => overviewT > 0f ? Vector3.Lerp(GalaxyCameraGame, OverviewCameraGame(), OverviewEase) : GalaxyCameraGame;
         void UpdateCamera()
@@ -177,7 +188,7 @@ namespace GoF2Remake.UI
             if (zoomDir != 0 || systemView) pos = Vector3.Lerp(GalaxyViewGame, SystemCameraGame(zoomSystem), systemView && zoomDir == 0 ? 1f : ZoomEase);
             else pos = GalaxyViewGame;
             cam.transform.localPosition = U(pos);
-            cam.farClipPlane = Mathf.Max(64000f, overviewZ - pos.z + 12000f) * M;
+            cam.farClipPlane = Mathf.Max(64000f, overviewFarZ - pos.z + 12000f) * M;
         }
         /// <summary>Remake: in or out of the full-map overview (only in the galaxy view).</summary>
         void SetOverview(bool on)
@@ -243,6 +254,7 @@ namespace GoF2Remake.UI
             selectedPlanet = frontPlanet = -1;
             autoRotate = false;
             BuildPlanetItems();
+            BuildMapScene(system);   // remake mods: systems.json "mapScene"
             UpdateSystemTransforms();
         }
         /// <summary>Remake: StarMap::initStarSystem's ring (map_planet_ring 16853, on the planet's matrix) for the stations whose
@@ -290,6 +302,7 @@ namespace GoF2Remake.UI
         }
         void DestroySystem()
         {
+            DestroyMapScene();
             if (systemRoot != null) Destroy(systemRoot);
             systemRoot = null;
             planets.Clear();
@@ -332,6 +345,7 @@ namespace GoF2Remake.UI
                 }
             }
             FaceDiscs();
+            UpdateMapScene();
         }
         /// <summary>Remake mods: the planetTexture discs face the map's camera (like the planet billboards in orbit).</summary>
         void FaceDiscs()
@@ -348,7 +362,15 @@ namespace GoF2Remake.UI
         {
             if (modPlanetRevision != Modding.ModManager.Revision)
             {
-                foreach (var m in modPlanetMaterials.Values) if (m != null) Destroy(m);
+                foreach (var m in modPlanetMaterials.Values)
+                {
+                    if (!ReferenceEquals(m, null) && planetMaterials.TryGetValue(m, out var lit))
+                    {
+                        if (lit != null) Destroy(lit);
+                        planetMaterials.Remove(m);
+                    }
+                    if (m != null) Destroy(m);
+                }
                 modPlanetMaterials.Clear();
                 modPlanetRevision = Modding.ModManager.Revision;
             }
@@ -405,7 +427,6 @@ namespace GoF2Remake.UI
             }
             else if (tex != null && planetSource != null)
             {
-                tex.wrapModeU = TextureWrapMode.Repeat;
                 made = new Material(planetSource) { name = "map planet " + name };
                 if (made.HasProperty("_BaseMap")) { made.SetTexture("_BaseMap", tex); made.SetTextureScale("_BaseMap", Vector2.one); made.SetTextureOffset("_BaseMap", Vector2.zero); }
                 if (made.HasProperty("_BaseColor")) made.SetColor("_BaseColor", Color.white);

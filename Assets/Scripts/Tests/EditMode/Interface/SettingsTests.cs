@@ -273,7 +273,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual("hudMode", hud[0]);
             Assert.Less(hud.IndexOf("hudOpacity"), hud.IndexOf("farShipMarkers"));
             var combat = all.Where(o => o.group == GoF2Remake.UI.OptionGroup.Combat).Select(o => o.id).ToList();
-            Assert.AreEqual("flightStyle", combat[0]);
+            Assert.AreEqual("targetLock", combat[0]);
             Assert.Less(combat.IndexOf("targetLock"), combat.IndexOf("smarterNpcTargeting"), "your own aiming before the NPCs'");
             var progression = all.Where(o => o.group == GoF2Remake.UI.OptionGroup.Progression).Select(o => o.id).ToList();
             CollectionAssert.DoesNotContain(progression, "kaamoMaxLevel");
@@ -549,6 +549,19 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void SmepFighterAiIsAnIndependentSessionOptIn()
+        {
+            AllDefaults();
+            Assert.IsFalse(Settings.SmepFighterAi);
+            Settings.NpcDogfight = SessionRules.DogfightEs2All;
+            Settings.SmepFighterAi = true;
+            Assert.IsTrue(Settings.LocalRules().Has(SessionRules.SmepFighterAi));
+            Assert.AreEqual(SessionRules.DogfightEs2All, SessionRules.DogfightOf(Settings.LocalRules()));
+            Settings.SmepFighterAi = false;
+            Assert.IsFalse(Settings.LocalRules().Has(SessionRules.SmepFighterAi));
+        }
+
+        [Test]
         public void Es2AimingIsAnOptionOfItsOwn()
         {
             AllDefaults();
@@ -768,7 +781,7 @@ namespace GoF2Remake.Tests
         {
             // #163: Android's 100 % is drawn at 94 % (URP's render-scale-1 path left part of the screen black), MSAA as picked.
             Assert.AreEqual(Bootstrap.AndroidFullScale, Bootstrap.AppliedRenderScale(1f, true, false));
-            Assert.GreaterOrEqual(Mathf.Abs(1f - Bootstrap.AppliedRenderScale(1f, true, false)), 0.05f);
+            Assert.LessOrEqual(Bootstrap.AppliedRenderScale(1f, true, false), 0.95f);
             Assert.AreEqual(1, Bootstrap.AppliedMsaa(1, 1f, true, false));
             Assert.AreEqual(1.25f, Bootstrap.AppliedRenderScale(1.25f, true, false));
             // The player's own MSAA, other scales, other platforms: as picked.
@@ -789,7 +802,9 @@ namespace GoF2Remake.Tests
             // build keeps GLES3 to fall back to (the filter fields are ECMAScript regexes, matched as the Editor does).
             var apis = UnityEditor.PlayerSettings.GetGraphicsAPIs(UnityEditor.BuildTarget.Android);
             CollectionAssert.Contains(apis, UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3);
-            var lists = UnityEditor.PlayerSettings.Android.androidVulkanDeviceFilterListAsset;
+            // PlayerSettings' getter reads the active build profile's snapshot (a Linux profile can predate
+            // this Android setting). Check the shipped filter asset independently of the current build target.
+            var lists = UnityEditor.AssetDatabase.LoadAssetAtPath<VulkanDeviceFilterLists>("Assets/Settings/VulkanDeviceFilters.asset");
             Assert.IsNotNull(lists);
             var deny = lists.vulkanDeviceDenyFilters.Single();
             bool Matches(string pattern, string value) => System.Text.RegularExpressions.Regex.IsMatch(value, pattern,
@@ -805,10 +820,11 @@ namespace GoF2Remake.Tests
         [Test]
         public void AndroidUnderATemporalUpscalerDrawsOneHundredPercentFarEnoughBelowItForUrp()
         {
-            Assert.AreEqual(1, Bootstrap.AppliedMsaa(1, 1f, true, true));   // temporal upscalers need MSAA off
+            Assert.AreEqual(1, Bootstrap.AppliedMsaa(4, 1f, true, true));
+            Assert.AreEqual(1, Bootstrap.AppliedMsaa(8, 1f, false, true));   // temporal upscalers need MSAA off
             Assert.AreEqual(Bootstrap.AndroidFullScale, Bootstrap.AppliedRenderScale(1f, true, true));
             // URP's kRenderScaleThreshold: closer than 0.05 to 1 is rendered as 1.
-            Assert.GreaterOrEqual(Mathf.Abs(1f - Bootstrap.AppliedRenderScale(1f, true, true)), 0.05f);
+            Assert.LessOrEqual(Bootstrap.AppliedRenderScale(1f, true, true), 0.95f);
             Assert.AreEqual(0.9f, Bootstrap.AppliedRenderScale(0.9f, true, true));
         }
 
@@ -941,7 +957,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheResetGroupsDontOverlap()
         {
-            var groups = new[] { Settings.SoundKeys, Settings.GraphicsKeys, Settings.ControlsKeys, Settings.GameplayKeys, Settings.CosmeticsKeys, Settings.LanguageKeys };
+            var groups = new[] { Settings.SoundKeys, Settings.GraphicsKeys, Settings.ControlsKeys, Settings.GameplayKeys, Settings.CosmeticsKeys, Settings.ToolsKeys, Settings.AccessibilityKeys, Settings.LanguageKeys };
             var all = groups.SelectMany(g => g).ToList();
             Assert.AreEqual(all.Count, all.Distinct().Count(), "a key in two tabs: " + string.Join(", ", all.GroupBy(k => k).Where(g => g.Count() > 1).Select(g => g.Key)));
             CollectionAssert.DoesNotContain(all, "language", "the text language isn't reset");
@@ -1030,13 +1046,55 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(Settings.BlueprintAutocomplete || Settings.HostileAutopilotFastForward,
                            "the complete policy explicitly disables these options");
             Settings.ApplyScopedExperience(false, 0);
-            Assert.IsFalse(Settings.TurretLeadAim || Settings.RemakeFreeLook || Settings.BlueprintAutocomplete || Settings.HostileAutopilotFastForward,
+            Assert.IsFalse(Settings.TurretLeadAim || Settings.BlueprintAutocomplete || Settings.HostileAutopilotFastForward,
                            "Gameplay Experience Original");
+            Assert.IsTrue(Settings.RemakeFreeLook, "the profile control preference survives the gameplay preset");
             Assert.IsTrue(Settings.RebuiltPlanets && Settings.RemasteredEffects, "the gameplay preset leaves the looks");
             Settings.ApplyScopedExperience(true, 0);
             Assert.IsFalse(Settings.RebuiltPlanets || Settings.RemasteredEffects, "Cosmetic Experience Original: the graphics page's looks too");
             Assert.AreEqual(0, Settings.CurrentScopedExperience(true));
             Assert.AreEqual(0, Settings.CurrentScopedExperience(false));
+        }
+
+
+        [TestCase(Settings.PresetLow)]
+        [TestCase(Settings.PresetMedium)]
+        [TestCase(Settings.PresetHigh)]
+        [TestCase(Settings.PresetUltra)]
+        public void AndroidPresetsUseBakedSkiesWithoutRemovingTheManualChoice(int preset)
+        {
+            Settings.OverrideAndroidDefaults(true);
+            try
+            {
+                Settings.ApplyPreset(preset);
+                Assert.IsFalse(Settings.LiveSkies, "#404: even Medium/High can cost 677 ms per frame on older Adreno drivers");
+                Settings.LiveSkies = true;
+                Assert.IsTrue(Settings.LiveSkies, "the player may still choose the live shader");
+            }
+            finally { Settings.OverrideAndroidDefaults(null); }
+        }
+
+        [Test]
+        public void FirstLiveSkyChangeIsVisibleBeforeGraphicsApply()
+        {
+            Settings.OverrideAndroidDefaults(false);
+            Settings.OverrideIosDefaults(false);
+            try
+            {
+                Settings.Reset(new[] { "liveSkies" });
+                Settings.DetailDistance = 2;
+                Assert.IsTrue(Settings.LiveSkies);
+                Settings.BeginStaging();
+                using (Settings.ViewStaged())
+                {
+                    Settings.LiveSkies = false;
+                    Assert.IsFalse(Settings.LiveSkies, "the first change must show in the row before it has a PlayerPrefs key");
+                    using (Settings.ViewApplied()) Assert.IsTrue(Settings.LiveSkies, "still pending Apply");
+                }
+                Settings.ApplyStaged();
+                Assert.IsFalse(Settings.LiveSkies);
+            }
+            finally { Settings.EndStaging(); Settings.OverrideAndroidDefaults(null); Settings.OverrideIosDefaults(null); }
         }
 
     }

@@ -309,6 +309,7 @@ namespace GoF2Remake.Visuals
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
+            if (Application.isPlaying && holder != null) UnityEngine.Object.Destroy(holder);
             table = null; byName = null; templates.Clear(); explosions.Clear(); holder = null;
             GameContent.Refreshed -= ResetStatics;
             GameContent.Refreshed += ResetStatics;   // (a new copy converted)

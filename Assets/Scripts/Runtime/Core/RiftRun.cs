@@ -148,7 +148,7 @@ namespace GoF2Remake.Flight
         {
             if (Finished || dt <= 0f) return;
             stageS += dt;
-            if (!IsBossStage && stageS > ResolveDelayS) Resolve = Math.Max(0f, Resolve - ResolveDrainPerS * dt);
+            if (!IsBossStage && stageS > ResolveDelayS) Resolve = Math.Max(0f, Resolve - ResolveDrainPerS * Math.Min(dt, stageS - ResolveDelayS));
         }
 
         /// <summary>An enemy of 'k' destroyed: its points, its resolve while any is left. True when the fight stage is won.</summary>

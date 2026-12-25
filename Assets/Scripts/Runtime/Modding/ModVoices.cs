@@ -119,6 +119,7 @@ namespace GoF2Remake.Modding
         {
             if (revision == ModManager.Revision) return;
             revision = ModManager.Revision;
+            loading.Clear();
             ModAudio.Sweep();   // the old revision's clips of changed files go
             clips.Clear();
             missing.Clear();
@@ -155,8 +156,8 @@ namespace GoF2Remake.Modding
                         loading.Add(key);
                         ModAudio.Load(mods[m], file, clip =>
                         {
-                            loading.Remove(key);
                             if (started != revision) return;   // the mods changed meanwhile
+                            loading.Remove(key);
                             if (clip != null) clips[key] = clip; else missing.Add(key);
                         });
                         return;

@@ -89,6 +89,7 @@ namespace GoF2Remake.UI
         {
             if (!updateProgressShown) return;
             updateProgressShown = false;
+            root.Q<Button>("dialogYes").style.display = StyleKeyword.Null;
             CloseDialog();
         }
 
@@ -187,7 +188,12 @@ namespace GoF2Remake.UI
                 while (dialog.ClassListContains("dialog-backdrop--shown")) yield return null;
                 if (!go) yield break;
                 ShowUpdateProgress();
-                yield return FollowUpdate(GamePatcher.OpenAppInstaller());
+                yield return FollowUpdate(GamePatcher.OpenAppInstaller(() =>
+                {
+                    // Windows owns the installation now. Keep the progress dialog until launch completes.
+                    dialogYes = dialogNo = null;
+                    root.Q<Button>("dialogYes").style.display = DisplayStyle.None;
+                }));
                 if (!updateProgressShown) yield break;
                 CloseUpdateProgress();
                 if (GamePatcher.State == GamePatcher.Phase.Failed) ShowUpdateFailed();
@@ -208,7 +214,11 @@ namespace GoF2Remake.UI
                     {
                         ShowDialog(UpdateTitle, X("patchAllowInstalls",
                                 "Android asks once to let this game install its updates. Allow it, come back and press Update available again."),
-                            AndroidUpdateInstaller.OpenInstallSettings);
+                            () =>
+                            {
+                                if (!AndroidUpdateInstaller.OpenInstallSettings())
+                                    ShowNotice(UpdateTitle, X("patchSettingsFailed", "Open Android Settings > Apps > GoF2 > Install unknown apps, then try Update again."));
+                            });
                         InputGlyph.SetText(root.Q<Button>("dialogYes"), X("patchOpenSettings", "Open settings").UiCaps());
                         InputGlyph.SetText(root.Q<Button>("dialogNo"), Localization.Get(425).UiCaps());   // Cancel
                         dialogRelabelled = true;

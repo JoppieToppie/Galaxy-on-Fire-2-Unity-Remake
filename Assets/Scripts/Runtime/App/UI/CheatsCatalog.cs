@@ -92,6 +92,47 @@ namespace GoF2Remake.UI
             };
         }
 
+        // ---- a wormhole that stays (the pause menu, in flight) ----------------------------------------------------------
+
+        static int wormholeTo;
+
+        /// <summary>The wormhole test (Session.WormholeTest, World.SpaceLevel.UpdateWormholeTest; the user, 2026-12-19: "a
+        /// debug scene that just opens a wormhole that never closes, to test the crossing between two places"): where it
+        /// leads (every other system's first station, then the Void), "Open a wormhole that stays" (before the ship, and one
+        /// leading back at the other end after each arrival) and "Close it".</summary>
+        public static List<OptionDef> WormholeTest(Database db, World.SpaceLevel level, Action<string> notify)
+        {
+            int here = level.Layout.alienOrbit ? Session.VoidOrbit : level.Layout.stationIndex;
+            var names = new List<string>();
+            var stations = new List<int>();
+            foreach (var s in db.Systems)
+            {
+                if (s.stations == null || s.stations.Count == 0 || s.stations[0] == here || s.index == level.Layout.systemIndex) continue;
+                names.Add(s.name);
+                stations.Add(s.stations[0]);
+            }
+            if (!level.Layout.alienOrbit) { names.Add(X("debugWormholeVoid", "The Void")); stations.Add(Session.VoidOrbit); }
+            int Picked() => Math.Clamp(wormholeTo, 0, Math.Max(0, names.Count - 1));
+            return new List<OptionDef>
+            {
+                Choice("debugWormholeTo", () => X("debugWormholeTo", "Leads to"), false, () => names.ToArray(), Picked, i => wormholeTo = i),
+                Button("debugWormholeOpen", () => X("debugWormholeOpen", "Open a wormhole that stays"), () =>
+                {
+                    if (NetSession.Active) { notify?.Invoke(X("debugWormholeSession", "Not in a multiplayer session: use /wormhole there.")); return; }
+                    if (names.Count == 0) return;
+                    Session.StartWormholeTest(here, stations[Picked()]);
+                    string km = (World.SpaceLevel.WormholeTestAheadUnits * World.OrbitLayout.MetersPerUnit / 1000f).ToString("0.#");
+                    notify?.Invoke(string.Format(X("debugWormholeOpened",
+                        "A wormhole to {0} opens {1} km ahead and stays open. Another one leading back opens at the other end."), names[Picked()], km));
+                }),
+                Button("debugWormholeClose", () => X("debugWormholeClose", "Close it"), () =>
+                {
+                    Session.EndWormholeTest();
+                    notify?.Invoke(X("debugWormholeClosed", "The test wormhole is closed."));
+                }),
+            };
+        }
+
         /// <summary>"Level N" (321, as in the Status window); the top and bottom say so.</summary>
         static string Level(int rank) => $"{Localization.Get(321)} {rank}"
             + (rank >= Session.MaxRank ? $" ({X("cheatLevelMax", "the highest")})" : rank <= 0 ? $" ({X("cheatLevelMin", "the lowest")})" : "");
@@ -233,6 +274,7 @@ namespace GoF2Remake.UI
                     for (int i = 0; i < items.Count; i++)
                     {
                         int index = i;
+                        string cellKey = key(items[i]);
                         var cell = new UIE.VisualElement();
                         cell.AddToClassList("debug-item-cell");
                         var image = new UIE.VisualElement { pickingMode = UIE.PickingMode.Ignore };
@@ -255,6 +297,8 @@ namespace GoF2Remake.UI
                         cell.RegisterCallback<UIE.PointerUpEvent>(e =>
                         {
                             if ((((UnityEngine.Vector2)e.position) - down).sqrMagnitude > 12f * 12f) return;
+                            var latest = current();
+                            if (index >= latest.Count || key(latest[index]) != cellKey) return;
                             setPick(index);
                             if (box.parent != null) UIE.UQueryExtensions.Q<ChoiceRow>(box.parent)?.SetWithoutNotify(Names(), index);
                         });
@@ -538,7 +582,7 @@ namespace GoF2Remake.UI
                 Choice("debugRandomEvent", () => X("debugRandomEventPick", "Random event"), false,
                     () => Array.ConvertAll(RandomEvents.All, k => RandomEvents.Title(k)), () => randomEventPick, i => randomEventPick = i),
                 Button("debugSpawnRandomEvent", () => X("debugSpawnRandomEvent", "Spawn random event"), () =>
-                    notify?.Invoke(World.DebugSpawner.SpawnRandomEvent(level, randomEventPick + 1))),
+                    notify?.Invoke(World.DebugSpawner.SpawnRandomEvent(level, RandomEvents.DebugId(randomEventPick)))),
                 // Remake mods: the mods' own NPC ship types (npcships.json), whatever their spawn rules.
                 Choice("debugNpcType", () => X("debugNpcType", "Mod NPC ship"), false,
                     () =>

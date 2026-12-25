@@ -111,8 +111,8 @@ namespace GoF2Remake.World
         public const float HangarPbrIndirectDim = 0.7f;
 
         /// <summary>StarSystem::initLight: LightSetRimColor(3 x DAT_00258d34[sysTex]): the sun colour table but for systems 11
-        /// and 15 (GoF2/Hull's rim light).</summary>
-        static Color RimColor(OrbitLayout layout)
+        /// and 15 (GoF2/Hull's rim light). Public for WormholeLights (the light going over from one region's to the next's).</summary>
+        public static Color RimColor(OrbitLayout layout)
         {
             var c = layout.systemTexture == 11 ? new Color(0.20f, 0.11f, 0.04f)
                   : layout.systemTexture == 15 ? new Color(0.50f, 0.26f, 0.12f)

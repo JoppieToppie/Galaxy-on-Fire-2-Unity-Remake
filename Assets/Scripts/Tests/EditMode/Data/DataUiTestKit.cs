@@ -20,12 +20,38 @@ using GoF2Remake.UI;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace GoF2Remake.Tests
 {
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class DataUiTestKit
     {
+        // Showing a native EditorWindow in batch mode can terminate the Editor under Xvfb.
+        // Use the same editor panel without creating a presentation surface.
+        internal sealed class TestPanel : IDisposable
+        {
+            readonly ScriptableObject owner = ScriptableObject.CreateInstance<PanelSettings>();
+            readonly IPanel panel;
+            public VisualElement Root => panel.visualTree;
+
+            public TestPanel()
+            {
+                var type = typeof(IPanel).Assembly.GetType("UnityEngine.UIElements.Panel", true);
+                panel = (IPanel)type.GetMethod("CreateEditorPanel", AnyStatic).Invoke(null, new object[] { owner });
+                Root.style.width = 640;
+                Root.style.height = 480;
+            }
+
+            public void Layout() => panel.GetType().GetMethod("ValidateLayout").Invoke(panel, null);
+
+            public void Dispose()
+            {
+                ((IDisposable)panel).Dispose();
+                UnityEngine.Object.DestroyImmediate(owner);
+            }
+        }
+
         public const BindingFlags AnyStatic = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
 
         /// <summary>A static method by name (private ones too), invoked; an exception inside comes out unwrapped.</summary>
@@ -116,7 +142,8 @@ namespace GoF2Remake.Tests
 
             public void Dispose()
             {
-                if (wasLoaded && previous != Localization.Language) Use(previous);
+                if (!wasLoaded) CallStatic(typeof(Localization), "Forget");
+                else if (previous != Localization.Language) Use(previous);
             }
         }
 
@@ -128,7 +155,7 @@ namespace GoF2Remake.Tests
         /// <summary>Every Settings key stored as a float (the five reset groups but the voice language, plus the tilt
         /// calibration, which no group resets).</summary>
         public static IEnumerable<string> SettingFloatKeys =>
-            Settings.SoundKeys.Concat(Settings.GraphicsKeys).Concat(Settings.ControlsKeys).Concat(Settings.GameplayKeys).Concat(Settings.CosmeticsKeys).Concat(Settings.AccessibilityKeys)
+            Settings.SoundKeys.Concat(Settings.GraphicsKeys).Concat(Settings.ControlsKeys).Concat(Settings.GameplayKeys).Concat(Settings.ToolsKeys).Concat(Settings.CosmeticsKeys).Concat(Settings.AccessibilityKeys)
                 .Concat(new[] { "tiltCalX", "tiltCalZ", "tiltCalibrated" }).Distinct();
 
         /// <summary>The keys in those groups Settings keeps as text (restored as floats they lost their value).</summary>
@@ -347,7 +374,7 @@ namespace GoF2Remake.Tests
                         case 'r': sb.Append('\r'); break;
                         case 't': sb.Append('\t'); break;
                         case 'u':
-                            if (i + 4 > s.Length || !int.TryParse(s.Substring(i, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int u))
+                            if (i + 4 > s.Length || !int.TryParse(s.Substring(i, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int u))
                                 throw Error("bad \\u escape");
                             sb.Append((char)u);
                             i += 4;

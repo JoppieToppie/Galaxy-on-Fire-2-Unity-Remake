@@ -27,6 +27,9 @@ namespace Unity.Netcode
         public DynamicBuffer<GhostComponentSerializer.State> GhostComponentCollection;
         public DynamicBuffer<GhostCollectionPrefabSerializer> GhostTypeCollection;
         public DynamicBuffer<GhostCollectionComponentIndex> GhostComponentIndex;
+        public DynamicBuffer<GhostCollectionPrefab> GhostCollection;
+        public UnsafeParallelHashMap<GhostType, int> AckedGhostTypeMap;
+        public bool requireGhostTypeAck;
         public ComponentTypeHandle<PreSpawnedGhostIndex> PrespawnIndexType;
         public EntityStorageInfoLookup childEntityLookup;
         public BufferTypeHandle<LinkedEntityGroup> linkedEntityGroupType;
@@ -1621,6 +1624,8 @@ namespace Unity.Netcode
                     return false;
                 // Prefab for this ghost type has not been acked yet
                 if (chunkState.ghostType >= snapshotAck.NumLoadedPrefabs)
+                    return false;
+                if (requireGhostTypeAck && !AckedGhostTypeMap.ContainsKey(GhostCollection[chunkState.ghostType].GhostType))
                     return false;
             }
             return true;

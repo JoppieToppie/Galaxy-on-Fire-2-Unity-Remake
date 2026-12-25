@@ -31,6 +31,7 @@ namespace GoF2Remake.Tests
         /// <summary>The original tables' sizes (Resources/GoF2Data: items.json 233, ships.json 64, systems.json 34, stations.json 135).</summary>
         protected const int OriginalItems = 233, OriginalShips = 64, OriginalSystems = 34, OriginalStations = 135;
 
+        System.Random savedAgentRng;
         bool hadEnabled;
         string savedEnabled;
         Campaign campaign;
@@ -42,7 +43,9 @@ namespace GoF2Remake.Tests
         [SetUp]
         public void EnterModSandbox()
         {
+            savedAgentRng = AgentGenerator.Rng;
             Assume.That(ModManager.BuilderProject, Is.Null, "the Mod Builder has a project open");
+            AgentGenerator.Rng = new System.Random(12345);
             hadEnabled = PlayerPrefs.HasKey(EnabledKey);
             savedEnabled = PlayerPrefs.GetString(EnabledKey, "");
             PlayerPrefs.SetString(EnabledKey, "");
@@ -59,6 +62,7 @@ namespace GoF2Remake.Tests
         [TearDown]
         public void LeaveModSandbox()
         {
+            AgentGenerator.Rng = savedAgentRng;
             foreach (var s in opened) s.Dispose();
             opened.Clear();
             ResetModState();
@@ -69,6 +73,18 @@ namespace GoF2Remake.Tests
             Session.Difficulty = difficulty;
             Session.Economy = economy;
             GraphQuestState.RestorePending = restorePending;
+        }
+
+        // Read an element made by the single test script without referencing MoonSharp from the test assembly.
+        protected static UnityEngine.UIElements.VisualElement ScriptElement(string name)
+        {
+            var vms = (System.Collections.IList)typeof(ModScripts).GetField("vms", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            Assert.AreEqual(1, vms.Count);
+            var script = vms[0].GetType().GetField("script", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(vms[0]);
+            var globals = script.GetType().GetProperty("Globals").GetValue(script);
+            var value = globals.GetType().GetMethod("Get", new[] { typeof(string) }).Invoke(globals, new object[] { name });
+            var data = value.GetType().GetProperty("UserData").GetValue(value);
+            return (UnityEngine.UIElements.VisualElement)data.GetType().GetProperty("Object").GetValue(data);
         }
 
         static void ResetModState()

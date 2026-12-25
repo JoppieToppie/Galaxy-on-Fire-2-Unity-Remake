@@ -6,6 +6,7 @@
     <ui:Style src="../Dialogue/Dialogue.uss" />
     <ui:Style src="Lounge.uss" />
     <ui:Style src="Status.uss" />
+    <ui:Style src="../../Resources/GoF2Net/PlayerStationWindow.uss" />
     <ui:Style src="Crew.uss" />
     <ui:Style src="Facility.uss" />
     <ui:VisualElement name="stationRoot" class="station-root" picking-mode="Ignore">
@@ -134,7 +135,7 @@
                 <ui:VisualElement name="wantedBody" class="missions-body wanted-body" picking-mode="Ignore">
                     <ui:VisualElement class="missions-section wanted-list-section" picking-mode="Ignore">
                         <ui:Label name="wantedListHeading" class="missions-heading gof-semibold" picking-mode="Ignore" />
-                        <ui:ScrollView name="wantedList" class="chat-scroll missions-scroll" />
+                        <ui:ScrollView name="wantedList" class="missions-scroll wanted-list-scroll" />
                     </ui:VisualElement>
                     <ui:VisualElement class="missions-section missions-section--right" picking-mode="Ignore">
                         <ui:Label name="wantedDetailsHeading" class="missions-heading gof-semibold" picking-mode="Ignore" />
@@ -146,7 +147,7 @@
                                 <ui:Label name="wantedBounty" class="chat-sub" picking-mode="Ignore" />
                             </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:ScrollView name="wantedScroll" class="chat-scroll missions-scroll missions-scroll--fit">
+                        <ui:ScrollView name="wantedScroll" class="missions-scroll missions-scroll--fit">
                             <ui:Label name="wantedText" class="chat-text" picking-mode="Ignore" />
                         </ui:ScrollView>
                         <ui:VisualElement class="missions-footer missions-footer--under" picking-mode="Ignore">
@@ -157,7 +158,7 @@
                 <ui:VisualElement name="missionsBody" class="missions-body" picking-mode="Ignore">
                     <ui:VisualElement class="missions-section" picking-mode="Ignore">
                         <ui:Label name="storyHeading" class="missions-heading gof-semibold" picking-mode="Ignore" />
-                        <ui:ScrollView name="storyScroll" class="chat-scroll missions-scroll">
+                        <ui:ScrollView name="storyScroll" class="missions-scroll">
                             <ui:Label name="storyText" class="chat-text" picking-mode="Ignore" />
                         </ui:ScrollView>
                         <ui:VisualElement class="missions-footer" picking-mode="Ignore">
@@ -173,7 +174,7 @@
                                 <ui:Label name="freelanceWhere" class="chat-sub" picking-mode="Ignore" />
                             </ui:VisualElement>
                         </ui:VisualElement>
-                        <ui:ScrollView name="freelanceScroll" class="chat-scroll missions-scroll">
+                        <ui:ScrollView name="freelanceScroll" class="missions-scroll">
                             <ui:Label name="freelanceText" class="chat-text" picking-mode="Ignore" />
                         </ui:ScrollView>
                         <ui:VisualElement class="missions-footer" picking-mode="Ignore">

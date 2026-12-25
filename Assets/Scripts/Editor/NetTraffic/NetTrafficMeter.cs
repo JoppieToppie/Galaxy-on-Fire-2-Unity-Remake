@@ -28,7 +28,7 @@ namespace GoF2Remake.EditorTools
         static readonly Dictionary<string, Row> rows = new Dictionary<string, Row>();
         static Hooks hooks;
         static NetworkManager hooked;
-        static float startedAt;
+        static float startedAt, stoppedAt = -1f;
         static long batchesOut, batchBytesOut, batchesIn, batchBytesIn;
         static readonly HashSet<ulong> peers = new HashSet<ulong>();
 
@@ -41,6 +41,7 @@ namespace GoF2Remake.EditorTools
             rows.Clear();
             peers.Clear();
             batchesOut = batchBytesOut = batchesIn = batchBytesIn = 0;
+            stoppedAt = -1f;
             startedAt = Time.realtimeSinceStartup;
             hooks = new Hooks();
             manager.MessageManager.Hook(hooks);
@@ -50,12 +51,13 @@ namespace GoF2Remake.EditorTools
 
         public static void Stop()
         {
+            if (hooks != null) stoppedAt = Time.realtimeSinceStartup;
             if (hooked != null && hooks != null && hooked.MessageManager != null) hooked.MessageManager.Unhook(hooks);
             hooked = null;
             hooks = null;
         }
 
-        public static float Seconds => hooks != null ? Time.realtimeSinceStartup - startedAt : 0f;
+        public static float Seconds => hooks != null ? Time.realtimeSinceStartup - startedAt : stoppedAt >= 0 ? stoppedAt - startedAt : 0f;
 
         /// <summary>The table since Start: per message kind and direction, the count, rate and bytes; logged too.</summary>
         public static string Report(int top = 60, string appendTo = null)
@@ -163,8 +165,6 @@ namespace GoF2Remake.EditorTools
 
         sealed class Hooks : INetworkHooks
         {
-            int pendingSize = -1;
-
             public void OnBeforeSendMessage<T>(ulong clientId, ref T message, NetworkDelivery delivery) where T : INetworkMessage { }
 
             public void OnAfterSendMessage<T>(ulong clientId, ref T message, NetworkDelivery delivery, int messageSizeBytes) where T : INetworkMessage
@@ -173,7 +173,7 @@ namespace GoF2Remake.EditorTools
                 Count(true, Label(ref message), messageSizeBytes);
             }
 
-            public void OnBeforeReceiveMessage(ulong senderId, Type messageType, int messageSizeBytes) => pendingSize = messageSizeBytes;
+            public void OnBeforeReceiveMessage(ulong senderId, Type messageType, int messageSizeBytes) { }
             public void OnAfterReceiveMessage(ulong senderId, Type messageType, int messageSizeBytes) { }
 
             public void OnBeforeSendBatch(ulong clientId, int messageCount, int batchSizeInBytes, NetworkDelivery delivery) { }
@@ -197,8 +197,7 @@ namespace GoF2Remake.EditorTools
             public void OnBeforeHandleMessage<T>(ref T message, ref NetworkContext context) where T : INetworkMessage
             {
                 peers.Add(context.SenderId);
-                Count(false, Label(ref message), pendingSize >= 0 ? pendingSize : (int)context.MessageSize);
-                pendingSize = -1;
+                Count(false, Label(ref message), (int)context.MessageSize + context.SerializedHeaderSize);
             }
 
             public void OnAfterHandleMessage<T>(ref T message, ref NetworkContext context) where T : INetworkMessage { }

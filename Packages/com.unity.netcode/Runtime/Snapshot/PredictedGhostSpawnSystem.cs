@@ -136,10 +136,8 @@ namespace Unity.Netcode
                     //This was already the case. No behaviour has changed.
                     return;
                 }
-                //This condition can be true in case the prefab associated with the ghost is loaded but there are missing prefabs
-                //before this in the server list. The GhostCollectionPrefabSerializer collection is populated "in-order".
-                //So this condition it still hold.
-                if(ghostTypeIndex >= GhostTypeCollection.Length)
+                // The prefab could be known but not processed yet
+                if (ghostTypeIndex >= GhostTypeCollection.Length || !GhostTypeCollection[ghostTypeIndex].IsProcessed)
                     return;
                 var spawnList = spawnListFromEntity[spawnListEntity];
                 var typeData = GhostTypeCollection[ghostTypeIndex];

@@ -21,6 +21,7 @@ using GoF2Remake.Modding;
 using GoF2Remake.Patching;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace GoF2Remake.Tests
 {
@@ -130,8 +131,17 @@ namespace GoF2Remake.Tests
                   print(root.childCount, made.text, made.parent == root)
                   print(pcall(game.style, made, { position = 'sideways' }))
                   print(pcall(game.style, made, { nothing = 1 }))
-                  game.style(made, { top = nil, display = 'flex' })");
+                  game.on('lateUpdate', function() game.style(made, { top = 'Null', display = 'flex' }) end)");
             Assert.AreEqual("", Errors());
+            var style = ScriptElement("made").style;
+            Assert.AreEqual(Position.Absolute, style.position.value);
+            Assert.AreEqual(0.5f, style.opacity.value);
+            Assert.AreEqual(DisplayStyle.None, style.display.value);
+            Assert.AreEqual(40f, style.top.value.value);
+            ModScripts.LateTick(0.5f);
+            Assert.AreEqual("", Errors());
+            Assert.AreEqual(DisplayStyle.Flex, style.display.value);
+            Assert.AreEqual(StyleKeyword.Null, style.top.keyword);
             var lines = ModScripts.Lines.Select(l => l.text).ToList();
             Assert.AreEqual("1\tAUTO TURRET: ON\ttrue", lines[0], "a Label (it hides VisualElement.experimental) can be made");
             StringAssert.Contains("position is one of Relative, Absolute", lines[1]);
@@ -145,9 +155,15 @@ namespace GoF2Remake.Tests
                   print(db.Stations:Find(function(s) return s.index == 70 end).index)
                   local stock = Shop.GenerateItems(db, 70)
                   stock:RemoveAll(function(s) return s.item ~= stock[0].item end)
-                  print(stock.Count)");
+                  print(stock.Count)
+                  stock:Clear()
+                  stock:Add(ItemStack.__new(2, 1))
+                  stock:Add(ItemStack.__new(1, 1))
+                  stock:Add(ItemStack.__new(3, 1))
+                  stock:Sort(function(a, b) return b.item - a.item end)
+                  print(stock[0].item, stock[1].item, stock[2].item)");
             Assert.AreEqual("", Errors());
-            Assert.AreEqual("70|1", Out());
+            Assert.AreEqual("70|1|3\t2\t1", Out());
         }
     }
 }

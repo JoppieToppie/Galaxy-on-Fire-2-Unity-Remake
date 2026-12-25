@@ -87,7 +87,10 @@ namespace GoF2Remake.UI
         public static string TestApkPath;
 
         static CancellationTokenSource cancel;
-        static bool applyOnQuit;
+        static bool applyOnQuit, applyStarted;
+#if UNITY_EDITOR
+        internal static Action<bool> TestApply;
+#endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -101,7 +104,11 @@ namespace GoF2Remake.UI
             BytesPerSecond = 0f;
             SecondsLeft = -1f;
             cancel = null;
-            applyOnQuit = false;
+            Application.quitting -= OnQuitting;
+            applyOnQuit = applyStarted = false;
+#if UNITY_EDITOR
+            TestApply = null;
+#endif
             TestInstallDir = TestManifestUrl = TestApkPath = null;
         }
 
@@ -281,7 +288,12 @@ namespace GoF2Remake.UI
                 using (var request = UnityWebRequest.Get(url))
                 {
                     request.timeout = TimeoutSeconds;
-                    yield return request.SendWebRequest();
+                    var op = request.SendWebRequest();
+                    while (!op.isDone)
+                    {
+                        if (Cancelled(Phase.Idle)) { request.Abort(); yield break; }
+                        yield return null;
+                    }
                     if (Cancelled(Phase.Idle)) yield break;
                     if (request.result == UnityWebRequest.Result.Success)
                     {
@@ -307,6 +319,11 @@ namespace GoF2Remake.UI
             if (problem != null) { Fail("manifest: " + problem); yield break; }
 
             State = Phase.Scanning;
+            if (UpdateCheck.RepairTarget != null && manifest.version != UpdateCheck.RepairTarget)
+            {
+                Fail("The release changed since the failed update. Expected build " + UpdateCheck.RepairTarget + ".");
+                yield break;
+            }
             var install = NewInstall(manifest);
             var token = cancel.Token;
             var scan = Task.Run(() => install.Scan(token));
@@ -318,13 +335,21 @@ namespace GoF2Remake.UI
             if (Cancelled(Phase.Idle)) yield break;
             if (scan.IsFaulted) { Fail("scan: " + scan.Exception?.GetBaseException().Message); yield break; }
             Install = install;
-            long free = FreeSpace(install.UpdateDir);
-            long needed = install.ChangedBytes + install.DownloadBytes + 64L * 1024 * 1024;
-            if (free >= 0 && free < needed) { NoSpace = true; Fail(needed.ToString()); yield break; }
+            if (!install.UpToDate)
+            {
+                long free = FreeSpace(install.UpdateDir);
+                long needed = install.ChangedBytes + install.DownloadBytes + 64L * 1024 * 1024;
+                if (free >= 0 && free < needed) { NoSpace = true; Fail(needed.ToString()); yield break; }
+            }
             State = Phase.Ready;
             Debug.Log($"GamePatcher: {manifest.version}: {install.Changed.Count} files change, {install.Needed.Count} chunks in " +
                       $"{install.Ranges.Count} downloads / {install.DownloadBytes / 1048576.0:0.0} MB, {install.Removing.Count} removed");
         }
+
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern bool GetDiskFreeSpaceEx(string directory, out long available, out long total, out long free);
+#endif
 
         static long FreeSpace(string dir)
         {
@@ -333,6 +358,18 @@ namespace GoF2Remake.UI
             try
             {
                 string full = Path.GetFullPath(dir);
+                // Ask the OS about the actual update directory. A mapped drive or an Android emulated volume
+                // can report the containing system partition through DriveInfo instead.
+                string existing = full;
+                while (!string.IsNullOrEmpty(existing) && !Directory.Exists(existing)) existing = Path.GetDirectoryName(existing);
+                if (string.IsNullOrEmpty(existing)) return -1;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                using var folder = new AndroidJavaObject("java.io.File", existing);
+                long available = folder.Call<long>("getUsableSpace");
+                return available > 0 ? available : -1;
+#elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+                return GetDiskFreeSpaceEx(existing, out long available, out _, out _) ? available : -1;
+#else
                 DriveInfo best = null;
                 foreach (var d in DriveInfo.GetDrives())
                 {
@@ -341,6 +378,7 @@ namespace GoF2Remake.UI
                     try { if (d.IsReady) best = d; } catch (Exception) { }
                 }
                 return best != null ? best.AvailableFreeSpace : -1;
+#endif
             }
             catch (Exception) { return -1; }
         }
@@ -489,6 +527,7 @@ namespace GoF2Remake.UI
         public static bool StartApply(bool restart)
         {
             if (State != Phase.Staged || Install == null) return false;
+            if (applyStarted) return true;
             if (KindHere == Kind.Apk)
             {
                 string error = AndroidUpdateInstaller.Install(Install.StagedPath(PatchManifest.ApkName));
@@ -498,6 +537,14 @@ namespace GoF2Remake.UI
             }
             try
             {
+#if UNITY_EDITOR
+                if (TestApply != null)
+                {
+                    TestApply(restart);
+                    applyStarted = true;
+                    return true;
+                }
+#endif
                 int pid = System.Diagnostics.Process.GetCurrentProcess().Id;
                 string script = Install.WriteApplyScript(Windows, pid, ExeName, Mac);
                 string arg = restart ? "restart" : "stay";
@@ -511,7 +558,9 @@ namespace GoF2Remake.UI
                 info.UseShellExecute = false;
                 info.CreateNoWindow = true;
                 info.WorkingDirectory = Install.UpdateDir;
-                System.Diagnostics.Process.Start(info);
+                using var worker = System.Diagnostics.Process.Start(info);
+                if (worker == null) { Fail("apply: worker did not start"); return false; }
+                applyStarted = true;
                 Debug.Log($"GamePatcher: applying {Install.Manifest.version} after quitting ({arg})");
                 return true;
             }
@@ -525,17 +574,19 @@ namespace GoF2Remake.UI
         /// <summary>The staged update is applied when the game quits (Later; Windows / Linux / macOS).</summary>
         public static void ApplyOnQuit()
         {
-            if (applyOnQuit || State != Phase.Staged || KindHere != Kind.Files) return;
+            if (applyStarted || applyOnQuit || State != Phase.Staged || KindHere != Kind.Files) return;
             applyOnQuit = true;
-            Application.quitting += () =>
-            {
-                if (State == Phase.Staged) StartApply(false);
-            };
+            Application.quitting += OnQuitting;
+        }
+
+        internal static void OnQuitting()
+        {
+            if (applyOnQuit && !applyStarted && State == Phase.Staged) StartApply(false);
         }
 
         /// <summary>UWP: fetches the release's App Installer file and opens it; Windows' App Installer then asks the player
         /// and downloads the package's changed blocks. Ends Idle (opened) or Failed.</summary>
-        public static IEnumerator OpenAppInstaller()
+        public static IEnumerator OpenAppInstaller(Action handingOff = null)
         {
             if (Working) yield break;
             cancel = new CancellationTokenSource();
@@ -545,12 +596,18 @@ namespace GoF2Remake.UI
             using (var request = UnityWebRequest.Get(AppInstallerUrl))
             {
                 request.timeout = TimeoutSeconds;
-                yield return request.SendWebRequest();
+                var op = request.SendWebRequest();
+                while (!op.isDone)
+                {
+                    if (Cancelled(Phase.Idle)) { request.Abort(); yield break; }
+                    yield return null;
+                }
                 if (Cancelled(Phase.Idle)) yield break;
                 if (request.result != UnityWebRequest.Result.Success) { Fail($"appinstaller: {request.responseCode} {request.error}"); yield break; }
                 try { File.WriteAllBytes(path, request.downloadHandler.data); }
                 catch (Exception e) { Fail("appinstaller: " + e.Message); yield break; }
             }
+            handingOff?.Invoke();
             var launch = UwpAppInstaller.Open(path, AppInstallerUrl);
             while (!launch.IsCompleted) yield return null;
             if (launch.IsFaulted || !launch.Result)

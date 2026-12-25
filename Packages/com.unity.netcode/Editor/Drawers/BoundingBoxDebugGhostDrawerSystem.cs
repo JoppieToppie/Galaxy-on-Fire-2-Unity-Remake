@@ -364,7 +364,7 @@ namespace Unity.Netcode.Samples.Common
         }
 
         [BurstCompile]
-        static void CreateLineGeometryWithGhosts(in AABB aabb, in LocalToWorld ghostL2Wtransform, in GhostInstance ghostInstance, in NativeParallelHashMap<SpawnedGhost, Entity>.ReadOnly serverSpawnedGhostEntityMap,
+        internal static void CreateLineGeometryWithGhosts(in AABB aabb, in LocalToWorld ghostL2Wtransform, in GhostInstance ghostInstance, in NativeParallelHashMap<SpawnedGhost, Entity>.ReadOnly serverSpawnedGhostEntityMap,
             in ComponentLookup<LocalToWorld> serverLocalToWorldMap, ref NativeList<DrawerHelpers.Vertex> clientVertices, ref NativeList<int> clientIndices, ref NativeList<DrawerHelpers.Vertex> serverVertices, ref NativeList<int> serverIndices)
         {
             // Client AABB:

@@ -30,20 +30,32 @@ namespace GoF2Remake.UI
         void LoadSave(SaveData preview, Func<bool> load)
         {
             // A save made with mods that aren't on now: say what happens to their items first (Modding.ModSaves).
+            string warning = Modding.ModSaves.StationWarning(preview);
             var missing = Modding.ModSaves.MissingMods(preview);
-            if (missing.Count > 0)
+            if (missing.Count > 0 || warning.Length > 0)
             {
-                ShowDialog(Localization.Extra("modsMissingTitle", "Mods missing"), string.Format(Localization.Extra("modsMissingText",
+                ShowDialog(missing.Count == 0 ? Localization.Extra("stationMissingTitle", "Station unavailable") : Localization.Extra("modsMissingTitle", "Mods missing"), warning + (missing.Count == 0 ? "" :
+                    (warning.Length == 0 ? "" : "\n\n") + string.Format(Localization.Extra("modsMissingText",
                     "This game was saved with mods that aren't on: {0}.\nTheir items will be removed and refunded. Turn the mods on in Mods to keep them.\n\nLoad anyway?"),
-                    string.Join(", ", missing)), () => { if (load()) StartCoroutine(Leave("Station")); });
+                    string.Join(", ", missing))), () => { if (load()) StartCoroutine(Leave("Station")); });
                 return;
             }
             if (!load()) return;
             StartCoroutine(Leave("Station"));
         }
 
+        IVisualElementScheduledItem pendingSlot;
+
+        void CancelSlotPick()
+        {
+            pendingSlot?.Pause();
+            pendingSlot = null;
+            slotChosen = false;
+        }
+
         void BuildSlots()
         {
+            CancelSlotPick();
             var list = root.Q<ScrollView>("slotList");
             list.Clear();
             var db = Database.Load();
@@ -62,7 +74,15 @@ namespace GoF2Remake.UI
                     slotChosen = true;
                     row.AddToClassList("slot-row--chosen");
                     row.schedule.Execute(() => row.RemoveFromClassList("slot-row--chosen")).ExecuteLater(SlotFlashMs);
-                    row.schedule.Execute(() => { slotChosen = false; if (coopSlotPick) PickCoopSlot(slot); else LoadSlot(slot); }).ExecuteLater(SlotFlashMs * 2);
+                    bool coop = coopSlotPick;
+                    pendingSlot = row.schedule.Execute(() =>
+                    {
+                        pendingSlot = null;
+                        slotChosen = false;
+                        if (openPanel != panels["loadPanel"] || coop != coopSlotPick) return;
+                        if (coop) PickCoopSlot(slot); else LoadSlot(slot);
+                    });
+                    pendingSlot.ExecuteLater(SlotFlashMs * 2);
                 };
                 row.RegisterCallback<PointerUpEvent>(ev =>
                 {
@@ -99,7 +119,13 @@ namespace GoF2Remake.UI
                     slotChosen = true;
                     row.AddToClassList("slot-row--chosen");
                     row.schedule.Execute(() => row.RemoveFromClassList("slot-row--chosen")).ExecuteLater(SlotFlashMs);
-                    row.schedule.Execute(() => { slotChosen = false; LoadSave(save, () => SaveGame.LoadFile(path)); }).ExecuteLater(SlotFlashMs * 2);
+                    pendingSlot = row.schedule.Execute(() =>
+                    {
+                        pendingSlot = null;
+                        slotChosen = false;
+                        if (openPanel == panels["loadPanel"] && !coopSlotPick) LoadSave(save, () => SaveGame.LoadFile(path));
+                    });
+                    pendingSlot.ExecuteLater(SlotFlashMs * 2);
                 };
                 HookFocusSound(row);
                 list.Add(row);
@@ -161,16 +187,17 @@ namespace GoF2Remake.UI
                 row.RegisterCallback<FocusInEvent>(_ => list.ScrollTo(row));
                 list.Add(row);
             }
-            void Choice(string title, string[] values, int index, Action<int> change)
+            ChoiceRow Choice(string title, string[] values, int index, Action<int> change)
             {
                 var row = new ChoiceRow(false) { LabelText = title };
                 row.SetWithoutNotify(values, index);
                 row.Changed += change;
                 Add(row);
+                return row;
             }
-            void Toggle(string title, RuleSet rule)
+            ChoiceRow Toggle(string title, RuleSet rule)
             {
-                Choice(title, new[] { off, on }, campaignEdit.Rules.HasAny(rule) ? 1 : 0, i => campaignEdit.Rules = campaignEdit.Rules.With(rule, i == 1));
+                return Choice(title, new[] { off, on }, campaignEdit.Rules.HasAny(rule) ? 1 : 0, i => campaignEdit.Rules = campaignEdit.Rules.With(rule, i == 1));
             }
             float[] difficulties = { Session.DifficultyEasy, Session.DifficultyNormal, Session.DifficultyHard, Session.DifficultyExtreme };
             Choice(X("difficulty", "Difficulty"), Array.ConvertAll(difficulties, Session.DifficultyName),
@@ -189,7 +216,30 @@ namespace GoF2Remake.UI
             });
             Toggle(X("blueprintAutocomplete", "Blueprint autocomplete"), SavedGameRules.BlueprintAutocomplete);
             Toggle(X("cloakBay", "Cloak bay"), SavedGameRules.CloakBay);
-            Toggle(X("randomEvents", "Random events"), SavedGameRules.RandomEvents);
+            var randomEvents = Toggle(X("randomEvents", "Random events"), SavedGameRules.RandomEvents);
+            ChoiceRow RandomToggle(string title, RuleSet optOut) => Choice(title, new[] { off, on }, SavedGameRules.RandomEventPart(campaignEdit.Rules, optOut) ? 1 : 0,
+                i => campaignEdit.Rules = SavedGameRules.WithRandomEventPart(campaignEdit.Rules, optOut, i == 1));
+            var pirateOutposts = RandomToggle(X("pirateOutposts", "Pirate outposts and bosses"), SavedGameRules.NoPirateOutposts);
+            var pirateActivityBoard = RandomToggle(X("pirateActivityBoard", "Pirate activity board"), SavedGameRules.NoPirateActivityBoard);
+            var largeEvents = RandomToggle(X("largeEvents", "Large random events"), SavedGameRules.NoLargeEvents);
+            pirateOutposts.AddToClassList("random-event-subrule");
+            pirateActivityBoard.AddToClassList("random-event-subrule");
+            largeEvents.AddToClassList("random-event-subrule");
+            pirateOutposts.tooltip = X("pirateOutpostsHelp", "Pirate outposts and named pirate bosses can appear in dangerous or risky orbits.");
+            pirateActivityBoard.tooltip = X("pirateActivityBoardHelp", "The Missions window reports pirate sightings and bounties.");
+            largeEvents.tooltip = X("largeEventsHelp", "Rare large events appear beyond stations: fleet battles, raids, convoys and Void rifts.");
+            void RefreshRandomEventParts()
+            {
+                bool master = campaignEdit.Rules.HasAny(SavedGameRules.RandomEvents);
+                pirateOutposts.SetEnabled(master);
+                pirateActivityBoard.SetEnabled(master);
+                largeEvents.SetEnabled(master);
+                pirateOutposts.SetWithoutNotify(new[] { off, on }, SavedGameRules.RandomEventPart(campaignEdit.Rules, SavedGameRules.NoPirateOutposts, master) ? 1 : 0);
+                pirateActivityBoard.SetWithoutNotify(new[] { off, on }, SavedGameRules.RandomEventPart(campaignEdit.Rules, SavedGameRules.NoPirateActivityBoard, master) ? 1 : 0);
+                largeEvents.SetWithoutNotify(new[] { off, on }, SavedGameRules.RandomEventPart(campaignEdit.Rules, SavedGameRules.NoLargeEvents, master) ? 1 : 0);
+            }
+            randomEvents.Changed += _ => RefreshRandomEventParts();
+            RefreshRandomEventParts();
             Toggle(X("capitalShips", "Capital ship enhancements"), SavedGameRules.CapitalShips);
             Toggle(X("conflictZones", "Conflict zones"), SavedGameRules.ConflictZones);   // remake (Data.ConflictZones); off, the 3 % roll
             Toggle(X("derelictWrecks", "Derelict freighters"), SavedGameRules.DerelictWrecks);
@@ -198,8 +248,40 @@ namespace GoF2Remake.UI
             Toggle(X("gateTraffic", "Traffic through jumpgates"), SavedGameRules.GateTraffic);   // remake (World.TrafficGate)
             Toggle(X("cargoSpoofer", "Cargo spoofers"), SavedGameRules.CargoSpoofer);   // remake (Data.CargoSpoof)
             Toggle(X("crew", "Crew"), SavedGameRules.Crew);   // remake (Data.Crew); turned off, the crew stays saved and waits
+            list[list.childCount - 1].name = "campaignCrewChoice";
             Toggle(X("facilities", "Station facilities"), SavedGameRules.Facilities);   // remake (Data.Facilities); off, they stay saved and wait
             Toggle(X("recaptureMissions", "Recapture missions"), SavedGameRules.Recapture);   // remake (Data.Recapture)
+            var gameplay = new VisualElement();
+            list.Add(gameplay);
+            void RefreshCrewOptions()
+            {
+                if (gameplay.Q("crewCargoDrop") is VisualElement cargo)
+                    cargo.style.display = campaignEdit.Rules.HasAny(SavedGameRules.Crew) ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            AddCampaignGameplayChoices(gameplay, () => campaignEdit.Rules, rules => campaignEdit.Rules = rules);
+            if (list.Q("campaignCrewChoice") is ChoiceRow crew) crew.Changed += _ => RefreshCrewOptions();
+            RefreshCrewOptions();
+        }
+
+        void AddCampaignGameplayChoices(VisualElement list, Func<RuleSet> read, Action<RuleSet> write)
+        {
+            foreach (var def in OptionsCatalog.CampaignRuleOptions())
+            {
+                var values = def.choices?.Invoke() ?? new[] { X("off", "Off"), X("on", "On") };
+                var row = new ChoiceRow(false)
+                {
+                    name = def.id,
+                    LabelText = def.label(),
+                    tooltip = def.description?.Invoke(),
+                };
+                row.SetWithoutNotify(values, Settings.CampaignOption(read(), def.id));
+                row.Changed += index => write(Settings.WithCampaignOption(read(), def.id, index));
+                HookFocusSound(row);
+                row.RegisterCallback<FocusInEvent>(_ => row.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(row));
+                if (def.id == "crewCargoDrop" && !read().HasAny(SavedGameRules.Crew))
+                    row.style.display = DisplayStyle.None;
+                list.Add(row);
+            }
         }
 
         /// <summary>The Load panel as itself, or as the co-op host's save picker (coopSlotPick, OpenCoopSlots): its own title,
@@ -466,13 +548,13 @@ namespace GoF2Remake.UI
             var r = SaveFolder.Sync();
             if (r.outcome == SaveFolder.Outcome.Unreachable && tellIfUnreachable && !saveFolderNoticeShown)
             {
-                saveFolderNoticeShown = true;
                 root.schedule.Execute(() =>
                 {
                     if (dialog.ClassListContains("dialog-backdrop--shown")) return;
                     ShowNotice(SaveFolderTitle, string.Format(X("saveFolderUnreachableNotice",
                         "Can't reach the save folder {0} ({1}). Saves stay on this device and sync when it's back."),
                         SaveFolder.DisplayName, r.problem));
+                    saveFolderNoticeShown = true;
                 }).ExecuteLater(300);
             }
             else if (r.outcome == SaveFolder.Outcome.Done) saveFolderNoticeShown = false;

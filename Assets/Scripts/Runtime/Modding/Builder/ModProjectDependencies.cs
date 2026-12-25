@@ -175,6 +175,7 @@ namespace GoF2Remake.Modding
         /// <summary>A loadout key moves with a renamed ship.</summary>
         public void RenameRef(string from, string to)
         {
+            if (string.Equals(from, to, StringComparison.Ordinal)) return;
             var l = Section("loadouts");
             if (l[from] != null) { l[to] = l[from]; l.Remove(from); }
             var ic = Section("icons");

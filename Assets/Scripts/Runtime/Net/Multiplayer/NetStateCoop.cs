@@ -19,9 +19,10 @@ namespace GoF2Remake.Multiplayer
         // ---- reports to the leader ----------------------------------------------------------------------------
 
         /// <summary>A guest's game found the current step won.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void CoopWonRpc(int index, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!Coop || !NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) return;
             CoopWon(index);
@@ -38,40 +39,48 @@ namespace GoF2Remake.Multiplayer
         void CoopStepWonRpc(int index) => CoopCampaign.OnStepWon(index);
 
         /// <summary>A guest's game advanced from 'from' by itself (not a won step): the leader follows.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void CoopAdvancedRpc(int from, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!Coop || !NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) return;
             if (CoopCampaign.FollowGuestAdvance(from, NetGame.Db)) Debug.Log($"NetCoop: the leader follows {NetSquad.Find(client)?.DisplayName}'s advance from step {from}");
         }
 
         /// <summary>A guest's progress on the step's shared counters (CoopCampaign.Progress).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void CoopProgressRpc(string json, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!Coop || !NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || json == null || json.Length > 2000) return;
             CoopCampaign.Merge(json);
         }
 
         /// <summary>A guest finished a freelance mission (its id; 0 = a mission of its own).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void CoopFreelanceRpc(long missionId, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!Coop || !NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) return;
             CoopCampaign.CountCrewMission(missionId);
         }
 
         /// <summary>A crew member's story conversation opened / closed (the leader's level holds while one is open in its orbit).</summary>
-        [Rpc(SendTo.Server)]
-        public void CoopDialogRpc(bool open, RpcParams rpc = default) => SetCoopDialog(rpc.Receive.SenderClientId, open);
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void CoopDialogRpc(bool open, RpcParams rpc = default)
+        {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
+            if (open && !NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Request)) return;
+            SetCoopDialog(rpc.Receive.SenderClientId, open);
+        }
 
         internal void SetCoopDialog(ulong client, bool open)
         {
             if (!IsServer || !Coop) return;
-            if (open) coopDialogs[client] = Time.unscaledTime; else coopDialogs.Remove(client);
+            if (open) coopDialogs.TryAdd(client, Time.unscaledTime); else coopDialogs.Remove(client);
         }
 
         /// <summary>A conversation open longer than this no longer holds the level (a game that never said it closed).</summary>
@@ -105,20 +114,20 @@ namespace GoF2Remake.Multiplayer
         {
             if (!IsServer || !Coop || !NetInterest.OrbitGroup(this, s.station, NetworkManager.ServerClientId, out var target)) return;
             byte flags = (byte)((s.cutscene ? 1 : 0) | (s.invulnerable ? 2 : 0) | (s.hold ? 4 : 0) | (s.holeVisible ? 8 : 0) | (s.hasScenery ? 16 : 0));
-            CoopLevelRpc(s.station, s.index, flags, s.missionMs, s.timeLimitMs, s.routeIndex, s.fadeAlpha, s.fadeColor, s.radioLine,
+            CoopLevelRpc(s.station, s.index, flags, s.missionMs, s.timeLimitMs, s.routeIndex, s.fadeAlpha, s.fadeColor, s.radioLine, s.radioCompleted,
                          s.holePosition, s.holeTimer, (Mathf.Clamp(s.playerKills, 0, 0xFFFF) << 16) | Mathf.Clamp(s.npcKills, 0, 0xFFFF),
                          s.scriptEvent, s.sceneryAt, target);
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server, Delivery = RpcDelivery.Unreliable)]
-        void CoopLevelRpc(int station, int index, byte flags, float missionMs, float timeLimitMs, int routeIndex, float fadeAlpha, Color32 fadeColor, int radioLine,
+        void CoopLevelRpc(int station, int index, byte flags, float missionMs, float timeLimitMs, int routeIndex, float fadeAlpha, Color32 fadeColor, int radioLine, int radioCompleted,
                           Vector3 holePosition, int holeTimer, int kills, int scriptEvent, Vector3 sceneryAt, RpcParams rpc = default)
         {
             var state = new CoopLevelState
             {
                 station = station, index = index, cutscene = (flags & 1) != 0, invulnerable = (flags & 2) != 0, hold = (flags & 4) != 0,
                 missionMs = missionMs, timeLimitMs = timeLimitMs, routeIndex = routeIndex, fadeAlpha = fadeAlpha, fadeColor = fadeColor,
-                radioLine = radioLine, holeVisible = (flags & 8) != 0, holePosition = holePosition, holeTimer = holeTimer,
+                radioLine = radioLine, radioCompleted = radioCompleted, holeVisible = (flags & 8) != 0, holePosition = holePosition, holeTimer = holeTimer,
                 playerKills = (kills >> 16) & 0xFFFF, npcKills = kills & 0xFFFF,
                 scriptEvent = scriptEvent, hasScenery = (flags & 16) != 0, sceneryAt = sceneryAt,
             };

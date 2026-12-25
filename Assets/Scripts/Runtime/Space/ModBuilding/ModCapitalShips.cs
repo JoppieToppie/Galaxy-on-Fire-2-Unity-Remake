@@ -184,22 +184,36 @@ namespace GoF2Remake.Modding
         {
             var root = template.transform.worldToLocalMatrix;
             var points = new List<Vector3>();
+            var faces = new List<(int offset, int[] indices)>();
+            var solid = new List<Bounds>();
+            // Share the detailed geometry budget across all parts. Larger meshes use their full transformed bounds.
+            int verticesLeft = 32768, indicesLeft = 98304;
             foreach (var mf in template.GetComponentsInChildren<MeshFilter>(true))
             {
                 var mesh = mf.sharedMesh;
                 if (mesh == null || !IsHull(mf.name) || !IsHull(mf.transform.parent != null ? mf.transform.parent.name : "")) continue;
                 var m = root * mf.transform.localToWorldMatrix;
-                if (mesh.isReadable)
+                long indices = 0;
+                bool detailed = mesh.isReadable && mesh.vertexCount <= verticesLeft && mesh.subMeshCount <= 1024;
+                if (detailed)
+                    for (int i = 0; i < mesh.subMeshCount && indices <= indicesLeft; i++) indices += mesh.GetIndexCount(i);
+                if (detailed && indices <= indicesLeft)
                 {
+                    verticesLeft -= mesh.vertexCount;
+                    indicesLeft -= (int)indices;
                     var verts = mesh.vertices;
-                    int step = Mathf.Max(1, verts.Length / 20000);   // a sample is enough for boxes
-                    for (int i = 0; i < verts.Length; i += step) points.Add(m.MultiplyPoint3x4(verts[i]));
+                    faces.Add((points.Count, mesh.triangles));
+                    foreach (var vertex in verts) points.Add(m.MultiplyPoint3x4(vertex));
                 }
                 else
                 {
                     var b = mesh.bounds;
+                    var bounds = new Bounds(m.MultiplyPoint3x4(b.center), Vector3.zero);
                     for (int i = 0; i < 8; i++)
-                        points.Add(m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2f - 1))));
+                        bounds.Encapsulate(m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2f - 1))));
+                    solid.Add(bounds);
+                    points.Add(bounds.min);
+                    points.Add(bounds.max);
                 }
             }
             if (points.Count == 0) return null;
@@ -210,12 +224,44 @@ namespace GoF2Remake.Modding
             float lo = all.min[axis];
             float step2 = Mathf.Max(0.001f, all.size[axis] / Slices);
             var boxes = new Bounds?[Slices];
-            foreach (var p in points)
+            int Slice(float value) => Mathf.Clamp((int)((value - lo) / step2), 0, Slices - 1);
+            void Include(int slice, Vector3 point)
             {
-                int k = Mathf.Clamp((int)((p[axis] - lo) / step2), 0, Slices - 1);
-                if (boxes[k] is Bounds b) { b.Encapsulate(p); boxes[k] = b; } else boxes[k] = new Bounds(p, Vector3.zero);
+                if (boxes[slice] is Bounds b) { b.Encapsulate(point); boxes[slice] = b; }
+                else boxes[slice] = new Bounds(point, Vector3.zero);
             }
+            foreach (var point in points) Include(Slice(point[axis]), point);
+            // Each clipped triangle's extrema are vertices or intersections with a slice plane.
+            void Edge(Vector3 a, Vector3 b)
+            {
+                if (a[axis] > b[axis]) (a, b) = (b, a);
+                int end = Slice(b[axis]);
+                for (int k = Slice(a[axis]); k < end; k++)
+                {
+                    float t = (lo + (k + 1) * step2 - a[axis]) / (b[axis] - a[axis]);
+                    var point = Vector3.Lerp(a, b, t);
+                    Include(k, point);
+                    Include(k + 1, point);
+                }
+            }
+            foreach (var (offset, indices) in faces)
+                for (int i = 0; i + 2 < indices.Length; i += 3)
+                {
+                    var a = points[offset + indices[i]];
+                    var b = points[offset + indices[i + 1]];
+                    var c = points[offset + indices[i + 2]];
+                    Edge(a, b); Edge(b, c); Edge(c, a);
+                }
             var list = new List<CollisionVolume>();
+            foreach (var bounds in solid)
+            {
+                // Include every crossed slice so flat meshes also get the minimum thickness.
+                for (int k = Slice(bounds.min[axis]); k <= Slice(bounds.max[axis]); k++)
+                {
+                    Include(k, bounds.min);
+                    Include(k, bounds.max);
+                }
+            }
             for (int k = 0; k < Slices; k++)
             {
                 if (!(boxes[k] is Bounds b)) continue;
@@ -225,6 +271,7 @@ namespace GoF2Remake.Modding
                 max[axis] = lo + (k + 1) * step2;
                 b.SetMinMax(min, max);
                 var size = Vector3.Max(b.size, new Vector3(2f, 2f, 2f));
+                size[axis] += 0.002f;   // Contains uses a strict comparison at slice boundaries.
                 var world = frame * b.center;
                 var half = frame * (size * 0.5f);
                 list.Add(CollisionVolume.Box(world, new Vector3(Mathf.Abs(half.x), Mathf.Abs(half.y), Mathf.Abs(half.z))));

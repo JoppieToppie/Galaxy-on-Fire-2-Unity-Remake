@@ -19,18 +19,14 @@ namespace Unity.Netcode
     /// This uses Netcode for Entities to create a ghost entity for your GameObject. The pattern is similar to a Rigidbody associated with a GameObject. The rigidbody will have its own
     /// representation in an internal physics world and will match with its GameObject counterpart.
     /// </remarks>
-    /// TODO-doc look at this again once we settle on the authoring flow.
+    // TODO-doc look at this again once we settle on the authoring flow.
     [DisallowMultipleComponent]
     [DebuggerDisplay("{GetDebugName(this)}")]
     [DefaultExecutionOrder(ExecutionOrder)]
     // [MultiplayerRoleRestricted]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
     [AddComponentMenu("Multiplayer/Ghost Object", 50)]
-    public // TODO-release should this actually be public to users? Couldn't it just be a hidden authoring repository of settings and that's it? It could also probably merged with GhostAuthoringComponent, just like Rigidbody can be used for baking
-#else
-    [AddComponentMenu("", 50)] // To prevent users from adding this themselves while not in experimental mode
-#endif
-    sealed class GhostObject : BaseGhostSettings
+    // TODO-release should this actually be public to users? Couldn't it just be a hidden authoring repository of settings and that's it? It could also probably merged with GhostAuthoringComponent, just like Rigidbody can be used for baking
+    public sealed class GhostObject : BaseGhostSettings
     {
         internal const int ExecutionOrder = -Int32.MaxValue;
 
@@ -46,11 +42,12 @@ namespace Unity.Netcode
         /// <summary>
         /// Prefabs are automatically tracked by Netcode. However this means once a prefab is registered, its settings can't be modified anymore.
         /// In order to programmatically update those settings, you need to make sure to update them before prefab registration. This setting allows you to control
-        /// when prefab registration happens. Make sure to call <see cref="Netcode.RegisterPrefab"/> yourself, in the same order both client and server side.
+        /// when prefab registration happens. Make sure to call <see cref="Netcode.RegisterPrefab"/> yourself.
         /// </summary>
-        [Tooltip("Prefabs are automatically tracked by Netcode. However this means once a prefab is registered, its settings can't be modified anymore. In order to programmatically update those settings, you need to make sure to update them before prefab registration. This setting allows you to control when prefab registration happens. Make sure to call Netcode.RegisterPrefab yourself, in the same order both client and server side.")]
+        [Tooltip("Prefabs are automatically tracked by Netcode. However this means once a prefab is registered, its settings can't be modified anymore. In order to programmatically update those settings, you need to make sure to update them before prefab registration. This setting allows you to control when prefab registration happens. Make sure to call Netcode.RegisterPrefab yourself.")]
         [SerializeField] public bool SkipAutomaticPrefabRegistration;
 
+        /// <summary>
         /// By default, GhostObject ghosts support (and replicate) non-uniform (per-axis) 3D scale, stored in a
         /// <see cref="PostTransformMatrix"/> component on the ghost entity. Enable this to treat the scale as uniform
         /// instead: no <see cref="PostTransformMatrix"/> is added, and the scale is driven by
@@ -140,8 +137,6 @@ namespace Unity.Netcode
         /// <summary>
         /// Throws an exception if called when this GhostObject doesn't have a valid Entity or World.
         /// </summary>
-        /// <remarks>Follows the pattern used by <see cref="NetworkTick.IsValid"/></remarks>
-        [Conditional("DEBUG")]
         private void CheckHasEntityLink()
         {
             if (!m_EntitiesLinkInitialized)
@@ -150,6 +145,9 @@ namespace Unity.Netcode
         #endregion
 
         #region Spawning
+        /// <summary>
+        /// Whether this ghost is currently spawned and linked to its entity.
+        /// </summary>
         public bool IsSpawned { get; private set; }
         /// <summary>
         /// By default, instantiating an object will immediately spawn that object to all clients.
@@ -232,6 +230,16 @@ namespace Unity.Netcode
                     ghostBehaviour.InternalDespawn();
                 }
             }
+
+            // Not handled: If Instantiate and DestroyImmediate are both called before GhostSendSystem creates the GhostCleanup component, then
+            // there's a leak of IDs and they aren't reusable.
+            // We can't have a new GhostObject that creates GhostCleanup in its awake. We use the absence of GhostCleanup as our signal that there's a new ghost.
+            // There's also a few important steps in the despawn process to happen in order to finally free a ghost ID. Clients need to ack despawns before
+            // we release that ID to the reusable pool. Having that free be user driven and happen from anywhere would mess with the despawn process.
+            // See GhostDespawnParallelJob. So we can't free it here directly.
+            // We could have a new cleanup signal, telling some systems that there's a ghost that needs cleaning up for this exact case. This seems like too much
+            // of an edge case, waiting for users to ask for this.
+
             IsSpawned = false;
         }
         #endregion
@@ -295,6 +303,17 @@ namespace Unity.Netcode
                 if (em.HasComponent<PendingClientGameObjectSpawn>(link.Entity))
                     em.RemoveComponent<PendingClientGameObjectSpawn>(link.Entity); // Since this is an authoritative (or predicted) spawn, the client spawn system shouldn't touch this, we're already initialized here
 
+                // Only the authority assigns ghost ids, clients receive them in snapshots.
+                if (World.IsServer())
+                {
+                    var ghostMap = World.SpawnedGhostEntityMap;
+                    var ghostId = SpawnedGhostEntityMap.AllocateServerGhostId(ghostMap.m_ServerFreeGhostIds, ghostMap.m_ServerAllocatedGhostIds);
+                    // GhostInstance makes the id readable right away, OverrideGhostData makes SpawnGhostJob keep it when it registers the ghost later in the frame.
+                    // The spawn tick stays with SpawnGhostJob: it is the first tick the ghost is simulated, which isn't known yet when spawning outside the simulation.
+                    em.AddComponentData(link.Entity, new OverrideGhostData { GhostId = ghostId });
+                    em.SetComponentData(link.Entity, new GhostInstance { ghostId = ghostId });
+                }
+
                 // creatingEntity should only ever be true server side or when predicting. Finish initializing the ghostObject for clients who can write state.
                 CanWriteStateRuntimeInitialize(link);
             }
@@ -346,7 +365,7 @@ namespace Unity.Netcode
         /// </summary>
         public Vector3 Position
         {
-            get => GhostTransform.Value.Position;
+            get => GhostTransform.Read().Position;
             set => GhostTransform.ValueAsRef.Position = value;
         }
 
@@ -358,7 +377,7 @@ namespace Unity.Netcode
         /// </remarks>
         internal (Vector3 Position, Quaternion Rotation) GetPositionAndRotation()
         {
-            var ecsTransform = GhostTransform.Value;
+            var ecsTransform = GhostTransform.Read();
             return (ecsTransform.Position, ecsTransform.Rotation);
         }
 
@@ -368,7 +387,7 @@ namespace Unity.Netcode
         /// </summary>
         public Quaternion Rotation
         {
-            get => GhostTransform.Value.Rotation;
+            get => GhostTransform.Read().Rotation;
             set => GhostTransform.ValueAsRef.Rotation = value;
         }
 
@@ -378,7 +397,7 @@ namespace Unity.Netcode
         // Internal note: Pattern similar to <see cref="Rigidbody.PublishTransform"/>
         public void PublishTransform()
         {
-            var t = GhostTransform.Value;
+            var t = GhostTransform.Read();
             gameObject.transform.SetLocalPositionAndRotation(t.Position, t.Rotation);
             // The uniform LocalTransform.Scale is combined with the optional non-uniform 3D scale stored in the
             // PostTransformMatrix (if present). SignedScaleFromScaleOnlyMatrix so negative (mirrored) scale survives.
@@ -395,7 +414,7 @@ namespace Unity.Netcode
         /// <remarks>
         /// The inverse of <see cref="PublishTransform"/>. Needed whenever an authority changes its GameObject
         /// transform outside the normal GameObject->entity sync point: on a host with
-        /// <see cref="SingleWorldHostInterpolationMode.Interpolate"/>, GhostObjectEntityToGameObjectTransformSystem
+        /// <see cref="FullTickSmoothingMode.Interpolate"/>, GhostObjectEntityToGameObjectTransformSystem
         /// restores the entity's transform onto the GameObject earlier in the frame, which would otherwise discard
         /// the change before GhostObjectGameObjectToEntityTransformSystem can capture it.
         /// </remarks>
@@ -492,9 +511,20 @@ namespace Unity.Netcode
 
         /// <summary>
         /// The networked ID for this ghost, shared across the network. <see cref="GhostInstance.ghostId"/>
+        /// Assigned before <see cref="GhostBehaviour.OnGhostSpawn"/> on the server and on client ghosts spawned from the network.
+        /// A client predicted spawn has no ID until the server confirms it; reading it before that throws. <see cref="GhostInfo"/> exposes the raw value (0 while unassigned).
         /// If you plan to use other fields like <see cref="SpawnTick"/> or <see cref="GhostType"/> consider using <see cref="GhostInfo"/> instead for better batched performance
         /// </summary>
-        public int GhostId => GhostInfo.ghostId;
+        public int GhostId
+        {
+            get
+            {
+                var ghostId = GhostInfo.ghostId;
+                if (ghostId == 0)
+                    throw new InvalidOperationException($"{nameof(GhostId)} is not assigned yet. Client predicted spawns only get their ID once the server confirms the spawn.");
+                return ghostId;
+            }
+        }
         /// <summary>
         /// The tick at which this ghost was spawn. <see cref="GhostInstance.spawnTick"/>
         /// If you plan to use other fields like <see cref="GhostId"/> or <see cref="GhostType"/> consider using <see cref="GhostInfo"/> instead for better batched performance
@@ -513,8 +543,14 @@ namespace Unity.Netcode
 
         internal NetworkTime NetworkTime => this.World.NetworkTime;
 
+        /// <summary>
+        /// Whether this ghost is spawned in a server world.
+        /// </summary>
         public bool IsServer => m_EntitiesLinkInitialized && World.IsServer();
 
+        /// <summary>
+        /// Whether this ghost is spawned in a client world.
+        /// </summary>
         public bool IsClient => m_EntitiesLinkInitialized && World.IsClient();
 
         private bool m_IsPrefab;
@@ -594,12 +630,30 @@ namespace Unity.Netcode
         }
         #endregion
 
+        /// <inheritdoc/>
+        public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), SkipAutomaticPrefabRegistration, UseUniformScale, DelaySpawning, ParentReplication);
+
         #region scene authoring validation
 
         internal string UnsupportedSceneAuthoredGhostMessage()
             => $"'{gameObject.name}' has a {nameof(GhostObject)} but was authored directly into a scene. Ghosts must be prefabs. Create a prefab from '{gameObject.name}'.";
 
+
 #if UNITY_EDITOR
+        internal bool HadRigidbodyInitialized = false;
+        internal bool HadRigidbody;
+        
+        void Reset()
+        {
+            if(GetComponent<Rigidbody>() && !GetComponent<GhostRigidbody>())
+            {
+                var created = gameObject.AddComponent<GhostRigidbody>();
+                created.hideFlags = HideFlags.HideInInspector;
+                HadRigidbody = true;
+                HadRigidbodyInitialized = true;
+            }
+        }
+        
         /// <summary>
         /// Whether this ghost was authored straight into a scene with no source prefab.
         /// </summary>
@@ -645,12 +699,13 @@ namespace Unity.Netcode
             m_AllBehaviours = GetComponentsInChildren<GhostBehaviour>(true);
             var tracker = new GhostBehaviour.GhostBehaviourTracking();
             tracker.allBehaviourTypeInfo = new NativeArray<GhostBehaviourTypeInfo>(m_AllBehaviours.Length, Allocator.Domain); // TODO-next@prefabRegistration once we release unused prefabs, switch this back to Persistent allocator and release this allocation
+            bool anyHasUpdate = false;
             for (int i = 0; i < m_AllBehaviours.Length; i++)
             {
                 if (Netcode.Instance.GhostBehaviourTypeManager.GhostBehaviourInfos.TryGetValue(m_AllBehaviours[i].GetType(), out GhostBehaviourTypeInfo ghostBehaviourTypeInfo))
                 {
                     tracker.allBehaviourTypeInfo[i] = ghostBehaviourTypeInfo;
-                    tracker.AnyHasUpdate |= ghostBehaviourTypeInfo.AnyHasUpdate();
+                    anyHasUpdate |= ghostBehaviourTypeInfo.AnyHasUpdate();
                 }
                 else
                 {
@@ -658,6 +713,8 @@ namespace Unity.Netcode
                 }
             }
             link.World.EntityManager.AddComponentData(link.Entity, tracker);
+            if (anyHasUpdate)
+                link.World.EntityManager.AddComponent<GhostBehaviour.GhostBehaviourHasUpdate>(link.Entity);
             if (Debug.isDebugBuild)
             {
                 // we can't support the "wheels on a car case" where a "car" GameObject contains 4x "wheel" monobehaviours. ECS side, the way for users
@@ -741,7 +798,12 @@ namespace Unity.Netcode
             }
         }
 
-        public static string GetDebugName(GhostObject self)
+        /// <summary>
+        /// Returns a description of the entity and world of the given ghost, for debugging.
+        /// </summary>
+        /// <param name="self">The ghost to describe.</param>
+        /// <returns>The entity and world of the ghost, or "not initialized" if it isn't linked to an entity.</returns>
+        internal static string GetDebugName(GhostObject self)
         {
             if (self.m_EntitiesLinkInitialized)
                 return $"Ghost {self.Entity} world {self.World}";
@@ -759,6 +821,11 @@ namespace Unity.Netcode
             "OnParentChanged event will not be invoked.")]
         [field: SerializeField]
         public bool ParentReplication { get; internal set; }
+
+        /// <summary>
+        /// True while a parent's despawn moves this ghost to the root, with or without <see cref="ParentReplication"/>.
+        /// </summary>
+        internal bool ApplyingDespawnDetach;
 
         /// <summary>
         /// Event that is invoked when a valid parent of this <see cref="GhostObject"/> changes.
@@ -825,7 +892,7 @@ namespace Unity.Netcode
         private void OnTransformParentChanged()
         {
             // Exit early checks:
-            if (m_RevertingParent || !ParentReplication || m_ParentBeforeChange == transform.parent)
+            if (m_RevertingParent || m_ParentBeforeChange == transform.parent)
             {
                 return;
             }
@@ -834,6 +901,21 @@ namespace Unity.Netcode
             // then exit early as it does not merit any form of user warning.
             if (m_CachedWorld != null && !m_CachedWorld.IsCreated)
             {
+                return;
+            }
+
+            // Without replication the parent change stays local, but it still re-expresses the local transform the entity holds.
+            if (!ParentReplication)
+            {
+                if (IsSpawned)
+                {
+                    var localEntityManager = m_CachedWorld.EntityManager;
+                    if (m_CachedWorld.IsServer() && localEntityManager.HasComponent<SmoothingPossible>(m_CachedEntity))
+                    {
+                        SyncTransformToEntity();
+                    }
+                    RebaseSmoothingCache(localEntityManager);
+                }
                 return;
             }
 
@@ -921,26 +1003,39 @@ namespace Unity.Netcode
 
                 parentData.ValueRW.SetWorldPositionStays(localSpaceChanged);
 
-                if (isAuthority)
+                // If FullTickSmoothing is enabled, it will overwrite the parented GameObject transform changes
+                // which can create parenting visual artifacts. We avoid the visual artifacts by applying the now parented transform
+                // values to the ECS side PostTransformMatrix and LocalTransform component data.
+                if (isAuthority && entityManager.HasComponent<SmoothingPossible>(m_CachedEntity))
                 {
-                    // If SingleWorldHostInterpolationSmoothing is enabled, it will overwrite the parented GameObject transform changes
-                    // which can create parenting visual artifacts. We avoid the visual artifacts by applying the now parented transform
-                    // values to the ECS side PostTransformMatrix and LocalTransform component data.
-                    if (entityManager.HasComponent<SmoothingEnabled>(m_CachedEntity))
-                    {
-                        SyncTransformToEntity();
-                    }
-
-                    // A reparent changes local transform space relative values. The HostTransformInterpolationSystem caches the pre-reparent
-                    // transform values and smooths between previous and current transform values. Clearing the cached ECS component data
-                    // values used assures the reparented transform space relative values will be used/preserved.
-                    if (entityManager.HasComponent<NetcodeSmoothHostLocalToWorld>(m_CachedEntity))
-                    {
-                        entityManager.SetComponentData(m_CachedEntity, default(NetcodeSmoothHostLocalToWorld));
-                    }
+                    SyncTransformToEntity();
                 }
             }
+            RebaseSmoothingCache(entityManager);
             OnParentChanged?.Invoke(m_ParentBeforeChange, transform.parent);
+        }
+
+        /// <summary>
+        /// The <see cref="FullTickSmoothingSystem"/> cache holds LocalTransform values, relative to the previous parent. Expressed in the new parent's
+        /// space the blend carries on across the reparent, where a reset would hold the ghost at the current tick's value for a tick.
+        /// </summary>
+        void RebaseSmoothingCache(EntityManager entityManager)
+        {
+            // the setting rules most ghosts out without touching the entity. It can't rule the component in: it's stripped on servers and on
+            // interpolated instances, and prediction switching moves it in and out
+            if (FullTickSmoothing != FullTickSmoothingMode.Interpolate || !entityManager.HasComponent<NetcodeFullTickSmoothLocalToWorld>(m_CachedEntity))
+                return;
+            ref var cache = ref entityManager.GetComponentDataRW<NetcodeFullTickSmoothLocalToWorld>(m_CachedEntity).ValueRW;
+            if (!cache.HasCache)
+                return;
+            var oldParent = m_ParentBeforeChange;
+            var newParent = transform.parent;
+            var oldToNew = (newParent ? newParent.worldToLocalMatrix : Matrix4x4.identity) * (oldParent ? oldParent.localToWorldMatrix : Matrix4x4.identity);
+            var oldToNewRotation = (newParent ? Quaternion.Inverse(newParent.rotation) : Quaternion.identity) * (oldParent ? oldParent.rotation : Quaternion.identity);
+            cache.LastPosition = oldToNew.MultiplyPoint3x4(cache.LastPosition);
+            cache.CurrentPosition = oldToNew.MultiplyPoint3x4(cache.CurrentPosition);
+            cache.LastRotation = oldToNewRotation * (Quaternion)cache.LastRotation;
+            cache.CurrentRotation = oldToNewRotation * (Quaternion)cache.CurrentRotation;
         }
         #endregion
     }

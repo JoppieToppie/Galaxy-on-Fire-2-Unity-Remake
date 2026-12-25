@@ -141,7 +141,7 @@ public class SaveFolderActivity extends Activity {
         try (Cursor c = context.getContentResolver().query(children(tree), new String[] {
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_SIZE,
                 DocumentsContract.Document.COLUMN_LAST_MODIFIED, DocumentsContract.Document.COLUMN_MIME_TYPE }, null, null, null)) {
-            if (c == null) throw new Exception("the folder can't be read");
+            complete(c);
             while (c.moveToNext()) {
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(3))) continue;
                 sb.append(c.getString(0)).append('\t').append(c.isNull(1) ? -1 : c.getLong(1)).append('\t')
@@ -151,10 +151,16 @@ public class SaveFolderActivity extends Activity {
         return sb.toString();
     }
 
-    static Uri find(ContentResolver resolver, Uri tree, String name) {
+    static void complete(Cursor c) throws Exception {
+        if (c == null) throw new Exception("the folder can't be read");
+        if (c.getExtras() != null && c.getExtras().getBoolean(DocumentsContract.EXTRA_LOADING))
+            throw new Exception("the folder is still loading");
+    }
+
+    static Uri find(ContentResolver resolver, Uri tree, String name) throws Exception {
         try (Cursor c = resolver.query(children(tree), new String[] {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
-            if (c == null) return null;
+            complete(c);
             while (c.moveToNext())
                 if (name.equals(c.getString(1))) return DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
         }
@@ -207,7 +213,7 @@ public class SaveFolderActivity extends Activity {
     /** The id of the folder 'name' in folder 'parentId' (made when missing). */
     static String childDir(ContentResolver resolver, Uri tree, String parentId, String name) throws Exception {
         try (Cursor c = resolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId), CHILD_COLUMNS, null, null, null)) {
-            if (c == null) throw new Exception("the mods folder can't be read");
+            complete(c);
             while (c.moveToNext())
                 if (name.equals(c.getString(1)) && DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(4))) return c.getString(0);
         }
@@ -232,7 +238,7 @@ public class SaveFolderActivity extends Activity {
 
     static void listRemote(ContentResolver resolver, Uri tree, String dirId, String prefix, Map<String, Remote> files, Map<String, String> dirs) throws Exception {
         try (Cursor c = resolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, dirId), CHILD_COLUMNS, null, null, null)) {
-            if (c == null) throw new Exception("the mods folder can't be read");
+            complete(c);
             while (c.moveToNext()) {
                 String name = c.getString(1);
                 if (name == null || name.startsWith(".") || name.contains("/")) continue;
@@ -251,9 +257,9 @@ public class SaveFolderActivity extends Activity {
         }
     }
 
-    static void listLocal(File dir, String prefix, Map<String, long[]> files) {
+    static void listLocal(File dir, String prefix, Map<String, long[]> files) throws Exception {
         File[] inside = dir.listFiles();
-        if (inside == null) return;
+        if (inside == null) throw new Exception("cannot list " + dir);
         for (File f : inside) {
             if (f.getName().startsWith(".")) continue;   // the builder's .<id>.import while it imports
             if (f.isDirectory()) listLocal(f, prefix + f.getName() + "/", files);
@@ -277,6 +283,37 @@ public class SaveFolderActivity extends Activity {
         id = childDir(resolver, tree, parent, path.substring(slash + 1));
         dirs.put(path, id);
         return id;
+    }
+
+    // A path alone cannot identify a provider document after another app edits or replaces it.
+    static String uploadStamp(ContentResolver resolver, Uri doc) throws Exception {
+        java.security.MessageDigest hash = java.security.MessageDigest.getInstance("SHA-256");
+        try (Cursor c = resolver.query(doc, CHILD_COLUMNS, null, null, null)) {
+            complete(c);
+            if (!c.moveToFirst()) throw new Exception("cannot identify upload");
+            hash.update((c.getString(0) + "\n" + c.getString(2) + "\n" + c.getString(3) + "\n").getBytes(StandardCharsets.UTF_8));
+        }
+        try (InputStream input = resolver.openInputStream(doc)) {
+            byte[] buffer = new byte[65536];
+            int n;
+            while ((n = input.read(buffer)) > 0) hash.update(buffer, 0, n);
+        }
+        return android.util.Base64.encodeToString(hash.digest(), android.util.Base64.NO_WRAP);
+    }
+
+    static void saveUploads(File journal, String header, Map<String, String> uploads) throws Exception {
+        if (uploads.isEmpty()) {
+            if (!journal.delete() && journal.exists()) throw new Exception("cannot clear upload journal");
+            return;
+        }
+        File temp = new File(journal.getPath() + ".tmp");
+        try (FileOutputStream pending = new FileOutputStream(temp)) {
+            pending.write((header + "\n").getBytes(StandardCharsets.UTF_8));
+            for (Map.Entry<String, String> e : uploads.entrySet())
+                pending.write((e.getKey() + "\t" + e.getValue() + "\n").getBytes(StandardCharsets.UTF_8));
+            pending.getFD().sync();
+        }
+        if (!temp.renameTo(journal)) throw new Exception("cannot save upload journal");
     }
 
     /** Two-way: the folder's subfolder 'sub' and 'local', against what both had at the last sync ('stateFile': size and
@@ -311,31 +348,84 @@ public class SaveFolderActivity extends Activity {
         Map<String, long[]> mine = new HashMap<>();
         listLocal(localRoot, "", mine);
 
-        Set<String> all = new HashSet<>(remote.keySet());
-        all.addAll(mine.keySet());
+        for (String path : remote.keySet())
+            if (new File(localRoot, path).isDirectory()) throw new Exception("file conflicts with local directory: " + path);
+        for (String path : mine.keySet())
+            if (dirs.containsKey(path)) throw new Exception("file conflicts with remote directory: " + path);
+
+        // Record an upload before opening a provider stream: failure can leave a newer, partial document.
+        File journal = new File(stateFile + ".upload");
+        Map<String, String> uploads = new HashMap<>();
+        if (journal.isFile()) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(journal), StandardCharsets.UTF_8))) {
+                if (header.equals(reader.readLine())) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        int tab = line.lastIndexOf('\t');
+                        if (tab < 0) uploads.put(line, "");   // old path-only journal
+                        else uploads.put(line.substring(0, tab), line.substring(tab + 1));
+                    }
+                }
+            }
+        }
+        Set<String> ordered = new HashSet<>(remote.keySet());
+        ordered.addAll(mine.keySet());
+        uploads.keySet().retainAll(ordered);
+        List<String> unresolved = new ArrayList<>();
         int in = 0, out = 0, deleted = 0;
-        for (String path : all) {
+        for (String path : ordered) {
             Remote r = remote.get(path);
             long[] l = mine.get(path), s = state.get(path);
             boolean localChanged = l != null && (s == null || l[0] != s[0] || l[1] != s[1]);
             boolean remoteChanged = r != null && (s == null || r.size != s[2] || r.time != s[3]);
             File file = new File(localRoot, path);
             boolean toRemote;
-            if (l != null && r != null) {
+            String stamp = uploads.get(path);
+            if (stamp != null && r != null) {
+                String current;
+                try { current = uploadStamp(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, r.id)); }
+                catch (Exception unavailable) { unresolved.add(path); continue; }
+                if (stamp.isEmpty() || (stamp.equals(current) && l == null)) {
+                    // Missing source or unknown result after process death: keep both sides for manual recovery.
+                    unresolved.add(path);
+                    continue;
+                }
+                if (!stamp.equals(current)) {
+                    // A subsequent provider edit participates in the normal newer-wins rule.
+                    uploads.remove(path);
+                    stamp = null;
+                    remoteChanged = true;
+                    localChanged = l != null;
+                }
+            }
+            if (stamp != null) {
+                toRemote = true;
+            } else if (l != null && r != null) {
                 if (!localChanged && !remoteChanged) continue;
                 toRemote = localChanged && (!remoteChanged || l[1] >= r.time);
             } else if (l != null) {
-                if (s != null && !localChanged) { file.delete(); deleted++; continue; }   // deleted in the folder
+                if (s != null && !localChanged) {
+                    if (!file.delete() && file.exists()) throw new Exception("cannot delete " + file);
+                    mine.remove(path);
+                    remote.remove(path);
+                    deleted++;
+                    continue;
+                }   // deleted in the folder
                 toRemote = true;
             } else {
                 if (s != null && !remoteChanged) {   // deleted here
-                    DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, r.id));
+                    if (!DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, r.id)))
+                        throw new Exception("cannot delete " + path);
+                    mine.remove(path);
+                    remote.remove(path);
                     deleted++;
                     continue;
                 }
                 toRemote = false;
             }
             if (toRemote) {
+                uploads.put(path, "");
+                saveUploads(journal, header, uploads);
                 Uri doc;
                 if (r != null) doc = DocumentsContract.buildDocumentUriUsingTree(tree, r.id);
                 else {
@@ -345,9 +435,28 @@ public class SaveFolderActivity extends Activity {
                             "application/octet-stream", path.substring(slash + 1));
                     if (doc == null) throw new Exception(path + " can't be made in the mods folder");
                 }
-                try (InputStream i = new FileInputStream(file); OutputStream o = resolver.openOutputStream(doc, "wt")) {
-                    copy(i, o, path);
+                try {
+                    try (InputStream i = new FileInputStream(file); OutputStream o = resolver.openOutputStream(doc, "wt")) {
+                        copy(i, o, path);
+                    }
+                    try (Cursor c = resolver.query(doc, CHILD_COLUMNS, null, null, null)) {
+                        complete(c);
+                        if (!c.moveToFirst()) throw new Exception("cannot verify " + path);
+                        Remote uploaded = new Remote();
+                        uploaded.size = c.isNull(2) ? -1 : c.getLong(2);
+                        uploaded.time = c.isNull(3) ? 0 : c.getLong(3);
+                        if (uploaded.size >= 0 && uploaded.size != l[0]) throw new Exception("incomplete upload: " + path);
+                        remote.put(path, uploaded);
+                    }
+                } catch (Exception failure) {
+                    try {
+                        uploads.put(path, uploadStamp(resolver, doc));
+                        saveUploads(journal, header, uploads);
+                    } catch (Exception unknown) { failure.addSuppressed(unknown); }
+                    throw failure;
                 }
+                uploads.remove(path);
+                saveUploads(journal, header, uploads);
                 out++;
             } else {
                 file.getParentFile().mkdirs();
@@ -356,13 +465,28 @@ public class SaveFolderActivity extends Activity {
                      OutputStream o = new FileOutputStream(part)) {
                     copy(i, o, path);
                 }
-                if (file.isDirectory()) deleteAll(file);
-                file.delete();
+                if (file.isDirectory()) throw new Exception("directory conflict: " + path);
                 if (!part.renameTo(file)) throw new Exception(path + " can't be copied");
                 if (r.time > 0) file.setLastModified(r.time);
+                mine.put(path, new long[] { file.length(), file.lastModified() });
                 in++;
             }
         }
+
+        // Only checkpoint the versions observed during reconciliation. Later edits belong to the next sync.
+        StringBuilder sb = new StringBuilder(header).append('\n');
+        for (Map.Entry<String, long[]> e : mine.entrySet()) {
+            Remote r = remote.get(e.getKey());
+            if (r == null || uploads.containsKey(e.getKey())) continue;
+            sb.append(e.getKey()).append('\t').append(e.getValue()[0]).append('\t').append(e.getValue()[1]).append('\t')
+              .append(r.size).append('\t').append(r.time).append('\n');
+        }
+        File staged = new File(stateFile + ".tmp");
+        try (OutputStream o = new FileOutputStream(staged)) {
+            o.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        if (!staged.renameTo(stateF)) throw new Exception("cannot save sync history");
+        saveUploads(journal, header, uploads);
 
         // Folders left empty (a project deleted on one side) go on both sides.
         removeEmpty(localRoot, true);
@@ -371,32 +495,20 @@ public class SaveFolderActivity extends Activity {
         for (String path : deepestFirst) {
             if (path.isEmpty()) continue;
             try (Cursor c = resolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, dirs.get(path)), CHILD_COLUMNS, null, null, null)) {
-                if (c == null || c.getCount() > 0) continue;
+                complete(c);
+                if (c.getCount() > 0) continue;
             }
-            DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, dirs.get(path)));
+            if (!DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, dirs.get(path))))
+                throw new Exception("cannot remove folder " + path);
         }
 
-        // What both sides have now is the next sync's past.
-        remote.clear();
-        dirs.clear();
-        listRemote(resolver, tree, rootId, "", remote, dirs);
-        mine.clear();
-        listLocal(localRoot, "", mine);
-        StringBuilder sb = new StringBuilder(header).append('\n');
-        for (Map.Entry<String, long[]> e : mine.entrySet()) {
-            Remote r = remote.get(e.getKey());
-            if (r == null) continue;
-            sb.append(e.getKey()).append('\t').append(e.getValue()[0]).append('\t').append(e.getValue()[1]).append('\t')
-              .append(r.size).append('\t').append(r.time).append('\n');
-        }
-        try (OutputStream o = new FileOutputStream(stateF)) {
-            o.write(sb.toString().getBytes(StandardCharsets.UTF_8));
-        }
+        if (!unresolved.isEmpty())
+            throw new Exception("Other files synced. Check interrupted uploads and move incomplete copies out of the picked folder: " + unresolved);
         return in + " " + out + " " + deleted;
     }
 
     /** Deletes the empty folders under 'dir' (and 'dir' itself unless 'keep'); true when 'dir' is empty now. */
-    static boolean removeEmpty(File dir, boolean keep) {
+    static boolean removeEmpty(File dir, boolean keep) throws Exception {
         File[] inside = dir.listFiles();
         boolean empty = true;
         if (inside != null)
@@ -404,7 +516,8 @@ public class SaveFolderActivity extends Activity {
                 if (f.isDirectory() && removeEmpty(f, false)) continue;
                 empty = false;
             }
-        if (empty && !keep) dir.delete();
+        if (inside == null) throw new Exception("cannot list " + dir);
+        if (empty && !keep && !dir.delete() && dir.exists()) throw new Exception("cannot remove " + dir);
         return empty;
     }
 
@@ -417,7 +530,7 @@ public class SaveFolderActivity extends Activity {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED,
                 DocumentsContract.Document.COLUMN_MIME_TYPE }, null, null, null)) {
-            if (c == null) throw new Exception("the mods folder can't be read");
+            complete(c);
             while (c.moveToNext()) {
                 String name = c.getString(1);
                 if (name == null || name.startsWith(".") || name.contains("/")) continue;   // never outside 'dir'
@@ -431,28 +544,29 @@ public class SaveFolderActivity extends Activity {
                 // within 2 s: some file systems keep whole seconds
                 if (target.isFile() && target.length() == size && (time == 0 || Math.abs(target.lastModified() - time) < 2000)) continue;
                 if (target.isDirectory()) deleteAll(target);
-                File part = new File(dir, name + ".part");
-                try (InputStream in = resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)));
-                     OutputStream out = new FileOutputStream(part)) {
-                    if (in == null) throw new Exception(name + " can't be read");
-                    byte[] buffer = new byte[1 << 16];
-                    int n;
-                    while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+                File part = File.createTempFile(".mirror-", ".part", dir);
+                try {
+                    try (InputStream in = resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)));
+                         OutputStream out = new FileOutputStream(part)) {
+                        copy(in, out, name);
+                    }
+                    if (!part.renameTo(target)) throw new Exception(name + " can't be copied");
+                } finally {
+                    if (part.exists()) deleteAll(part);
                 }
-                if (target.exists()) target.delete();
-                if (!part.renameTo(target)) throw new Exception(name + " can't be copied");
                 if (time > 0) target.setLastModified(time);
                 copied++;
             }
         }
         File[] had = dir.listFiles();
-        if (had != null) for (File f : had) if (!keep.contains(f.getName())) deleteAll(f);
+        if (had == null) throw new Exception("cannot list " + dir);
+        for (File f : had) if (!keep.contains(f.getName())) deleteAll(f);
         return copied;
     }
 
-    static void deleteAll(File f) {
+    static void deleteAll(File f) throws Exception {
         File[] inside = f.listFiles();
         if (inside != null) for (File g : inside) deleteAll(g);
-        f.delete();
+        if (!f.delete() && f.exists()) throw new Exception("cannot remove " + f);
     }
 }

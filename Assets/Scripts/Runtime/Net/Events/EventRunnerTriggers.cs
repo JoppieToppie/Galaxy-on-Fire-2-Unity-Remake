@@ -26,7 +26,8 @@ namespace GoF2Remake.Events
                 if (players.Count == 0 && error != null && error != NetCommands.NobodyMatches) throw new Exception(error);
                 if (players.Count == 0) return 0;
                 float seconds = Mathf.Max(0f, (float)Eval(Fill(s.b)));   // "20" or "{seconds}"
-                var ask = new PendingAsk { id = nextAsk++, bodies = s.bodies, vote = s.op == Op.Vote, deadline = seconds > 0f ? now + seconds : float.PositiveInfinity };
+                if (seconds > 0f) seconds = Mathf.Max(2f, seconds);
+                var ask = new PendingAsk { id = nextAsk++, bodies = s.bodies, vote = s.op == Op.Vote, seconds = seconds };
                 if (nextAsk > 1000000) nextAsk = 1;
                 // The question may start with "<speaker> :" (NetAdmin.ResolveSpeaker, as /dialog): its spec travels with \u001e.
                 string question = NetChat.Clean(Fill(s.parts[0])), speaker = "";
@@ -37,7 +38,13 @@ namespace GoF2Remake.Events
                 string payload = string.Join("\u001f", texts);
                 foreach (var p in players)
                 {
+                    // A pilot can only answer one question at a time. Skip their previous prompt.
+                    foreach (var run in runs)
+                        foreach (var previous in run.asks.Values)
+                            previous.waiting.Remove(p.OwnerClientId);
                     ask.waiting.Add(p.OwnerClientId);
+                    // Allow five seconds for display even if the local UI or a remote acknowledgement never arrives.
+                    ask.deadlines[p.OwnerClientId] = seconds > 0f ? now + 5f + seconds : float.PositiveInfinity;
                     EventHost.Send(p.OwnerClientId, NetAdmin.Order.Ask, ask.id, 0, 0, payload, "Server");
                 }
                 asks[ask.id] = ask;
@@ -47,8 +54,14 @@ namespace GoF2Remake.Events
             /// <summary>Everyone answered (or left), or the time is up.</summary>
             bool AskDone(PendingAsk ask, float now)
             {
-                ask.waiting.RemoveWhere(id => EventHost.Find(id) == null);
-                return ask.waiting.Count == 0 || now >= ask.deadline;
+                ask.waiting.RemoveWhere(id =>
+                {
+                    if (EventHost.Find(id) == null) return true;
+                    if (now < ask.deadlines[id]) return false;
+                    EventHost.Send(id, NetAdmin.Order.Ask, -ask.id, 0, 0, "", "Server");
+                    return true;
+                });
+                return ask.waiting.Count == 0;
             }
 
             /// <summary>The question off the screens of those who didn't answer.</summary>
@@ -69,7 +82,15 @@ namespace GoF2Remake.Events
             /// <summary>NetState.AnswerRpc (server): a player's answer (0 = skipped): its block runs with them as @trigger.</summary>
             internal void OnAnswer(ulong client, int id, int choice)
             {
-                if (ended || !asks.TryGetValue(id, out var ask) || !ask.waiting.Remove(client)) return;
+                if (ended || !asks.TryGetValue(id, out var ask) || !ask.waiting.Contains(client)) return;
+                float now = EventHost.Now;
+                if (now >= ask.deadlines[client]) return;
+                if (choice == -1)
+                {
+                    if (ask.seconds > 0f && ask.visible.Add(client)) ask.deadlines[client] = now + ask.seconds;
+                    return;
+                }
+                ask.waiting.Remove(client);
                 if (choice >= 1 && choice <= ask.counts.Length) ask.counts[choice - 1]++;
                 if (ask.vote) return;   // a vote's block runs once, when it is decided
                 if (choice < 1 || choice > ask.bodies.Length || ask.bodies[choice - 1] < 0) return;
@@ -116,17 +137,31 @@ namespace GoF2Remake.Events
                 string was = running;
                 Debug.Log($"Server: the event {was} starts {name}");
                 // A lasting run hands its place to the next one: a quest is done, a bar mission's record goes to the new graph.
-                GraphQuestState next = null;
+                var next = record == null ? null : new GraphQuestState
+                {
+                    name = name, kind = record.kind, title = record.title, station = record.station, offer = record.offer, once = record.once
+                };
+                int before = runs.Count;
+                string answer = EventRunner.Start(name, text, from, by, given, team, station, next, replacing: this);
+                if (runs.Count == before)
+                {
+                    // A refused successor can be restored after its graph is corrected. Keep it out of failure cleanup.
+                    if (next?.kind == GraphQuestState.KindMission)
+                    {
+                        Session.GraphQuests.Remove(record);
+                        Session.GraphQuests.Add(next);
+                        record = null;
+                    }
+                    throw new Exception(answer);
+                }
                 if (record != null)
                 {
                     Session.GraphQuests.Remove(record);
                     if (record.kind == GraphQuestState.KindQuest) QuestDone(running, info);
-                    next = new GraphQuestState { name = name, kind = record.kind, title = record.title, station = record.station, offer = record.offer, once = record.once };
                     Session.GraphQuests.Add(next);
                     record = null;
                 }
-                End();
-                string answer = EventRunner.Start(name, text, from, by, given, team, station, next);
+                End(switching: true);
                 NoticeScope(answer);
             }
 

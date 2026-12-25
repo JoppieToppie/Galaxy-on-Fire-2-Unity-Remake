@@ -66,5 +66,9 @@ namespace GoF2Remake.Flight
 
         /// <summary>The score is a rock under the crosshair.</summary>
         public static bool IsUnderCrosshair(float score) => score <= UnderCrosshair / 2f;
+
+        /// <summary>The dock action belongs to the target currently under the player's lock and is not shown outside its
+        /// interaction range. Keeping this as a small rule makes the HUD precedence testable without a scene.</summary>
+        public static bool DockPromptVisible(bool stationIsCurrentTarget, bool inRange) => stationIsCurrentTarget && inRange;
     }
 }

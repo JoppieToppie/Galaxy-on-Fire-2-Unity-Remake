@@ -45,7 +45,15 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(d.Step(16f, true, out float share));
             Assert.AreEqual(0f, share, "it starts; the mending comes in the frames after");
             float total = 0f;
-            for (int i = 0; i < 400 && d.Active; i++) { Assert.IsFalse(d.Step(10f, true, out share)); total += share; }
+            int steps = 0;
+            while (steps < 400 && d.Active)
+            {
+                Assert.IsFalse(d.Step(10f, true, out share));
+                total += share;
+                if (++steps == 150) Assert.AreEqual(WingmanDevice.RepairShare / 2f, total, 1e-4f);
+            }
+            Assert.AreEqual(300, steps);
+            Assert.IsFalse(d.Active);
             Assert.AreEqual(WingmanDevice.RepairShare, total, 1e-4f);
             Assert.IsFalse(d.Ready, "cooling down");
             Assert.IsFalse(d.Step(WingmanDevice.CooldownMs - 1f, true, out _));

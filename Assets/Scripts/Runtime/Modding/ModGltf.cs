@@ -8,11 +8,26 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using GLTFast.Loading;
 
 namespace GoF2Remake.Modding
 {
     public static class ModGltf
     {
+        // Mod models are self-contained. Embedded resources are handled directly by glTFast.
+        sealed class EmbeddedOnly : IDownloadProvider, ITextureDownload
+        {
+            public Task<IDownload> Request(System.Uri url) => Task.FromResult<IDownload>(this);
+            public Task<ITextureDownload> RequestTexture(System.Uri url, bool nonReadable) => Task.FromResult<ITextureDownload>(this);
+            public bool Success => false;
+            public string Error => "External model resources are unsupported.";
+            public byte[] Data => null;
+            public string Text => null;
+            public bool? IsBinary => null;
+            public Texture2D Texture => null;
+            public void Dispose() { }
+        }
+
         /// <summary>The model read by glTFast (null: glTFast couldn't read it). The import owns the meshes and materials:
         /// keep it until they go, then Dispose it.</summary>
         public static async Task<GLTFast.GltfImport> Load(ModInfo mod, byte[] bytes, GLTFast.IDeferAgent agent)
@@ -21,9 +36,8 @@ namespace GoF2Remake.Modding
             try { stripped = await Task.Run(() => ModGlbImages.Strip(bytes)); }
             catch (System.Exception e) { Debug.LogWarning($"Mods: {mod.Id}: a model's images are left to glTFast ({e.Message})"); }
             System.Func<int, ModGlbImages.Role, float, float, Texture2D> images = null;
-            if (stripped != null)
+            if (stripped != null && stripped.images.Count > 0)
             {
-                bytes = stripped.glb;
                 var tasks = new List<Task>();
                 foreach (var img in stripped.images.Values)
                 {
@@ -33,9 +47,20 @@ namespace GoF2Remake.Modding
                     foreach (var f in img.mrFactors)
                         tasks.Add(ModMaterials.PreloadImage(mod, img.hash, img.ext, img.bytes, ModGlbImages.Role.MetallicRoughness, f.metal, f.rough));
                 }
-                await Task.WhenAll(tasks);
-                foreach (var img in stripped.images.Values) img.bytes = null;
-                images = (texture, role, metal, rough) =>
+                bool ready = true;
+                try { await Task.WhenAll(tasks); }
+                catch (System.Exception e) { ready = false; mod.Warnings.Add(e.Message); }
+                foreach (var img in stripped.images.Values)
+                {
+                    img.bytes = null;
+                    foreach (var role in new[] { ModGlbImages.Role.Color, ModGlbImages.Role.Normal })
+                        if ((img.roles & role) != 0 && ModMaterials.Image(mod, img.hash, role) == null) ready = false;
+                    foreach (var f in img.mrFactors)
+                        if (ModMaterials.Image(mod, img.hash, ModGlbImages.Role.MetallicRoughness, f.metal, f.rough) == null) ready = false;
+                }
+                if (!ready) mod.Warnings.Add("An embedded image failed to load. Using the original model.");
+                else bytes = stripped.glb;
+                if (ready) images = (texture, role, metal, rough) =>
                     stripped.textureImage.TryGetValue(texture, out int i) && stripped.images.TryGetValue(i, out var img)
                         ? ModMaterials.Image(mod, img.hash, role, metal, rough) : null;
             }
@@ -45,9 +70,11 @@ namespace GoF2Remake.Modding
             // A material's GoF3 environment cube (its "extras"), loaded once per mod and path (ModMaterials.Texture's cache).
             System.Func<string, Texture2D> cubes = stripped == null || stripped.gof3Cube.Count == 0 ? null
                 : name => stripped.gof3Cube.TryGetValue(name, out var path) ? ModMaterials.Texture(mod, path, true) : null;
-            var import = new GLTFast.GltfImport(null, agent, new ModGltfMaterials(images, stripped?.gof3, cubes, stripped != null && stripped.glow.Count > 0 ? stripped.glow : null), log);
+            var import = new GLTFast.GltfImport(new EmbeddedOnly(), agent, new ModGltfMaterials(images, stripped?.gof3, cubes, stripped != null && stripped.glow.Count > 0 ? stripped.glow : null,
+                stripped != null && stripped.unlit.Count > 0 ? stripped.unlit : null, stripped?.materialKeys), log);
             var settings = new GLTFast.ImportSettings { GenerateMipMaps = true, AnisotropicFilterLevel = 8 };
-            if (await import.Load(bytes, null, settings)) return import;
+            try { if (await import.Load(bytes, null, settings)) return import; }
+            catch { import.Dispose(); throw; }
             import.Dispose();
             if (log.Items != null)
                 foreach (var item in log.Items)

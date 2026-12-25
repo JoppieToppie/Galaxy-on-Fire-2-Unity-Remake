@@ -26,7 +26,7 @@ namespace GoF2Remake.Events
         public static bool ScreensActive => NetGame.Active || LocalEvents.Running;
 
         static readonly List<IPilot> local = new List<IPilot> { LocalPilot.Instance };
-        static readonly List<IPilot> net = new List<IPilot>();
+        static IPilot[] net = System.Array.Empty<IPilot>();
 
         /// <summary>Every player.</summary>
         public static IReadOnlyList<IPilot> Pilots
@@ -34,14 +34,48 @@ namespace GoF2Remake.Events
             get
             {
                 if (Local) return local;
-                net.Clear();
-                foreach (var p in NetPlayer.All) net.Add(p);
+                // Nested selectors can read Pilots while another reader is enumerating it.
+                // Replace the snapshot only when membership changes, keeping old readers stable.
+                var players = NetPlayer.All;
+                bool changed = net.Length != players.Count;
+                for (int i = 0; !changed && i < players.Count; i++)
+                    changed = !ReferenceEquals(net[i], players[i]);
+                if (changed)
+                {
+                    var snapshot = new IPilot[players.Count];
+                    for (int i = 0; i < players.Count; i++) snapshot[i] = players[i];
+                    net = snapshot;
+                }
                 return net;
             }
         }
 
         /// <summary>This game's own pilot name (a session's NetPlayer.Local, single player's pilot): %player% in texts.</summary>
-        public static string LocalName => Local ? LocalPilot.Instance.DisplayName : NetPlayer.Local != null ? NetPlayer.Local.DisplayName : "";
+        public static string LocalName
+        {
+            get
+            {
+                if (Local) return LocalPilot.Instance.DisplayName;
+                string name = NetPlayer.Local != null ? NetPlayer.Local.DisplayName : NetGame.Clean(NetGame.PlayerName);
+                return string.IsNullOrWhiteSpace(name) ? StoryTable.SpeakerName(0) : name;
+            }
+        }
+
+        // Server-approved identity keys take priority; the session also carries
+        // the selection in single-player saves and persistent multiplayer profiles.
+        public static string LocalRaceKey => !Local && !string.IsNullOrEmpty(NetProfileClient.SelectedRace)
+            ? NetProfileClient.SelectedRace : Session.PlayerIdentityRace;
+        public static string LocalPortraitKey => !Local && !string.IsNullOrEmpty(NetProfileClient.SelectedPortrait)
+            ? NetProfileClient.SelectedPortrait : Session.PlayerIdentityPortrait;
+
+        public static string Personalize(string text)
+        {
+            text = text ?? "";
+            if (text.Contains("%player_race%"))
+                text = text.Replace("%player_race%", GameNames.Race(PlayerIdentity.TryResolveRace(LocalRaceKey, out int id) ? id : 0));
+            if (text.Contains("%player%")) text = text.Replace("%player%", LocalName ?? "");
+            return text;
+        }
 
         /// <summary>The player with that id (null: none).</summary>
         public static IPilot Find(ulong id) => Local ? (id == 0 ? LocalPilot.Instance : null) : NetSquad.Find(id);
@@ -128,6 +162,7 @@ namespace GoF2Remake.Events
             public ulong killer;   // ulong.MaxValue: not destroyed by a player
             public long key;
             public bool flying;
+            public bool destroyed;     // really destroyed (by anyone), not just absent or hidden for a cutscene
             public string name;        // Spawn's "named" (the lock-plate name), "" = none
             public Vector3 position;   // game units, in its station's orbit
         }
@@ -154,7 +189,7 @@ namespace GoF2Remake.Events
                     ships.Add(new Ship
                     {
                         tag = s.Spec.eventTag, station = Session.StationIndex, key = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(s), flying = alive && s.gameObject.activeInHierarchy,
-                        killer = !alive && t != null && !t.killedByNpc ? 0UL : ulong.MaxValue,
+                        killer = !alive && t != null && !t.killedByNpc ? 0UL : ulong.MaxValue, destroyed = t != null && !alive,
                         name = t != null ? t.displayName ?? "" : "", position = ToGame(s.transform.position),
                     });
                 }
@@ -163,7 +198,7 @@ namespace GoF2Remake.Events
             foreach (var proxy in Object.FindObjectsByType<NetProxy>())
             {
                 if (proxy == null || !proxy.IsSpawned || proxy.EventTag == 0) continue;
-                ships.Add(new Ship { tag = proxy.EventTag, station = proxy.Station, killer = proxy.Killer, flying = proxy.FlyingNow,
+                ships.Add(new Ship { tag = proxy.EventTag, station = proxy.Station, killer = proxy.Killer, flying = proxy.FlyingNow, destroyed = !proxy.FlyingNow,
                                      key = (long)proxy.NetworkObjectId,   // (the same through a handover to another game)
                                       name = proxy.Label, position = ToGame(proxy.WorldPosition) });   // (the pose stream's: a server draws nothing)
             }

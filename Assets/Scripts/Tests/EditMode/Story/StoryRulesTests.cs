@@ -506,6 +506,18 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void PrismRecoveryKeepsBraMurrClosedUntilDelivery()
+        {
+            AtStep(139);
+            Assert.IsTrue(Story.BlocksDocking(131, false));
+            AtStep(140);
+            Assert.IsTrue(Story.BlocksDocking(131, false));
+            Assert.IsFalse(Story.BlocksDocking(112, false));
+            AtStep(141);
+            Assert.IsFalse(Story.BlocksDocking(131, false));
+        }
+
+        [Test]
         public void VosskShipAndSignatureNeededAt139()
         {
             AtStep(139);
@@ -714,8 +726,8 @@ namespace GoF2Remake.Tests
         public void NoMarkerDuringHunts(int index)
         {
             AtStep(index);
-            int target = Story.Mission.station;
-            Assert.IsFalse(Story.MapMarks(target));
+            foreach (var station in Db.Stations) Assert.IsFalse(Story.MapMarks(station.index), "station " + station.index);
+            Assert.AreEqual(Story.Mission.station, Story.MapTarget, "map centre remains separate from the hidden icon");
         }
 
         // ---- docking (ModStation::OnInitialize, campaign_flow.md 3.1) -----------------------------------------

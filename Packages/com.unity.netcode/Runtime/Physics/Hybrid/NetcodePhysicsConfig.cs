@@ -17,17 +17,17 @@ namespace Unity.Netcode
     public sealed class NetcodePhysicsConfig : MonoBehaviour
     {
         /// <summary>
-        /// Configure how the PhysicsSystemGroup should update inside the <see cref="PredictedFixedStepSimulationSystemGroup"/>.
-        /// By default, this option is set to <see cref="PhysicGroupRunMode.LagCompensationEnabledOrKinematicGhosts"/> (preserve the original behavior).
-        /// However, in general, a more correct settings would be to either use <see cref="PhysicGroupRunMode.LagCompensationEnabledOrAnyPhysicsEntities"/>, or <see cref="PhysicGroupRunMode.AlwaysRun"/>.
+        /// Configure how the PhysicsSystemGroup should update inside the <see cref="PredictedFixedStepSimulationSystemGroup"/>, for both Unity Physics and GameObject physics.
+        /// By default, this option is set to <see cref="PhysicGroupRunMode.InheritOrAuto"/>, which doesn't override the project-wide <see cref="NetcodeConfig.PhysicsRunMode"/>.
+        /// Any other value overrides it for the scene this config is baked into.
         /// </summary>
         /// <remarks>
-        /// For the client, in particular, because physics can update only if the prediction loop runs,
-        /// in order to have this settings be used, it is necessary to configure the PredictedSimulationSystemGroup to always update
-        /// (by using the <see cref="ClientTickRate.PredictionLoopUpdateMode"/> property and set that to <see cref="PredictionLoopUpdateMode.AlwaysRun"/>).
+        /// For the client, in particular, physics can update only if the prediction loop runs. The prediction loop runs once the client has a valid server tick,
+        /// unless the deprecated <see cref="ClientTickRate.PredictionLoopUpdateMode"/> is set to <see cref="PredictionLoopUpdateMode.RequirePredictedGhost"/>, which also requires predicted ghosts to be present.
+        /// Use <see cref="PhysicGroupRunMode.UserControlled"/> to stop netcode from stepping physics (and from changing <c>Physics.simulationMode</c>) altogether.
         /// </remarks>
-        [Tooltip("Configure how the PhysicsSystemGroup should update inside the <b>PredictedFixedStepSimulationSystemGroup</b>.\nBy default, this option is set to <b>PhysicGroupRunMode.LagCompensationEnabledOrKinematicGhosts</b> (preserve the original behavior).\nHowever, in general, a more correct settings would be to either use <b>PhysicGroupRunMode.LagCompensationEnabledOrAnyPhysicsEntities</b>, or <b>PhysicGroupRunMode.AlwaysRun</b>.\n\n<b>For the client, in particular, because physics can update only if the prediction loop runs, in order to have this settings be used, <color=yellow>it is necessary to configure the PredictedSimulationSystemGroup to always update (by using the ClientTickRate.PredictionLoopUpdateMode property and set that to PredictionLoopUpdateMode.AlwaysRun</color>).</b>")]
-        public PhysicGroupRunMode PhysicGroupRunMode;
+        [Tooltip("Configure how the PhysicsSystemGroup should update inside the <b>PredictedFixedStepSimulationSystemGroup</b>, for both Unity Physics and GameObject physics.\nBy default, this option is set to <b>PhysicGroupRunMode.InheritOrAuto</b>, which doesn't override the project-wide <b>NetcodeConfig.PhysicsRunMode</b>. Any other value overrides it for this scene.\n\n<b>For the client, in particular, physics can update only if the prediction loop runs.</b> The prediction loop runs once the client has a valid server tick, unless the deprecated <b>ClientTickRate.PredictionLoopUpdateMode</b> is set to <b>RequirePredictedGhost</b>, which also requires predicted ghosts to be present.\n\nUse <b>PhysicGroupRunMode.UserControlled</b> to stop netcode from stepping physics (and from changing Physics.simulationMode) altogether.")]
+        public PhysicGroupRunMode PhysicGroupRunMode = PhysicGroupRunMode.InheritOrAuto;
         /// <summary>
         /// Set to true to enable the use of the LagCompensation system. Server and Client will start recording the physics world state in the PhysicsWorldHistory buffer,
         /// which size can be further configured for by changing the ServerHistorySize and ClientHistorySize properties.
@@ -72,10 +72,16 @@ namespace Unity.Netcode
                     DeepCopyDynamicColliders = authoring.DeepCopyDynamicColliders,
                 });
             }
-            AddComponent(entity, new PhysicsGroupConfig()
+#pragma warning disable CS0618
+            var overridesProjectRunMode = authoring.PhysicGroupRunMode is not (PhysicGroupRunMode.InheritOrAuto or PhysicGroupRunMode.LagCompensationEnabledOrKinematicGhosts);
+#pragma warning restore CS0618
+            if (overridesProjectRunMode)
             {
-                PhysicsRunMode = authoring.PhysicGroupRunMode
-            });
+                AddComponent(entity, new PhysicsGroupConfig()
+                {
+                    PhysicsRunMode = authoring.PhysicGroupRunMode
+                });
+            }
             if (authoring.ClientNonGhostWorldIndex != 0)
                 AddComponent(entity, new PredictedPhysicsNonGhostWorld{Value = authoring.ClientNonGhostWorldIndex});
         }

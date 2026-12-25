@@ -108,6 +108,12 @@ namespace GoF2Remake.Tests
             var e = new GunEcho(500f, 60f, 0f, 8);
             for (int i = 0; i < GunEcho.Capacity + 4; i++) e.Schedule(new Vector3(i, 0f, 0f));
             Assert.AreEqual(GunEcho.Capacity, e.Waiting);
+            var fired = new List<Vector3>();
+            e.Tick(1000f, fired.Add);
+            // Simultaneous echoes may fire in any order.
+            var expected = new List<Vector3>();
+            for (int i = 0; i < GunEcho.Capacity; i++) expected.Add(new Vector3(i, 0f, 0f));
+            CollectionAssert.AreEquivalent(expected, fired);
         }
 
         [Test]

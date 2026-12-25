@@ -104,7 +104,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(FactionBounties.Refusal.Cooldown, why);
             Assert.AreEqual(1, f.Claim("a", "c", false, r => 0, 3, out _).Count, "anyone else may");
             for (int i = 0; i < 10; i++) f.NoteKill("a", "Ace", Terran);
-            f.Update(4, (t, r) => standing[t]);
+            f.Update(FactionBounties.PairCooldown, (t, r) => standing[t]);   // still live when the cooldown ends
             Assert.AreEqual(1, f.Claim("a", "b", false, r => 0, 1 + FactionBounties.PairCooldown, out _).Count, "after a day again");
         }
 
@@ -120,12 +120,15 @@ namespace GoF2Remake.Tests
 
             f = Wanted("a", Terran, 10, new Dictionary<string, int> { ["a"] = -90 });
             Assert.AreEqual(1, f.Active.Count);
+            for (int i = 0; i < 10; i++) f.NoteKill("b", "Bee", Terran);
+            Assert.AreEqual(10, f.Kills("b", Terran));
             f.On = false;
             Assert.IsEmpty(f.Claim("a", "b", false, r => 0, 1, out var why), "no payout");
             Assert.AreEqual(FactionBounties.Refusal.NoBounty, why, "no refusal notice either");
             Assert.IsEmpty(f.Update(2, (t, r) => -90), "dropped silently");
             Assert.IsEmpty(f.Active);
             f.On = true;
+            Assert.AreEqual(0, f.Kills("b", Terran));
             Assert.IsEmpty(f.Update(3, (t, r) => -90), "the kills counted before were dropped too");
         }
 

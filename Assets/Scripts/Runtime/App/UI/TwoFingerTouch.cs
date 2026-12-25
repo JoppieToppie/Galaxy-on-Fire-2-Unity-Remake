@@ -12,6 +12,7 @@ namespace GoF2Remake.UI
     {
         float span = -1f;
         Vector2 mid;
+        int first, second;
 
         /// <summary>Once a frame: true while two or more fingers are down. 'zoom' is the distance factor since the last frame
         /// (above 1 = pinched together: further out), 'pan' the fingers' midpoint movement in 1080p pixels, y up (both
@@ -22,22 +23,31 @@ namespace GoF2Remake.UI
             pan = Vector2.zero;
             var ts = Touchscreen.current;
             Vector2 a = Vector2.zero, b = Vector2.zero;
-            int n = 0;
+            int n = 0, idA = 0, idB = 0;
             if (ts != null)
                 foreach (var t in ts.touches)
                 {
                     if (!t.press.isPressed) continue;
-                    if (n == 0) a = t.position.ReadValue(); else if (n == 1) b = t.position.ReadValue();
+                    if (n == 0) { a = t.position.ReadValue(); idA = t.touchId.ReadValue(); }
+                    else if (n == 1) { b = t.position.ReadValue(); idB = t.touchId.ReadValue(); }
                     n++;
                 }
             if (n < 2) { span = -1f; return false; }
+            return Sample(idA, a, idB, b, out zoom, out pan);
+        }
+
+        internal bool Sample(int idA, Vector2 a, int idB, Vector2 b, out float zoom, out Vector2 pan)
+        {
+            zoom = 1f;
+            pan = Vector2.zero;
             float s = (a - b).magnitude;
             var m = (a + b) * 0.5f;
-            if (span > 1f && s > 1f)
+            if (first == idA && second == idB && span > 1f && s > 1f)
             {
                 zoom = span / s;
                 pan = (m - mid) * (1080f / Mathf.Max(1, Screen.height));
             }
+            first = idA; second = idB;
             span = s;
             mid = m;
             return true;

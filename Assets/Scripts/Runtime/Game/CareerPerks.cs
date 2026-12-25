@@ -128,11 +128,9 @@ namespace GoF2Remake.Data
             foreach (var s in new[] { fs.original, fs.free })
             {
                 if (s == null) continue;
-                s.agility *= handling;
                 s.boostRechargeMs = Mathf.RoundToInt(s.boostRechargeMs * recharge);
                 s.boostDurationMs = Mathf.RoundToInt(s.boostDurationMs * duration);
             }
-            fs.agility *= handling;
             fs.boostRechargeMs = Mathf.RoundToInt(fs.boostRechargeMs * recharge);
             fs.boostDurationMs = Mathf.RoundToInt(fs.boostDurationMs * duration);
         }

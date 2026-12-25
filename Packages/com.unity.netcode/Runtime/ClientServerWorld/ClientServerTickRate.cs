@@ -456,17 +456,21 @@ namespace Unity.Netcode
     }
 
     /// <summary>
-    /// Configure when the prediction loop should run on the client.
+    /// Deprecated. Configure when the prediction loop should run on the client. The loop now runs by default once the client has a valid
+    /// server tick (<see cref="AlwaysRun"/>); <see cref="RequirePredictedGhost"/> remains as an opt-in and will be removed in a future release.
     /// </summary>
+    [Obsolete("The client prediction loop now always runs once the client has a valid server tick (the AlwaysRun default). RequirePredictedGhost still skips it while no predicted ghosts exist, but will be removed in a future release.", false)]
     [MovedFrom(true, "Unity.NetCode")]
     public enum PredictionLoopUpdateMode
     {
         /// <summary>
-        /// The prediction loop will run the prediction systems only if there is at least one predicted ghost spawned on the client.
+        /// Deprecated. The prediction loop will run the prediction systems only if there is at least one predicted ghost spawned on the client.
+        /// This saves some CPU cycles while no predicted ghosts exist, at the cost of physics and every other system in the prediction loop not running
+        /// (for example, you can't raycast against static geometry to spawn the first predicted ghost).
         /// </summary>
         RequirePredictedGhost,
         /// <summary>
-        /// The prediction loop will always run, regardless of whether or not any predicted ghosts are spawned on the client.
+        /// The default. The prediction loop will always run once the client has a valid server tick, regardless of whether or not any predicted ghosts are spawned on the client.
         /// </summary>
         AlwaysRun
     }
@@ -670,17 +674,18 @@ In other words: If no user-code classification system is written for a predicted
         [Tooltip("Any time ANY predicted ghost must rollback, this setting forces ALL predicted ghosts to rollback to the same tick, eliminating \"partial rollbacks\" caused by snapshots that omit some predicted ghosts (e.g. excluded by <b>Importance</b>, <b>MaxSendRate</b>, relevancy, or per-packet size limits).\n\n<b>CPU and memory cost</b> - re-simulates every predicted ghost on every rollback, and prediction-history memory grows because a multi-tick ring of backups is retained per chunk.")]
         public bool AlwaysRollbackAllPredictedGhosts;
         /// <summary>
-        /// Configure how the client should run the prediction loop systems. By default, the client runs the systems inside the <see cref="PredictedSimulationSystemGroup"/> (and consequently also the ones in <see cref="PredictedFixedStepSimulationSystemGroup"/>)
-        /// only if there are predicted ghosts in the world. This is a good behaviour in general, as it saves some CPU cycles. However, it can be unintuitive, as there are situations where you would like to have these systems always run. For example:
-        /// <list type="bullet">>
+        /// Deprecated. Configure how the client should run the prediction loop systems. By default, the client now runs the systems inside the <see cref="PredictedSimulationSystemGroup"/> (and consequently also the ones in <see cref="PredictedFixedStepSimulationSystemGroup"/>)
+        /// whenever it has a valid server tick, whether or not predicted ghosts are in the world (<see cref="Unity.Netcode.PredictionLoopUpdateMode.AlwaysRun"/>).
+        /// Set <see cref="Unity.Netcode.PredictionLoopUpdateMode.RequirePredictedGhost"/> to only run them while predicted ghosts are in the world. This saves some CPU cycles, but it can be unintuitive, as there are situations where you would like to have these systems always run. For example:
+        /// <list type="bullet">
         /// <item>You would like to ray cast against the physics world, even in cases where there are only interpolated ghosts and/or static geometry present. I.e. In order to spawn a predicted ghost in first place, you need to raycast against the static geometry.</item>
         /// <item>You want some systems to act on both interpolated and predicted ghosts (and run in the same group, with certain caveats, of course). An example could be a "dead-reckoned" static, interpolated ghost that rarely updates (i.e. it has very low importance).</item>
         /// </list>
-        /// It is important to understand the implications of selecting the alternative mode, <see cref="PredictionLoopUpdateMode.AlwaysRun"/>, especially from a CPU cost perspective. In that case, because the systems will run all the time,
-        /// it is fundamental to prevent doing work when said work is un-necessary. Example: Scheduling jobs with empty queries. While it is, in general, already the case that most of the idiomatic foreach and jobs etc are going to be a no-op,
+        /// Because the systems now run all the time by default, it is fundamental to prevent doing work when said work is un-necessary. Example: Scheduling jobs with empty queries. While it is, in general, already the case that most of the idiomatic foreach and jobs etc are going to be a no-op,
         /// you may still incur some extra CPU overhead, just because of the systems update. Best practice is to use RequireForUpdate (or similar) checks, as preconditions for the system to run.
         /// </summary>
-        [Tooltip("Denotes if the client should run the prediction loop systems, even if no predicted ghosts are present in the client world. By default, the client doesn't run the systems inside the PredictedSimulationSystemGroup (and consequently, nor the ones in PredictedFixedStepSimulationSystemGroup) if there are no predicted ghosts.\n\nThis is a good behaviour in general, that saves some CPU cycles. However, it may be unintuitive, as there are situations where you would like to have these systems always run. For example:\n\n - You would like to ray cast against the physics world, even in cases where there are only interpolated ghosts and/or static geometry present. I.e. In order to spawn a predicted ghost in first place, you need to raycast against the static geometry.\n\n - You want some systems to act on both interpolated and predicted ghosts (and run in the same group, with certain caveats, of course). An example could be a \"dead-reckoned\" static, interpolated ghost that rarely updates (i.e. it has very low importance).")]
+        [Tooltip("Deprecated. Denotes if the client should run the prediction loop systems, even if no predicted ghosts are present in the client world. By default, the client now runs the systems inside the PredictedSimulationSystemGroup (and consequently also the ones in PredictedFixedStepSimulationSystemGroup) whenever it has a valid server tick (AlwaysRun).\n\nRequirePredictedGhost only runs them while predicted ghosts are in the world. This saves some CPU cycles, but it may be unintuitive, as there are situations where you would like to have these systems always run. For example:\n\n - You would like to ray cast against the physics world, even in cases where there are only interpolated ghosts and/or static geometry present. I.e. In order to spawn a predicted ghost in first place, you need to raycast against the static geometry.\n\n - You want some systems to act on both interpolated and predicted ghosts (and run in the same group, with certain caveats, of course). An example could be a \"dead-reckoned\" static, interpolated ghost that rarely updates (i.e. it has very low importance).\n\nBecause the systems now run all the time by default, gate systems that must not run without predicted ghosts with RequireForUpdate (or similar).")]
+        [Obsolete("The client prediction loop now always runs once the client has a valid server tick (the AlwaysRun default). RequirePredictedGhost still skips it while no predicted ghosts exist, but will be removed in a future release.", false)]
         public PredictionLoopUpdateMode PredictionLoopUpdateMode;
         /// <summary>
         /// Multiplier used to compensate received snapshot rate jitter when calculating the Interpolation Delay.

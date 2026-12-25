@@ -108,6 +108,11 @@ namespace GoF2Remake.Modding
             // does the model's own engine glow (an "engineGlow" add part, the original's *_engine_glow_add).
             var glow = BuildEngineGlow(c, !flames && c.engineFx == null && !ownGlow);
             if (glow == null && ownGlow) glow = new GameObject("engine_glow");
+            if (glow != null && c.engineFx != null && EngineFx.Add(root, glow, c, mod) == null && !flames && !ownGlow)
+            {
+                Object.DestroyImmediate(glow);
+                glow = BuildEngineGlow(c);
+            }
             if (glow != null) parts.Add(glow);
             // The original's additive layers beside the hull (ships.json "addParts"), as the game's own ships have them
             // (Globals::getShipGroup): the lights always, the player's engine glow with the engines (under the glow part),
@@ -124,7 +129,6 @@ namespace GoF2Remake.Modding
                         if (spec.role == CustomAddPart.Engine) npcParts.Add(part);
                     }
                 }
-            if (glow != null && c.engineFx != null) EngineFx.Add(root, glow, c, mod);
             var glowSpecs = new List<CustomThrottleGlow> { c.throttleGlow };
             if (c.extraGlows != null) glowSpecs.AddRange(c.extraGlows);
             GameObject engineState = null;

@@ -42,7 +42,9 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The next Apply puts it straight at the target (shown again, a long way off).</summary>
         public void Snap() => snap = true;
 
-        public void Apply(Transform t, Quaternion rotation)
+        public void Apply(Transform t, Quaternion rotation) => Apply(t, rotation, Time.unscaledDeltaTime);
+
+        public void Apply(Transform t, Quaternion rotation, float deltaTime)
         {
             if (!has) return;
             float ahead = Mathf.Clamp(interval * 1.5f, MinAhead, MaxAhead);
@@ -53,7 +55,7 @@ namespace GoF2Remake.Multiplayer
                 snap = false;
                 return;
             }
-            float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime * Ease);
+            float k = 1f - Mathf.Exp(-deltaTime * Ease);
             t.SetPositionAndRotation(Vector3.Lerp(t.position, target, k), Quaternion.Slerp(t.rotation, rotation, k));
         }
     }

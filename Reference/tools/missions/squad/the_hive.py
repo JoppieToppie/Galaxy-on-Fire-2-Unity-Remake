@@ -91,7 +91,7 @@ mission = {
         dialog((KOV, d1)),
         {"type": "goto", "station": ST, "dock": False, "objective": o_launch},
         {"type": "questorbit", "station": ST},
-        {"type": "note", "text": "The Hive (a tough Vossk hull) holds still far out; every 30 s while it lives it launches drones, more as time goes on, at most ~18 launched in all. Quick kill bonus under 3 min."},
+        {"type": "note", "text": "The Hive (a tough Vossk hull) holds still far out; every 30 s while it lives it launches drones, more as time goes on, up to 18 per surviving pilot in the orbit. Quick kill bonus under 3 min."},
         {"type": "spawn", "who": "@r[orbit={st}]", "ship": 63, "count": 1, "race": "vossk", "behaviour": "enemy", "name": "Hive",
          "at": " ".join(map(str, HIVE)), "hull": "6 + 2 * (players - 1)"},
         {"type": "wait", "seconds": 3},

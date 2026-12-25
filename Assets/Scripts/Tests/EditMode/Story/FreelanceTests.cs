@@ -211,6 +211,17 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void APurchaseWithAStrayTargetIsHandedInAtTheClientsStation()
+        {
+            // #430: a save's goods mission whose target is not the agent's station (the old PickType fall-through).
+            Take(M(MissionType.Purchase, target: 45, client: 57, amount: 2, good: 122));
+            Shop.AddToCargo(122, 2);
+            Assert.AreEqual(Freelance.DockResult.Success, Freelance.CheckDocked(57), "the client's station");
+            Assert.AreEqual(Freelance.DockResult.Success, Freelance.CheckDocked(45), "the target, as before");
+            Assert.AreEqual(Freelance.DockResult.None, Freelance.CheckDocked(46));
+        }
+
+        [Test]
         public void InformerSucceedsAnywhereOnceTheSpyIsDead()
         {
             Take(M(MissionType.Informer, target: 45));

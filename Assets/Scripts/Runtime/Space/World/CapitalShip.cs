@@ -65,7 +65,7 @@ namespace GoF2Remake.World
         Traffic traffic;
         CombatAssets assets;
         int playerHits, playerDamage, playerDamageTotal;
-        bool warned, provoked, gearLoot;
+        bool warned, provoked;
         float sinceAttackMs = float.MaxValue, waveMs;
         int launched;
         Database db;
@@ -109,10 +109,12 @@ namespace GoF2Remake.World
             // Every enhanced host carries a crate (the Terran battleship had only a freighter's roll). Remake mods: a type's own
             // "loot" was rolled with its spec (TrafficPlan.RollNpcLoot), the game's crate added only with "keep".
             var loot = host.Spec.npcType?.loot;
-            if (loot == null) host.SetLoot(CapitalShips.RollLoot(db, out c.gearLoot));
+            host.capitalGear = (loot == null || loot.keep) && !NpcFactionWar.IsWarTag(host.Spec.eventTag) ? db : null;
+            if (host.Spec.noLoot && NpcFactionWar.IsWarTag(host.Spec.eventTag)) host.SetLoot(new List<ItemStack>());
+            else if (loot == null) host.SetLoot(CapitalShips.RollLoot(db, out _, false));
             else if (loot.keep)
             {
-                var all = CapitalShips.RollLoot(db, out c.gearLoot);
+                var all = CapitalShips.RollLoot(db, out _, false);
                 if (host.Spec.lootItem >= 0) CapitalShips.Add(all, host.Spec.lootItem, Mathf.Max(1, host.Spec.lootAmount));
                 if (host.Spec.extraLoot != null) foreach (var st in host.Spec.extraLoot) CapitalShips.Add(all, st.item, st.amount);
                 host.SetLoot(all);
@@ -176,7 +178,7 @@ namespace GoF2Remake.World
             if (sinceAttackMs < float.MaxValue) sinceAttackMs += dtMs;
             if (ship.Spec.fleetBattle) UpdateBattle(dtMs);
             if (ship.Spec.npcType == null || ship.Spec.npcType.Missiles) UpdateMissiles(dtMs);   // remake mods: "missiles": false
-            if (!CapitalShips.HasDeck(ship.Spec) || pads.Count == 0) return;
+            if (NpcFactionWar.IsWarTag(ship.Spec.eventTag) || !CapitalShips.HasDeck(ship.Spec) || pads.Count == 0) return;
             if (waveLeft > 0) { LaunchNext(); return; }
             if (launched >= CapitalShips.LaunchTotal(ship.Spec)) return;
             if (sinceAttackMs >= CapitalShips.UnderAttackMs) return;
@@ -415,7 +417,7 @@ namespace GoF2Remake.World
         {
             if (!missilesTried) SetupMissiles();
             if (missiles == null) return;
-            var lockTarget = missileTarget != null && missileTarget.Alive && !missileTarget.cloaked ? missileTarget : null;
+            var lockTarget = missileTarget != null && missileTarget.Alive && !missileTarget.cloaked && ship.Detects(missileTarget) ? missileTarget : null;
             BulletBatch.Update(missiles, dtMs, ship.HitTargets, lockTarget, missileRig, Camera.main, ship.transform.up);   // a boost shakes off the missiles in flight (Gun, Target.boosting)
             // ...and calls off the rest of the salvo at that ship.
             if (lockTarget != null && lockTarget.boosting) { missileTarget = lockTarget = null; salvoLeft = 0; }
@@ -448,7 +450,7 @@ namespace GoF2Remake.World
             foreach (var s in traffic.Ships)
             {
                 if (s == null || s.IsTurret || s.Spec.capital != 0 || !s.Target.Alive || s.Current != NpcShip.State.Fly || s.Target.cloaked) continue;
-                if (!Standing.RacesHostile(s.Race, ship.Race)) continue;
+                if (!Standing.RacesHostile(s.Race, ship.Race) || !ship.Detects(s.Target)) continue;
                 if ((ship.Target.NearestPoint(s.transform.position) - s.transform.position).sqrMagnitude > reach * reach) continue;
                 fighters.Add(s.Target);
             }
@@ -480,13 +482,13 @@ namespace GoF2Remake.World
         /// (the player only while hostile to it).</summary>
         Target PickMissileTarget()
         {
-            if (foe != null && foe.Target.Alive && foe.Current == NpcShip.State.Fly && !foe.Gone)
+            if (foe != null && foe.Target.Alive && foe.Current == NpcShip.State.Fly && !foe.Gone && ship.Detects(foe.Target))
                 return foe.Target;
             Target best = null;
             float bestD = CapitalShips.MissileRangeUnits * M;
             foreach (var e in ship.enemies)
             {
-                if (e == null || !e.Targetable || e.cloaked) continue;
+                if (e == null || !e.Targetable || e.cloaked || !ship.Detects(e)) continue;
                 bool hostile = e.isPlayer ? ship.Target.hostileToPlayer : e.isShip && e.race >= 0 && Standing.RacesHostile(e.race, ship.Race);
                 if (!hostile) continue;
                 float d = (ship.Target.NearestPoint(e.transform.position) - e.transform.position).magnitude;
@@ -497,7 +499,7 @@ namespace GoF2Remake.World
             if (remote != null && NpcShip.HostileToRemote != null)
                 foreach (var r in remote)
                 {
-                    if (r == null || !r.Alive || !r.isActiveAndEnabled || r.cloaked || !NpcShip.HostileToRemote(ship, r)) continue;
+                    if (r == null || !r.Alive || !r.isActiveAndEnabled || r.cloaked || !NpcShip.HostileToRemote(ship, r) || !ship.Detects(r)) continue;
                     float d = (ship.Target.NearestPoint(r.transform.position) - r.transform.position).magnitude;
                     if (d < bestD) { bestD = d; best = r; }
                 }
@@ -520,18 +522,16 @@ namespace GoF2Remake.World
             if (ship.Spec.fleetBattle)
             {
                 BattleOver(t);
-                // The battle is decided: this system's conflict zone is over (ConflictZones).
                 int system = Database.Shared.Stations.Find(x => x.index == Session.StationIndex)?.system ?? -1;
                 if (system >= 0) ConflictZones.End(system);
             }
-            if (CapitalShips.Killable(ship.Spec)) traffic.DestroyCapitalTurrets(ship.Spec);
-            if (t.killedByNpc) return;
+            if (CapitalShips.Killable(ship.Spec) || NpcFactionWar.IsWarTag(ship.Spec.eventTag)) traffic.DestroyCapitalTurrets(ship.Spec);
+            if (t.killedByNpc || NpcFactionWar.IsWarTag(ship.Spec.eventTag)) return;
             if (CapitalShips.Killable(ship.Spec))
             {
                 Standing.ApplyDelict(ship.Race, 20);
                 if (ship.Spec.capital == SpawnSpec.CapitalVossk) Achievements.Progress(39, ++Session.BattleshipsDestroyed);   // a battleship (1667) too
             }
-            if (gearLoot) Session.CapitalLootReadyAt = Session.PlaySeconds + CapitalShips.LootCooldownSeconds;
         }
 
         /// <summary>A fleet battle's capital ship died: the winners call it and pay a player who helped. Not when the enemy

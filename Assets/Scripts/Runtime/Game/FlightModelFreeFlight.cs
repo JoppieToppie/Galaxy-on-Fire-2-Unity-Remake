@@ -8,6 +8,17 @@ namespace GoF2Remake.Flight
 {
     public partial class FlightModel
     {
+        /// <summary>Free flight's own turn input for a world-space mouse aim. The rates and ramps include the active
+        /// flight rules and free-flight modifiers, so mouse aim does not borrow original-flight handling.</summary>
+        public Vector2 AimInputForDirection(Quaternion rotation, Vector3 aimWorld)
+        {
+            Vector2 offset = ViewAim.Offset(rotation, aimWorld);
+            float he = EffectiveHandling;
+            return new Vector2(ViewAim.Axis(offset.x, FreeTopYawRate(he) * Mathf.Rad2Deg,
+                                             1f / Mathf.Max(1e-6f, FreeYawRamp) * FreeTopYawRate(he) * Mathf.Rad2Deg),
+                               ViewAim.Axis(offset.y, FreeTopPitchRate(he) * Mathf.Rad2Deg,
+                                             1f / Mathf.Max(1e-6f, FreePitchRamp) * FreeTopPitchRate(he) * Mathf.Rad2Deg));
+        }
         /// <summary>Free flight: a fresh boost press would start one now (the pool at BoostRestartEnergy or more and not spent;
         /// EVERSPACE 2's StartBoosting returns silently on an empty pool).</summary>
         public bool CanStartBoost => hasBooster && !IsBoosting && boostEnergy >= R.boostRestartEnergy && !boostSpent;
@@ -35,7 +46,7 @@ namespace GoF2Remake.Flight
         /// (PlayerEgo's int(2 b / 100) + 2 u/ms, over the base 2) x 3.2 / 3, so the Me'al boosts like EVERSPACE 2's
         /// measured x3.2: Linear / Cyclotron x1.6, Synchrotron x2.67, Polytron x4.27.</summary>
         float FreeBoostFactor => OverheatedBoost(Style.boostFactor > 0 ? Style.boostFactor / 100f   // a mod's (ModFlight)
-            : boostSpeedValue > R.baseSpeed ? boostSpeedValue / R.baseSpeed * R.freeBoostScale : R.freeBoostFallback);
+            : boostSpeedValue > R.baseSpeed ? Mathf.Max(1f, boostSpeedValue / R.baseSpeed * R.freeBoostScale) : R.freeBoostFallback);
         /// <summary>Remake (2026-11-04): an overheated booster (Flight.Overheat, a rift's Overheated Systems) boosts at
         /// DamagedFactor of its speed, never below the unboosted top speed.</summary>
         static float OverheatedBoost(float factor) =>
@@ -55,9 +66,9 @@ namespace GoF2Remake.Flight
         float FreeTopPitchRate(float he) => FreeTopTurnRate(he, R.freePitchRateDeg > 0f ? R.freePitchRateDeg : R.freeTurnRateDeg) * Style.pitchTurnScale;
         float FreeTopYawRate(float he) => FreeTopTurnRate(he, R.freeYawRateDeg > 0f ? R.freeYawRateDeg : R.freeTurnRateDeg) * Style.yawTurnScale;
         float FreeTopRollRate(float he) => FreeTopTurnRate(he, R.freeRollRateDeg > 0f ? R.freeRollRateDeg : R.freeTurnRateDeg * R.freeRollShare) * Style.rollTurnScale;
-        float FreePitchRamp => (R.freePitchRampMs > 0f ? R.freePitchRampMs : R.freeTurnRampMs) / (Mathf.Max(0.05f, Inertia) * Style.pitchAccelScale);
-        float FreeYawRamp => (R.freeYawRampMs > 0f ? R.freeYawRampMs : R.freeTurnRampMs) / (Mathf.Max(0.05f, Inertia) * Style.yawAccelScale);
-        float FreeRollRamp => (R.freeRollRampMs > 0f ? R.freeRollRampMs : R.freeTurnRampMs) / (Mathf.Max(0.05f, Inertia) * Style.rollAccelScale);
+        float FreePitchRamp => (R.freePitchRampMs > 0f ? R.freePitchRampMs : R.freeTurnRampMs) / (Mathf.Max(0.05f, Inertia) * Style.pitchAccelScale * HandlingResponseUpgradeScale);
+        float FreeYawRamp => (R.freeYawRampMs > 0f ? R.freeYawRampMs : R.freeTurnRampMs) / (Mathf.Max(0.05f, Inertia) * Style.yawAccelScale * HandlingResponseUpgradeScale);
+        float FreeRollRamp => (R.freeRollRampMs > 0f ? R.freeRollRampMs : R.freeTurnRampMs) / (Mathf.Max(0.05f, Inertia) * Style.rollAccelScale * HandlingResponseUpgradeScale);
         /// <summary>Free flight: how many times faster than the original this ship turns at full input (its top turn rate over
         /// the original's full-stick 750 H / 63 units); 1 in the original flight. The chase camera follows that much faster
         /// (ChaseCamera): tuned for the original's rates it fell behind and the ship swung out of the picture.</summary>
@@ -97,7 +108,12 @@ namespace GoF2Remake.Flight
             freeRoll = Mathf.MoveTowards(freeRoll, roll * rollTop, rollTop / FreeRollRamp * dtMs);
             float rollRad = -freeRoll * dtMs;
             rollLevelled = false;
-            if (IsLeveling) { rollRad += AutoLevelRoll(dtMs, shipUp, shipRight) * RollScale; if (rollLevelled) IsLeveling = false; }
+            float pitchRad = freePitch * dtMs;
+            if (IsLeveling)
+            {
+                rollRad += AutoLevelRoll(dtMs, shipUp, shipRight) * RollScale;
+                pitchRad += LevelNose(dtMs, shipUp, shipRight, Mathf.Abs(input.aim.y) > 1e-4f);
+            }
             // The original's rate units for whatever reads them (a full-stick rate = 750 H / 63).
             YawRate = freeYaw / RateToRadiansPerMs;
             PitchRate = freePitch / RateToRadiansPerMs;
@@ -111,17 +127,18 @@ namespace GoF2Remake.Flight
             float reverseTop = fwdTop * R.freeReverseShare * Style.reverseScale;
             float handlingScale = Mathf.Pow(20f / Mathf.Max(5f, he), R.freeAccelHandlingExponent) / Style.accelScale;   // a mod's acceleration bonus
             float fwdShare = FreeEaseFwdMs / (FreeEaseFwdMs * handlingScale + AccelMs);     // a heavy hull accelerates slower
-            float sideShare = FreeEaseSideMs / (FreeEaseSideMs * handlingScale + AccelMs);
-            float accelFwd = (R.freeAccelForward / 1000f) * top * fwdShare * Style.forwardAccelScale;   // unboosted: the braking and turning boost derive from it
+            float sideShare = FreeEaseSideMs / (FreeEaseSideMs * handlingScale + AccelMs) * HandlingAccelerationUpgradeScale;
+            float accelFwd = (R.freeAccelForward / 1000f) * top * fwdShare * Style.forwardAccelScale * HandlingAccelerationUpgradeScale;   // unboosted: the braking and turning boost derive from it
             float thrust = Mathf.Clamp(input.thrust, -1f, 1f), strafe = Mathf.Clamp(input.strafe, -1f, 1f), hover = Mathf.Clamp(input.hover, -1f, 1f);
             ThrustInput = new Vector3(strafe, hover, thrust);
             // Boost amplifies the requested translation; it never supplies its own forward input.
             var fwd = rotation * Vector3.forward;
             var v = Quaternion.Inverse(rotation) * FreeVelocity;
+            float initialForward = v.z;
             var inp = new Vector3(strafe, hover, thrust);
             if (inp.sqrMagnitude > 1f) inp.Normalize();   // the input vector is clamped to length 1
             float inpMag = inp.magnitude;
-            var tops = new Vector3(strafeTop * R.freeStrafeShare, hoverTop * R.freeHoverShare, thrust < 0f ? reverseTop : fwdTop);
+            var tops = R.equalDirectionalTopSpeed ? Vector3.one * fwdTop : new Vector3(strafeTop * R.freeStrafeShare, hoverTop * R.freeHoverShare, thrust < 0f ? reverseTop : fwdTop);
             var target = Vector3.Scale(inp, tops);   // GetTargetVelocityFromInput
             float targetSpeed = target.magnitude;
             var targetDir = targetSpeed > 1e-9f ? target / targetSpeed : Vector3.zero;
@@ -155,15 +172,16 @@ namespace GoF2Remake.Flight
             {
                 // Each translation axis has its own acceleration. Boost amplifies whichever axes are requested,
                 // rather than injecting forward thrust. Zero preserves the legacy shared side acceleration.
-                float sideTop = top * Style.strafeScale;
-                float hoverTopAccel = top * Style.strafeScale * Style.hoverScale;
+                float sideTop = R.equalDirectionalTopSpeed ? top : top * Style.strafeScale * R.freeStrafeShare;
+                float hoverTopAccel = R.equalDirectionalTopSpeed ? top : top * Style.strafeScale * Style.hoverScale * R.freeHoverShare;
+                float reverseTopAccel = R.equalDirectionalTopSpeed ? top : top * R.freeReverseShare * Style.reverseScale;
                 float reverseAccel = (R.freeAccelReverse > 0f ? R.freeAccelReverse : R.freeAccelSide) * Style.reverseAccelScale;
                 float strafeAccel = (R.freeAccelStrafe > 0f ? R.freeAccelStrafe : R.freeAccelSide) * Style.strafeAccelScale;
                 float hoverAccel = (R.freeAccelHover > 0f ? R.freeAccelHover : R.freeAccelSide) * Style.hoverAccelScale;
                 float boostAccel = IsBoosting ? R.freeBoostAccel : 1f;
-                var accels = new Vector3((strafeAccel / 1000f) * sideTop * R.freeStrafeShare * sideShare * boostAccel,
-                                         (hoverAccel / 1000f) * hoverTopAccel * R.freeHoverShare * sideShare * boostAccel,
-                                         (thrust < 0f ? (reverseAccel / 1000f) * top * R.freeReverseShare * Style.reverseScale * sideShare : accelFwd) * boostAccel);
+                var accels = new Vector3((strafeAccel / 1000f) * sideTop * sideShare * boostAccel,
+                                         (hoverAccel / 1000f) * hoverTopAccel * sideShare * boostAccel,
+                                         (thrust < 0f ? (reverseAccel / 1000f) * reverseTopAccel * sideShare : accelFwd) * boostAccel);
                 float accel = inpMag * Vector3.Scale(accels, targetDir).magnitude;
                 float ease = 1f;
                 if (damp)
@@ -176,6 +194,7 @@ namespace GoF2Remake.Flight
                 v += targetDir * (accel * ease * dtMs);
                 if (v.sqrMagnitude > cap * cap) v = v.normalized * cap;
             }
+            v.z = LimitForwardAcceleration(initialForward, v.z, ForwardThrustFraction);
             FreeVelocity = rotation * v;
 
             // What the rest of the game reads: the forward thrust held as the throttle (the gauge, the engine effects; 0 with
@@ -191,13 +210,11 @@ namespace GoF2Remake.Flight
             VisualYawBank = Mathf.Clamp(input.aim.x * 0.8f - strafe * 0.6f, -1f, 1f) * he;
             VisualPitchBank = Mathf.Clamp(input.aim.y * 0.8f - hover * 0.4f, -1f, 1f) * he;
 
-            float pushUnits = 0f;
-            if (Mathf.Abs(collisionPush) > CollisionPushCutoff) { pushUnits = collisionPush * dtMs; collisionPush *= R.collisionPushDecay; }
-            else collisionPush = 0f;
+            float pushUnits = CollisionDisplacement(dtMs);
 
             return new FrameResult
             {
-                pitchDeg = freePitch * dtMs * Mathf.Rad2Deg,
+                pitchDeg = pitchRad * Mathf.Rad2Deg,
                 yawDeg = freeYaw * dtMs * Mathf.Rad2Deg,
                 rollDeg = rollRad * Mathf.Rad2Deg,
                 move = FreeVelocity * dtMs,

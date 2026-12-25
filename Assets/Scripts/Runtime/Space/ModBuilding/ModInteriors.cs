@@ -21,7 +21,9 @@
 // image, its red / grey the opacity: the docking's landing dust, World.Es2Dock; none without it), "dockAnimation" /
 // "takeOffAnimation" (false: no docking / take-off flight), "cameraFollowsShip" (false: the camera stays on camera_target),
 // both: "ambient" [r, g, b], "lightIntensity", "fog" [r, g, b, end metres], "markers": { "pad": [x, y, z], ... } (the
-// markers placed in the Mod Builder, room metres; they win over the model's nodes of the same name) } ]
+// markers placed in the Mod Builder, room metres; they win over the model's nodes of the same name), "particles": [ { "at":
+// [x, y, z] (room metres), "emitters": [ Data.CustomForkEmitter, ... ] } ] (Fork Particle Studio emitters run there:
+// ForkParticles; the GoF3 Manticore hangar's welding sparks) } ]
 // "model" may be one of the game's rooms ("gof2:hangar_terran", "gof2:bar_vossk"): then the markers come from "markers".
 // A station picks them (stations.json "hangar" / "bar": "mod_id:interior_id", or a race name like "interior"). Built by
 // ModStations with the station models (all in the background at the main menu's start); the room's own glTF cameras and
@@ -45,7 +47,7 @@ namespace GoF2Remake.Modding
         static readonly HashSet<string> Fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "id", "type", "model", "scale", "materials", "fov", "near", "far", "startYaw", "parkedMax", "flights", "cruise", "gateSpan",
-            "ambient", "lightIntensity", "fog", "markers", "dock", "rise", "dockZone", "dockSound", "undockSound", "dust",
+            "ambient", "lightIntensity", "fog", "markers", "dock", "rise", "dockZone", "dockSound", "undockSound", "dust", "particles",
             "dockAnimation", "takeOffAnimation", "cameraFollowsShip", "visitorGlow", "visitorGlowColor", "lights",
         };
 
@@ -86,6 +88,8 @@ namespace GoF2Remake.Modding
             public List<CustomShipMaterial> materials = new List<CustomShipMaterial>();
             /// <summary>"markers": placed in the Mod Builder (room metres), over the model's nodes.</summary>
             public readonly Dictionary<string, Vector3> markers = new Dictionary<string, Vector3>(StringComparer.OrdinalIgnoreCase);
+            /// <summary>"particles": Fork emitters at points of the room (room metres; ForkParticles), each point's list.</summary>
+            public readonly List<(Vector3 at, List<CustomForkEmitter> emitters)> particles = new List<(Vector3, List<CustomForkEmitter>)>();
         }
 
         /// <summary>A built room: its template and its markers (room-root space, Unity metres).</summary>
@@ -141,6 +145,20 @@ namespace GoF2Remake.Modding
             return defs.Values.ToList();
         }
 
+        static float Coordinate(JToken value)
+        {
+            if ((value.Type == JTokenType.Integer || value.Type == JTokenType.Float) && float.IsFinite((float)(double)value)) return (float)(double)value;
+            throw new ModJsonException($"{ModJson.Where(value, File)}: expected a finite number");
+        }
+
+        internal static bool TryMarkerNumber(string name, string prefix, out int number)
+        {
+            number = 0;
+            if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
+            string rest = name.Substring(prefix.Length).TrimStart('_', ' ', '.', '-');
+            return int.TryParse(rest, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out number);
+        }
+
         static void Read(ModInfo mod)
         {
             var token = ModJson.Read(mod.Source, File);
@@ -184,7 +202,7 @@ namespace GoF2Remake.Modding
                 if (ModJson.Get(o, "visitorGlowColor") is JToken vg)
                 {
                     if (!(vg is JArray va) || va.Count != 3) throw new ModJsonException($"{where}: \"visitorGlowColor\" must be [r, g, b] (0..1)");
-                    d.visitorGlowColor = new Color((float)va[0], (float)va[1], (float)va[2]);
+                    d.visitorGlowColor = new Color(Coordinate(va[0]), Coordinate(va[1]), Coordinate(va[2]));
                 }
                 if (ModJson.Get(o, "lights") is JToken lt)
                 {
@@ -192,18 +210,33 @@ namespace GoF2Remake.Modding
                     else if (lt.Type == JTokenType.Integer || lt.Type == JTokenType.Float) d.lights = Mathf.Max(0f, (float)lt);
                     else throw new ModJsonException($"{where}: \"lights\" must be true / false or an intensity factor");
                 }
-                if (ModJson.Get(o, "dockZone") is JArray dz && dz.Count == 3) d.dockZone = new Vector3((float)dz[0], (float)dz[1], (float)dz[2]);
-                if (ModJson.Get(o, "gateSpan") is JArray gs && gs.Count == 2) d.gateSpan = new Vector2((float)gs[0], (float)gs[1]);
-                if (ModJson.Get(o, "ambient") is JArray am && am.Count == 3) d.ambient = new Color((float)am[0], (float)am[1], (float)am[2]);
-                if (ModJson.Get(o, "fog") is JArray fg && fg.Count == 4) { d.fogColor = new Color((float)fg[0], (float)fg[1], (float)fg[2]); d.fogEnd = (float)fg[3]; }
+                if (ModJson.Get(o, "dockZone") is JArray dz && dz.Count == 3) d.dockZone = new Vector3(Coordinate(dz[0]), Coordinate(dz[1]), Coordinate(dz[2]));
+                if (ModJson.Get(o, "gateSpan") is JArray gs && gs.Count == 2) d.gateSpan = new Vector2(Coordinate(gs[0]), Coordinate(gs[1]));
+                if (ModJson.Get(o, "ambient") is JArray am && am.Count == 3) d.ambient = new Color(Coordinate(am[0]), Coordinate(am[1]), Coordinate(am[2]));
+                if (ModJson.Get(o, "fog") is JArray fg && fg.Count == 4) { d.fogColor = new Color(Coordinate(fg[0]), Coordinate(fg[1]), Coordinate(fg[2])); d.fogEnd = Coordinate(fg[3]); }
                 if (ModJson.Get(o, "markers") is JObject mk)
                     foreach (var prop in mk.Properties())
                     {
                         if (!(prop.Value is JArray a) || a.Count != 3) throw new ModJsonException($"{ModJson.Where(prop, File)}: a marker is [x, y, z] (metres)");
-                        d.markers[prop.Name.Trim()] = new Vector3((float)a[0], (float)a[1], (float)a[2]);
+                        d.markers[prop.Name.Trim()] = new Vector3(Coordinate(a[0]), Coordinate(a[1]), Coordinate(a[2]));
                     }
                 if (ModJson.Get(o, "materials") is JArray mats)
                     foreach (var m in mats) d.materials.Add(JsonUtility.FromJson<CustomShipMaterial>(m.ToString()));
+                if (ModJson.Get(o, "particles") is JArray spots)
+                    foreach (var spot in spots)
+                    {
+                        string sw = ModJson.Where(spot, File);
+                        if (!(spot is JObject so) || !(so["at"] is JArray at) || at.Count != 3 || !(so["emitters"] is JArray ems))
+                            throw new ModJsonException($"{sw}: a \"particles\" entry is {{ \"at\": [x, y, z] (metres), \"emitters\": [ ... ] }}");
+                        var kept = new List<CustomForkEmitter>();
+                        foreach (var e in ems)
+                        {
+                            var em = JsonUtility.FromJson<CustomForkEmitter>(e.ToString());
+                            if (em?.Any == true) kept.Add(em);
+                            else Warn(mod, $"{ModJson.Where(e, File)}: an emitter needs a \"texture\" and a \"life\" (left out)");
+                        }
+                        d.particles.Add((new Vector3(Coordinate(at[0]), Coordinate(at[1]), Coordinate(at[2])), kept));
+                    }
                 if (defs.ContainsKey(d.key)) throw new ModJsonException($"{where}: the id \"{id}\" is used twice");
                 defs[d.key] = d;
             }
@@ -280,10 +313,8 @@ namespace GoF2Remake.Modding
                 var p = root.transform.InverseTransformPoint(t.position);
                 if (!marks.ContainsKey(n)) marks[n] = p;
                 foreach (string prefix in new[] { "parked", "visitor", "route" })
-                    if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    if (TryMarkerNumber(n, prefix, out int k))
                     {
-                        string rest = n.Substring(prefix.Length).TrimStart('_', ' ', '.', '-');
-                        int.TryParse(new string(rest.TakeWhile(char.IsDigit).ToArray()), out int k);
                         numbered.Add((prefix, k, p));
                     }
             }
@@ -292,10 +323,8 @@ namespace GoF2Remake.Modding
             {
                 marks[kv.Key] = kv.Value;
                 foreach (string prefix in new[] { "parked", "visitor", "route" })
-                    if (kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    if (TryMarkerNumber(kv.Key, prefix, out int k))
                     {
-                        string rest = kv.Key.Substring(prefix.Length).TrimStart('_', ' ', '.', '-');
-                        int.TryParse(new string(rest.TakeWhile(char.IsDigit).ToArray()), out int k);
                         numbered.RemoveAll(x => x.name == prefix && x.n == k);
                         numbered.Add((prefix, k, kv.Value));
                     }
@@ -331,8 +360,26 @@ namespace GoF2Remake.Modding
             foreach (var kv in marks)
                 if (MarkerName(kv.Key)) room.markers[kv.Key] = kv.Value;
             foreach (var x in numbered) room.markers[x.name + "_" + x.n] = x.pos;
+            AddParticles(d, root);
             rooms[d.key] = room;
             return root;
+        }
+
+        /// <summary>The room's "particles" (ForkParticles) into its template, one material per texture.</summary>
+        static void AddParticles(Def d, GameObject root)
+        {
+            var mats = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < d.particles.Count; i++)
+                for (int j = 0; j < d.particles[i].emitters.Count; j++)
+                {
+                    var em = d.particles[i].emitters[j];
+                    if (!mats.TryGetValue(em.texture, out var mat))
+                    {
+                        mat = mats[em.texture] = ModMaterials.ForkParticles(d.mod, em.texture, $"{d.key} particles {em.texture}");
+                        if (mat == null) Warn(d.mod, $"{File}: \"{d.id}\": \"particles\": no image \"{em.texture}\" (its emitters left out)");
+                    }
+                    if (mat != null) ForkParticles.Add(root.transform, $"particles {i + 1}.{j + 1}", d.particles[i].at, em, mat);
+                }
         }
 
         static GameObject Fail(Def d, GameObject root, string why)

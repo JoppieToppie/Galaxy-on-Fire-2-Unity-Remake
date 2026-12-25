@@ -32,6 +32,16 @@
             "name": "com.unity.dedicated-server",
             "expression": "0.8.0",
             "define": "UNITY_USE_MULTIPLAYER_ROLES"
+        },
+        {
+            "name": "Unity",
+            "expression": "7000.0.0a12",
+            "define": "UNITY_ENTITIES_WORLD_LIFETIME_CHANGES"
+        },
+        {
+            "name": "com.unity.modules.physicscore2d",
+            "expression": "1.0.0",
+            "define": "NETCODE_MODULE_PHYSICSCORE2D"
         }
     ],
     "noEngineReferences": false

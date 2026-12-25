@@ -21,7 +21,7 @@ namespace GoF2Remake.Modding
     public static class ModTextureCache
     {
         const int Magic = 0x31545847;   // "GXT1"
-        const int Version = 1;          // a change to the format or to the encoder: every texture is made again
+        const int Version = Data.GameContent.TextureEncoderVersion;          // a change to the format or to the encoder: every texture is made again
 
         /// <summary>A cached texture, read on a worker thread. Its data is native memory (a mod's hundreds of 1-5 MB arrays on the
         /// managed heap brought a garbage collection every few frames): Make frees it, else Dispose.</summary>

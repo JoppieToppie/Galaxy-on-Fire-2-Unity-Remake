@@ -76,7 +76,10 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(78, Story.Mission.station, "Status::resetGame: Mission(4, 0, 78)");
             while (Story.Index < Story.LastIndex)
             {
+                int before = Story.Index;
                 int n = Story.Advance(Db);
+                Assert.Greater(n, before);
+                Assert.AreEqual(n, Story.Index, "Advance must update the campaign step");
                 Assert.IsTrue(table.ContainsKey(n), "index " + n + " is in the research table");
                 var (type, station) = table[n];
                 if (type == -2) continue;   // no creating case: checked separately
@@ -359,6 +362,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(41, Session.ShipIndex);
             Assert.AreEqual(55, Story.Advance(Db));
             Assert.AreEqual(10, Session.ShipIndex, "own ship back at 55");
+            CollectionAssert.AreEquivalent(new[] { 2, 55 }, Session.Equipment.Select(e => e.item));
             Assert.IsNull(Session.ParkedShip);
             Assert.AreEqual(5, Shop.CargoOf(122), "with its hold");
             CollectionAssert.AreEqual(new[] { 1 }, Session.ShipMods, "and its mods");
@@ -373,6 +377,7 @@ namespace GoF2Remake.Tests
             Story.Advance(Db);   // 57
             Assert.AreEqual(58, Story.Advance(Db));
             Assert.AreEqual(10, Session.ShipIndex, "own ship back at 58");
+            CollectionAssert.AreEquivalent(new[] { 2, 55 }, Session.Equipment.Select(e => e.item));
             Assert.IsNull(Session.ParkedShip);
             Assert.IsTrue(Session.UnlockedBlueprints.Contains(179), "Liberator blueprint");
         }

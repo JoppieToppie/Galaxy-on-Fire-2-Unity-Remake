@@ -30,7 +30,7 @@
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?label=release"></a>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/total"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20UWP-blue">
-  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0a12-black?logo=unity">
+  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0b2-black?logo=unity">
   <a href="../../LICENSE.md"><img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-green"></a>
   <br>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?style=flat&logo=github"></a>
@@ -299,7 +299,7 @@ PC VR 헤드셋을 연결하고 OpenXR 런타임(SteamVR, Meta Quest Link, Windo
 
 ### 요구 사항
 
-- **Unity 7000.0.0a12**(알파 버전, Unity Hub로 설치). 빌드할 플랫폼의 빌드 지원 모듈을 추가하세요: *Windows Build Support (IL2CPP)*,
+- **Unity 7000.0.0b2**(베타 버전, Unity Hub로 설치). 빌드할 플랫폼의 빌드 지원 모듈을 추가하세요: *Windows Build Support (IL2CPP)*,
   *Linux Build Support (IL2CPP)*, *Android Build Support*, 서버 빌드에는 *Dedicated Server* 모듈.
 - **Git**과 **[Git LFS](https://git-lfs.com)**. 모델, 텍스처, 사운드는 LFS에 약 2.1 GB이며, 프로젝트 자체의 LFS 서버에서 받아옵니다
   ([.lfsconfig](../../.lfsconfig)에 설정되어 있습니다).
@@ -316,7 +316,7 @@ git lfs install
 git clone https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake.git
 ```
 
-1. Unity Hub에서 클론한 폴더를 Unity 7000.0.0a12로 엽니다(*Add > Add project from disk*). 처음 임포트는 시간이 걸립니다.
+1. Unity Hub에서 클론한 폴더를 Unity 7000.0.0b2로 엽니다(*Add > Add project from disk*). 처음 임포트는 시간이 걸립니다.
 2. `Assets/Scenes/Splash.unity`(로고를 건너뛰려면 `MainMenu.unity`)를 열고 **Play**를 누릅니다.
 
 씬은 `Splash`(빌드 인덱스 0), `MainMenu`, `Space`(비행 레벨), `Station`(도킹 상태)입니다. 생성된 에셋(프리팹, 머티리얼, 아이콘, HUD 이미지)은

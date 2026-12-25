@@ -136,6 +136,9 @@ namespace Unity.Netcode
 
             parameters.CommandBuffer.AddComponent<ConnectionApproved>(parameters.JobIndex, parameters.Connection);
             parameters.CommandBuffer.AddComponent(parameters.JobIndex, parameters.Connection, new NetworkId {Value = rpcData.NetworkId});
+            // Connections are placed in game as soon as they're fully connected (i.e. have a NetworkId), unless opted out via NetcodeConfig.
+            if (parameters.AutomaticStateReplication)
+                parameters.CommandBuffer.AddComponent<NetworkStreamInGame>(parameters.JobIndex, parameters.Connection);
             parameters.CommandBuffer.AddComponent<LocalConnection>(parameters.JobIndex, parameters.Connection);
             var ent = parameters.CommandBuffer.CreateEntity(parameters.JobIndex);
             parameters.CommandBuffer.AddComponent(parameters.JobIndex, ent, rpcData.RefreshRequest);

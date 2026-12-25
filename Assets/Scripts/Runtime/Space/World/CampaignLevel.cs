@@ -51,6 +51,7 @@ namespace GoF2Remake.World
         public SpaceLevel Level => level;
         public Traffic Traffic => traffic;
         MainCampaignLevels main;
+        internal int PlayerExemptRace => main?.PlayerExemptRace ?? -99;
         /// <summary>Remake co-op, a follower: the main campaign's effects it plays of the leader's level (OnLeaderFx); never
         /// ticked as a level (main is the leader's / single player's).</summary>
         MainCampaignLevels coopFx;
@@ -238,6 +239,7 @@ namespace GoF2Remake.World
             float dtMs = Time.deltaTime * 1000f;
             Navigation.SyncMusic(music, ref musicHeld);   // on through conversations, paused by the pause menu
             if (dtMs <= 0f) return;
+            if (level.WormholeRiding) return;   // remake: the ship is in the wormhole: the script waits for the next level (WormholeRide)
             if (Follower && intro == null) { FollowerTick(dtMs); return; }   // remake co-op: the leader's level shown
             if (Follower && FollowIntroOn()) return;   // remake co-op: the prologue / rescue follower's own cutscenes
             bool held = CoopCampaign.Leader ? LeaderTick(dtMs)   // remake co-op: a crew member's story conversation
@@ -277,6 +279,7 @@ namespace GoF2Remake.World
 
         void LateUpdate()
         {
+            if (level.WormholeRiding) return;   // (its cutscene camera is the ride's, WormholeRide)
             // A conversation single player runs on through stops the cutscene camera too, as the pause did.
             float dtMs = Held && Navigation.ConversationRuns ? 0f : Time.deltaTime * 1000f;
             if (intro != null) intro.LateTick(dtMs);

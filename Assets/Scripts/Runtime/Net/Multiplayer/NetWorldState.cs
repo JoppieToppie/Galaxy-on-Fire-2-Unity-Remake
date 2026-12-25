@@ -17,7 +17,8 @@ namespace GoF2Remake.Multiplayer
         /// <summary>0 announced, 1 running, 2 won, 3 lost.</summary>
         public int state;
         public int killed, budget, maxPresent;
-        public bool bossSeen, enemyCapitalSeen, allyCapitalSeen, graphStarted, climax;
+        public bool bossSeen, alliesSeen, enemyCapitalSeen, allyCapitalSeen, graphStarted, climax;
+        [NonSerialized] public bool interrupted;
         public List<string> keys = new List<string>(), names = new List<string>();
         public List<int> points = new List<int>();
         public List<float> presence = new List<float>();
@@ -43,6 +44,7 @@ namespace GoF2Remake.Multiplayer
     public class WorldOpState
     {
         public string key = "";
+        public WorldOperationDef definition;   // the active phase keeps its original rules through reloads
         public int phase, station, item = -1;
         public long total, target;
         public double phaseEnds, nextAt;
@@ -88,11 +90,23 @@ namespace GoF2Remake.Multiplayer
         public long warChest, sponsorPool;
         public int donationWeek = -1;
         public List<string> donations = new List<string>();
-        /// <summary>The records boards (NetWorldRecords): "board|key|name|value", ten a board.</summary>
+        /// <summary>The records boards (NetWorldRecords): "board|key|name|value|mode", one best per pilot.</summary>
         public List<string> records = new List<string>();
         /// <summary>Market orders (NetMarket).</summary>
         public List<MarketOrder> market = new List<MarketOrder>();
         public int marketSerial;
+        /// <summary>Counts the market's commits (MarketTarget): a journal replayed after a crash is applied once.</summary>
+        public long marketCommits;
+    }
+
+    /// <summary>The player market after an order was listed, bought from or taken back: in the same journal as the saved games'
+    /// goods and credits (NetPlayerStations.CommitTransfer), so a crash can't leave one without the other.</summary>
+    [Serializable]
+    public class MarketTarget
+    {
+        public long commits;
+        public int serial;
+        public List<MarketOrder> orders = new List<MarketOrder>();
     }
 
     /// <summary>A sell order at a station (NetMarket): the goods are the server's until bought or cancelled.</summary>
@@ -145,7 +159,7 @@ namespace GoF2Remake.Multiplayer
         public List<int> ships = new List<int>();
         public float hull = 1f, guns = 1f;
         public double start, end;
-        public bool bossSeen, enemyCapitalSeen, allyCapitalSeen, climax;
+        public bool bossSeen, alliesSeen, enemyCapitalSeen, allyCapitalSeen, climax;
         /// <summary>A heist: where the hot cargo is (its carrier's orbit, -1 none), who carries it.</summary>
         public int carrierStation = -1;
         public string carrierName = "";

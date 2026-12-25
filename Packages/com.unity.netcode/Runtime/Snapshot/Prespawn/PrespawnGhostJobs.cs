@@ -54,7 +54,7 @@ namespace Unity.Netcode
                     break;
             }
             //the type has not been processed yet. There isn't much we can do about it
-            if (ghostType >= GhostCollection.Length || ghostType >= GhostTypeCollection.Length)
+            if (ghostType >= GhostCollection.Length || ghostType >= GhostTypeCollection.Length || !GhostTypeCollection[ghostType].IsProcessed)
             {
                 UnityEngine.Debug.LogError($"Cannot serialize prespawn ghost baselines as the `GhostCollection` didn't correctly process some prefabs. GhostTypeCollection.Length: {GhostTypeCollection.Length}.");
                 return;

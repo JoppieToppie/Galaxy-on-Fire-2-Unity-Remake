@@ -361,7 +361,9 @@ namespace __GHOST_NAMESPACE__
             return s_State;
         }
 
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         private static bool s_StateInitialized;
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         private static GhostComponentSerializer.State s_State;
 
         private static bool SetupFunctionPointers(ref GhostComponentSerializer.State state,

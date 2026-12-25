@@ -138,7 +138,7 @@ namespace GoF2Remake.Flight
         /// <summary>'dtMs' on. Returns true when it should jump to TeleportToUnits from the target now.</summary>
         public bool Step(float dtMs, View v)
         {
-            modeMs += dtMs;
+            modeMs += Current == Mode.Approach && waitMs > 0f ? System.Math.Max(0f, dtMs - waitMs) : dtMs;
             evadeCdMs -= dtMs; retreatCdMs -= dtMs; teleportCdMs -= dtMs; waitMs -= dtMs;
             if (Type == Kind.Gunship)   // (BT_Gunship_CombatRoam_New: in to 600 m, hold, back in past 800 m)
             {

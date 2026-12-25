@@ -51,6 +51,7 @@ namespace GoF2Remake.Modding
                 if (Names(s.ModRace, r)) n++;
                 n += s.TrafficRaces.Count(x => Names(x, r));
             }
+            n += NpcShips.Count(s => Names(s.Race, r));
             foreach (var o in Races) if (o != r) n += o.Relations.Count(x => Names(x.other, r));
             return n;
         }
@@ -61,6 +62,7 @@ namespace GoF2Remake.Modding
         public void RemoveRace(ProjectRace r)
         {
             if (r == null || !Races.Contains(r)) return;
+            foreach (var npc in NpcShips) if (Names(npc.Race, r)) npc.Race = null;
             int look = r.LookRace;
             foreach (var s in Systems)
             {

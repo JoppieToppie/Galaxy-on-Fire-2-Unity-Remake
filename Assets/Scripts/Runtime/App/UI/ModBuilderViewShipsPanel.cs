@@ -80,8 +80,7 @@ namespace GoF2Remake.UI
             if (asm == null) return;
             string old = s.HasGameModel ? null : s.Model;
             s.UseGameModel(asm.name, null, Database.GameMounts(index));
-            if (!string.IsNullOrEmpty(old) && !Project.Ships.Any(o => o != s && o.Model == old))
-                try { System.IO.File.Delete(System.IO.Path.Combine(Project.Folder, old)); } catch { }
+            DeleteUnusedModel(old);
             gizmo.Selected = -1;
             RequestReload(false);
             RebuildPages();
@@ -174,8 +173,7 @@ namespace GoF2Remake.UI
             {
                 Project.Ships.Remove(s);
                 // Its model file goes too when no other ship uses it.
-                if (!string.IsNullOrEmpty(s.Model) && !s.HasGameModel && !Project.Ships.Any(o => o.Model == s.Model))
-                    try { System.IO.File.Delete(System.IO.Path.Combine(Project.Folder, s.Model)); } catch { }
+                if (!s.HasGameModel) DeleteUnusedModel(s.Model);
                 ModBuilder.Ship = Project.Ships.FirstOrDefault();
                 Project.LastShip = ModBuilder.Ship?.Ref;
                 gizmo.Selected = -1;
@@ -196,6 +194,10 @@ namespace GoF2Remake.UI
             ShowPicker(T("mbChooseItem", "Choose"), choices);
         }
         // ---- test flight --------------------------------------------------------------------------------------
+        ProjectShip launchShip;
+        ModBuilder.Kind launchKind;
+        int launchSkin;
+
         void StartTestFlight()
         {
             if (!Flies(kind)) return;
@@ -204,14 +206,33 @@ namespace GoF2Remake.UI
             if (!InHangar) return;
             if (launchPending || level.PlayerFlying) return;
             sound(false);
+            LaunchError = null;
+            launchShip = Current;
+            launchKind = kind;
+            launchSkin = ModBuilder.SkinShip;
             launchPending = true;
             RequestReload(false);   // the game flies what the files say now
             Status(T("mbPreparing", "Preparing the test flight…"), false);
         }
+        internal string LaunchError { get; private set; }
+
         void Launch()
         {
             launchPending = false;
-            if (ModManager.BuilderProject == null || ModManager.BuilderProject.Broken) { ShowProblems(); return; }
+            var project = ModManager.BuilderProject;
+            if (project == null || project.Broken)
+            {
+                LaunchError = project != null && project.Errors.Count > 0 ? project.Errors[0] : "The project could not be loaded.";
+                ShowProblems();
+                return;
+            }
+            if (!InHangar || !Flies(kind) || launchKind != kind || launchShip != Current ||
+                (kind == ModBuilder.Kind.Skins && launchSkin != ModBuilder.SkinShip))
+            {
+                LaunchError = "Test flight cancelled because the selection changed.";
+                Status(LaunchError, false);
+                return;
+            }
             ModBuilder.StartTestFlight();
             if (level.PlayerShip == null || boundShip != Session.ShipIndex) { level.ReplacePlayerShip(Session.ShipIndex); boundShip = -2; }
             engineLevel = 0f;   // the take-off lights them itself (and moves, so no stationary plume)

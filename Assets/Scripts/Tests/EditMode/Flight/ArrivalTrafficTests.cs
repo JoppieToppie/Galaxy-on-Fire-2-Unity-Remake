@@ -89,18 +89,22 @@ namespace GoF2Remake.Tests
         public void WhatComesInLateGrowsOutOfNothing()
         {
             var go = new GameObject("late");
+            GameObject other = null;
             try
             {
                 var scale = new ArrivalScale();
                 scale.Apply(0.5f);
                 scale.Add(go.transform, true);
                 Assert.AreEqual(0f, go.transform.localScale.x, "not there at once");
-                var other = new GameObject("there");
+                other = new GameObject("there");
                 scale.Add(other.transform);
                 Assert.AreEqual(0.5f, other.transform.localScale.x, "built ahead: already the size all else is");
-                Object.DestroyImmediate(other);
             }
-            finally { Object.DestroyImmediate(go); }
+            finally
+            {
+                if (other != null) Object.DestroyImmediate(other);
+                Object.DestroyImmediate(go);
+            }
         }
     }
 }

@@ -48,6 +48,7 @@ namespace GoF2Remake.Events
                 var info = Info(compiled);
                 info.name = name;
                 info.builtIn = from == X("mpEventBuiltIn", "built in");
+                info.baseContent = from == Modding.ModManager.BaseId;
                 graphCache.Add(info);
             }
             return graphCache;
@@ -91,7 +92,7 @@ namespace GoF2Remake.Events
         }
 
         /// <summary>Server: a team is on the bar mission 'name' now.</summary>
-        internal static bool MissionTaken(string name) => runs.Exists(r => r.team != null && !r.ended && r.running == name);
+        internal static bool MissionTaken(string name) => runs.Exists(r => r.team != null && !r.ended && (r.missionName ?? r.running) == name);
 
         /// <summary>Server: a team member's run (the mission's name and info) for a player joining late / asking again.</summary>
         internal static MissionInfo MissionInfoOf(ulong client) => MissionOf(client)?.info;
@@ -105,22 +106,27 @@ namespace GoF2Remake.Events
             if (!EventHost.Local) return;
             foreach (var record in Session.GraphQuests.ToArray())
             {
-                if (RunOf(record) != null) continue;
-                string text = Load(record.name, out string from, out string error);
-                if (text == null || error != null)
+                if (record == null) continue;
+                try
                 {
-                    // The graph is gone (its mod turned off) or broken: the record stays for when it is back.
-                    Debug.LogWarning($"Event: {record.name} can't go on ({error ?? "not found"}); kept in the save");
-                    continue;
+                    if (RunOf(record) != null) continue;
+                    string text = Load(record.name, out string from, out string error);
+                    if (text == null || error != null)
+                    {
+                        // The graph is gone (its mod turned off) or broken: the record stays for when it is back.
+                        Debug.LogWarning($"Event: {record.name} can't go on ({error ?? "not found"}); kept in the save");
+                        continue;
+                    }
+                    var team = new HashSet<ulong> { 0 };
+                    string answer = Start(record.name, text, from, LocalPilot.Instance, new Dictionary<string, double>(), team,
+                                          record.station, record, record.checkpoint ?? "");
+                    if (RunOf(record) == null) { Debug.LogWarning($"Event: {record.name}: {answer}"); continue; }
+                    if (record.kind == GraphQuestState.KindMission) EventMissions.RestoreActive(record);
+                    var started = RunOf(record);
+                    if (string.IsNullOrEmpty(record.title) && started != null) record.title = started.info.title;   // a campaign's quest: its graph's title
+                    Debug.Log($"Event: {record.name} goes on from {(string.IsNullOrEmpty(record.checkpoint) ? "the start" : "checkpoint " + record.checkpoint)}");
                 }
-                var team = new HashSet<ulong> { 0 };
-                string answer = Start(record.name, text, from, LocalPilot.Instance, new Dictionary<string, double>(), team,
-                                      record.station, record, record.checkpoint ?? "");
-                if (RunOf(record) == null) { Debug.LogWarning($"Event: {record.name}: {answer}"); continue; }
-                if (record.kind == GraphQuestState.KindMission) EventMissions.RestoreActive(record);
-                var started = RunOf(record);
-                if (string.IsNullOrEmpty(record.title) && started != null) record.title = started.info.title;   // a campaign's quest: its graph's title
-                Debug.Log($"Event: {record.name} goes on from {(string.IsNullOrEmpty(record.checkpoint) ? "the start" : "checkpoint " + record.checkpoint)}");
+                catch (Exception e) { Debug.LogWarning($"Event: {record.name} could not resume: {e.Message}"); }
             }
         }
 
@@ -129,7 +135,7 @@ namespace GoF2Remake.Events
         public static string StartQuest(string name, bool quiet = false)
         {
             if (!EventHost.Local) return X("mpEventQuestSingle", "Story missions run in single player only.");
-            if (Session.GraphQuestsDone.Contains(name) || Session.GraphQuestRepeats.ContainsKey(name) || Session.GraphQuests.Exists(q => q.name == name))
+            if (Session.GraphQuestsDone.Contains(name) || (Session.GraphQuestRepeats.TryGetValue(name, out float readyAt) && Session.PlaySeconds < readyAt) || Session.GraphQuests.Exists(q => q.name == name))
                 return quiet ? null : string.Format(X("mpEventQuestTaken", "The mission {0} is under way or done."), name);
             string text = Load(name, out string from, out string error);
             if (text == null) return string.Format(X("mpEventMissing", "No event \"{0}\". /event list shows them."), name);
@@ -137,10 +143,12 @@ namespace GoF2Remake.Events
             var compiled = Compile(text, out string compileError);
             if (compiled == null) return string.Format(X("mpEventError", "{0}: {1}"), name, compileError);
             var info = Info(compiled);
+            if (!info.AllowsPilot(0)) return "This quest is not available to your selected race.";
             var record = new GraphQuestState { name = name, kind = GraphQuestState.KindQuest, title = info.title };
             Session.GraphQuests.Add(record);
             string answer = Start(name, text, from, LocalPilot.Instance, new Dictionary<string, double>(), new HashSet<ulong> { 0 }, -1, record);
             if (RunOf(record) == null) { Session.GraphQuests.Remove(record); return answer; }
+            Session.GraphQuestRepeats.Remove(name);
             Debug.Log($"Event: quest {name} started");
             return null;
         }
@@ -184,6 +192,7 @@ namespace GoF2Remake.Events
             if (!EventHost.Local || RestorePending) return;
             foreach (var info in QuestGraphs())
             {
+                if (!info.AllowsPilot(0)) continue;
                 if (Session.GraphQuestsDone.Contains(info.name) || UnderWay(info.name)) continue;
                 bool again = Session.GraphQuestRepeats.TryGetValue(info.name, out float readyAt);
                 if (again && Session.PlaySeconds < readyAt) continue;
@@ -214,6 +223,16 @@ namespace GoF2Remake.Events
         /// <summary>Remake (mods: Modding.ModUnlocks): a condition in the events' expression language outside any event, for
         /// this game (the quests' "Starts when" words: campaign, credits, rank, visited(...), quest(...), option(...), won(...),
         /// systemsvisited...). Empty = true; nonzero = true; a bad expression is false with 'error'.</summary>
+        public static bool ProgressionCondition(string expression, Func<string, string, double> read, out string error)
+        {
+            error = null;
+            if (string.IsNullOrWhiteSpace(expression)) return true;
+            if (expression.Trim().Equals("never", StringComparison.OrdinalIgnoreCase)) return false;
+            if (expression.Length > 512) { error = "Mission requirement too long."; return false; }
+            try { return EventRun.ProgressionProbe(expression, read); }
+            catch (Exception e) { error = e.Message; return false; }
+        }
+
         public static bool Condition(string expression, out string error)
         {
             error = null;

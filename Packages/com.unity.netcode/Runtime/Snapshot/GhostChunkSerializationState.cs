@@ -505,6 +505,8 @@ namespace Unity.Netcode.LowLevel.Unsafe
             PendingDespawns->Dispose();
             AllocatorManager.Free(Allocator.Persistent, PendingDespawns);
             AckedPrespawnSceneMap.Dispose();
+            AckedGhostTypeMap.Dispose();
+            AllocatorManager.Free(Allocator.Persistent, AckedGhostTypeMapVersion);
             UnsafeList<PrespawnHelper.GhostIdInterval>.Destroy(m_NewLoadedPrespawnRanges);
             GhostStateData.Dispose();
             UnsafeList<PrioChunk>.Destroy(PrioChunksPtr);
@@ -520,6 +522,8 @@ namespace Unity.Netcode.LowLevel.Unsafe
             *serializationState = new UnsafeHashMap<ArchetypeChunk, GhostChunkSerializationState>(1024, Allocator.Persistent);
             var pendingDespawns = AllocatorManager.Allocate<UnsafeList<PendingGhostDespawn>>(Allocator.Persistent);
             *pendingDespawns = new(256, Allocator.Persistent);
+            var ackedGhostTypeMapVersion = AllocatorManager.Allocate<uint>(Allocator.Persistent);
+            *ackedGhostTypeMapVersion = 0;
             return new ConnectionStateData
             {
                 Entity = connection,
@@ -530,6 +534,8 @@ namespace Unity.Netcode.LowLevel.Unsafe
 #endif
                 GhostStateData = new GhostStateList(1024, 1024, Allocator.Persistent),
                 AckedPrespawnSceneMap = new UnsafeParallelHashMap<ulong, int>(256, Allocator.Persistent),
+                AckedGhostTypeMap = new UnsafeParallelHashMap<GhostType, int>(256, Allocator.Persistent),
+                AckedGhostTypeMapVersion = ackedGhostTypeMapVersion,
                 m_NewLoadedPrespawnRanges = UnsafeList<PrespawnHelper.GhostIdInterval>.Create(32, Allocator.Persistent),
                 PrioChunksPtr = UnsafeList<PrioChunk>.Create(256, Allocator.Persistent),
             };
@@ -545,6 +551,8 @@ namespace Unity.Netcode.LowLevel.Unsafe
 #endif
         public GhostStateList GhostStateData;
         public UnsafeParallelHashMap<ulong, int> AckedPrespawnSceneMap;
+        public UnsafeParallelHashMap<GhostType, int> AckedGhostTypeMap;
+        public uint* AckedGhostTypeMapVersion;
         public ref UnsafeList<PrespawnHelper.GhostIdInterval> NewLoadedPrespawnRanges => ref m_NewLoadedPrespawnRanges[0];
         private UnsafeList<PrespawnHelper.GhostIdInterval>* m_NewLoadedPrespawnRanges;
 

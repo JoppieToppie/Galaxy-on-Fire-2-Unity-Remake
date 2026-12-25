@@ -168,8 +168,8 @@ namespace Unity.Netcode
                         return;
                 }
                 // serialization data has not been loaded yet. This can happen if the prefab has been loaded but
-                // not processed yet (i.e previous prefab in the GhostCollectionPrefab is still missing).
-                if (ghostTypeId >= GhostTypeCollection.Length)
+                // not processed yet, or failed processing
+                if (ghostTypeId >= GhostTypeCollection.Length || !GhostTypeCollection[ghostTypeId].IsProcessed)
                     return;
 
                 ref readonly var typeData = ref GhostTypeCollection.ElementAtRO(ghostTypeId);
@@ -935,6 +935,27 @@ namespace Unity.Netcode
                             predictedData.PredictionStartTick = predictionStartTick;
                             appliedPredictedTicks.TryAdd(predictionStartTick, predictionStartTick);
                         }
+#if NETCODE_GAMEOBJECT_PHYSICS2D_EXPERIMENTAL
+                        else if (hasSnapshot && IsWithinRollbackDistance(predictedTargetTick, data.Tick))
+                        {
+                            // Branch (c) would leave this ghost out of the replay, which predicted physics can't
+                            // tolerate: it becomes a frozen obstacle for every re-simulated body it touches, and the
+                            // next backup records the frozen state, so the freeze carries forward. Restore its own
+                            // newest snapshot instead: authoritative state at a slightly different tick. A snapshot
+                            // too old to replay from falls through to branch (c).
+                            data.InterpolationFactor = 0;
+                            AddEntityToRange(ref entityRanges, ent);
+                            dataAtTick[ent] = data;
+                            predictedData.AppliedTick = data.Tick;
+                            ghostSnapshotData.AppliedTick = data.Tick;
+                            predictedData.PredictionStartTick = data.Tick;
+                            appliedPredictedTicks.TryAdd(data.Tick, data.Tick);
+#if NETCODE_DEBUG
+                            if (netDebug.LogLevel == NetDebug.LogLevelType.Debug)
+                                netDebug.LogWarning($"Predicted ghost {ghostInstances[ent].ghostId} had no state at global rollback tick {predictionStartTick.ToFixedString()}; fell back to its own snapshot at {data.Tick.ToFixedString()}.");
+#endif
+                        }
+#endif
                         else
                         {
                             // Branch (c).
@@ -968,6 +989,19 @@ namespace Unity.Netcode
             /// </summary>
             static bool BackupIsStale(NetworkTick appliedTick, NetworkTick predictionStateBackupTick) =>
                 appliedTick.IsValid && predictionStateBackupTick.IsValid && appliedTick.TicksSince(predictionStateBackupTick) >= 0;
+
+#if NETCODE_GAMEOBJECT_PHYSICS2D_EXPERIMENTAL
+            // TODO: copied from the rollback distance limit in GetPredictionStartTick ([Case B Continued...]). When the
+            // NETCODE_GAMEOBJECT_PHYSICS2D_EXPERIMENTAL define is removed, turn this into a helper shared by both.
+            bool IsWithinRollbackDistance(NetworkTick targetTick, NetworkTick snapshotTick)
+            {
+                var commandInterpolationDelay = (uint)targetTick.TicksSince(interpolatedTargetTick);
+                const uint marginForOlderSnapshots = 2;
+                var maxRollbackDistanceInTicks = (math.min(math.max(commandInterpolationDelay * marginForOlderSnapshots, 4),
+                    CommandDataUtility.k_CommandDataMaxSize));
+                return targetTick.TicksSince(snapshotTick) <= maxRollbackDistanceInTicks;
+            }
+#endif
 
             /// <summary>
             /// Determine from which tick we should start predicting.
@@ -1431,7 +1465,7 @@ namespace Unity.Netcode
                 int ghostChunkComponentTypesLength)
             {
                 // If we call this, toRestore length MUST be greater than 0
-                UnityEngine.Assertions.Assert.IsTrue(toRestore.Length > 0);
+                Assert.IsTrue(toRestore.Length > 0);
 
                 int baseOffset = typeData.FirstComponent;
                 const GhostSendType requiredSendMask = GhostSendType.OnlyPredictedClients;

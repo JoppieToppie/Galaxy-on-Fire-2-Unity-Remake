@@ -13,12 +13,7 @@ namespace __RPC_NAMESPACE__
 #endregion
     [System.Runtime.CompilerServices.CompilerGenerated]
     [BurstCompile]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#else
-    internal
-#endif // NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    partial struct __RPC_NAME__ : ICustomMessage
+    public partial struct __RPC_NAME__ : ICustomMessage
     {
         #region __RPC_AUTO_INVOKE__
         public static readonly Unity.Netcode.RPCInvokeID HandleFunctionID = new(__RPC_HANDLER_ID__);
@@ -48,11 +43,11 @@ namespace __RPC_NAMESPACE__
         #region __RPC_GHOST_METHOD_HANDLE_METHOD__
         void Handle(NetcodeWorld world)
         {
-            var gameObj = Netcode.RPC.ResolveGameObject(world, __RPC_GHOST_TARGET_ID_NAME__, __RPC_GHOST_SPAWN_TICK_NAME__);
+            var ghostObject = Netcode.ResolveGhostObject(new SpawnedGhost(__RPC_GHOST_TARGET_ID_NAME__, new NetworkTick { SerializedData = __RPC_GHOST_SPAWN_TICK_NAME__ }), world);
 
-            if (gameObj != null)
+            if (ghostObject != null)
             {
-                var component = gameObj.GetComponent<__RPC_GHOST_METHOD_CLASS_NAME__>();
+                var component = ghostObject.GetComponent<__RPC_GHOST_METHOD_CLASS_NAME__>();
 
                 if (component != null)
                 {

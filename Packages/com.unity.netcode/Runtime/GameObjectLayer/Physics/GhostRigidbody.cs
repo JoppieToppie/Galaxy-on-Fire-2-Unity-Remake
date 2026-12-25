@@ -10,49 +10,61 @@ namespace Unity.Netcode
     /// Default variant
     /// </summary>
     [GhostComponent(SendTypeOptimization = GhostSendType.OnlyPredictedClients)]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    struct GhostRigidbodyData : IComponentData
+    public struct GhostRigidbodyData : IComponentData
     {
+        /// <summary>The linear velocity of the rigidbody.</summary>
         [GhostField(Quantization = 1000)] public float3 LinearVelocity;
+        /// <summary>The angular velocity of the rigidbody.</summary>
         [GhostField(Quantization = 1000)] public float3 AngularVelocity;
+        /// <summary>The time remaining before the rigidbody falls asleep.</summary>
         [GhostField] public float WakeCounter;
+        /// <summary>Whether the rigidbody is kinematic.</summary>
         [GhostField] public bool IsKinematic;
+        /// <summary>Whether the rigidbody is sleeping.</summary>
         [GhostField] public bool IsSleeping;
 
         // [GhostField(Quantization = 0)] public float3 AccumulatedForce;
         // TODO-next@physics users can sync forces? Useful for continuous forces, where we need to rollback to a previous "accumulated force" to replay. Need APIs from physics team to get forces without deltaTime
     }
 
+    /// <summary>
+    /// Variant of <see cref="GhostRigidbodyData"/> that replicates the values unquantized.
+    /// </summary>
     [GhostComponentVariation(typeof(GhostRigidbodyData), "GameObject Rigidbody - Unquantized")]
     [GhostComponent(SendTypeOptimization = GhostSendType.OnlyPredictedClients)]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    struct GhostRigidbodyDataMaxPrecision
+    public struct GhostRigidbodyDataMaxPrecision
     {
+        /// <summary>The linear velocity of the rigidbody.</summary>
         [GhostField(Quantization = 0)] public float3 LinearVelocity;
+        /// <summary>The angular velocity of the rigidbody.</summary>
         [GhostField(Quantization = 0)] public float3 AngularVelocity;
+        /// <summary>The time remaining before the rigidbody falls asleep.</summary>
         [GhostField(Quantization = 0)] public float WakeCounter;
+        /// <summary>Whether the rigidbody is kinematic.</summary>
         [GhostField] public bool IsKinematic;
+        /// <summary>Whether the rigidbody is sleeping.</summary>
         [GhostField] public bool IsSleeping;
 
         // [GhostField(Quantization = 0)] public float3 AccumulatedForce;
         // TODO-next@physics users can sync forces? Useful for continuous forces, where we need to rollback to a previous "accumulated force" to replay. Need APIs from physics team to get forces without deltaTime
     }
 
+    /// <summary>
+    /// Variant of <see cref="GhostRigidbodyData"/> that replicates the values quantized to 0.1 mm precision.
+    /// </summary>
     [GhostComponentVariation(typeof(GhostRigidbodyData), "GameObject Rigidbody - 0.1 mm Precision")]
     [GhostComponent(SendTypeOptimization = GhostSendType.OnlyPredictedClients)]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-        struct GhostRigidbodyDataMediumPrecision
+    public struct GhostRigidbodyDataMediumPrecision
     {
+        /// <summary>The linear velocity of the rigidbody.</summary>
         [GhostField(Quantization = 10_000)] public float3 LinearVelocity;
+        /// <summary>The angular velocity of the rigidbody.</summary>
         [GhostField(Quantization = 10_000)] public float3 AngularVelocity;
+        /// <summary>The time remaining before the rigidbody falls asleep.</summary>
         [GhostField(Quantization = 10_000)] public float WakeCounter;
+        /// <summary>Whether the rigidbody is kinematic.</summary>
         [GhostField] public bool IsKinematic;
+        /// <summary>Whether the rigidbody is sleeping.</summary>
         [GhostField] public bool IsSleeping;
 
         // [GhostField(Quantization = 0)] public float3 AccumulatedForce;
@@ -80,7 +92,7 @@ namespace Unity.Netcode
     /// For dynamic setups, it's recommended to use a broadphase type set to ABP in your physics project settings to get the most
     /// performance as possible, especially with prediction rollback and replay.
     /// </remarks>
-    [RequireComponent(typeof(Rigidbody))]
+    [AddComponentMenu("")]
     partial class GhostRigidbody : GhostBehaviour
     {
         private Rigidbody m_AttachedRigidbody;
@@ -92,20 +104,20 @@ namespace Unity.Netcode
         {
             base.InternalOnGhostSpawn();
             m_AttachedRigidbody = GetComponent<Rigidbody>();
-            var tracker = m_RigidbodyTracker.Value;
+            var tracker = m_RigidbodyTracker.Read();
             tracker.Rigidbody.Value = m_AttachedRigidbody;
-            m_RigidbodyTracker.Value = tracker;
+            m_RigidbodyTracker.Write(tracker);
             if (CanWriteState)
             {
                 // init component data with GO values
-                m_Data.Value = new GhostRigidbodyData()
+                m_Data.Write(new GhostRigidbodyData()
                 {
                     IsKinematic = m_AttachedRigidbody.isKinematic,
                     AngularVelocity = m_AttachedRigidbody.angularVelocity,
                     LinearVelocity = m_AttachedRigidbody.linearVelocity,
                     IsSleeping = m_AttachedRigidbody.IsSleeping(),
                     WakeCounter = m_AttachedRigidbody.GetWakeCounterInternal(),
-                };
+                });
             }
         }
     }

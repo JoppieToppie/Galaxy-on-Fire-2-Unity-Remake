@@ -104,7 +104,8 @@ half3 GoF2RadialFog(half3 color, float d)
         float x = unity_FogParams.x * d;
         half f = saturate(exp2(-x * x));
     #endif
-    color = lerp(unity_FogColor.rgb, color, f);
+    // URP17.7 normalizes lighting by PI and compensates through exposure; authored GoF2 fog is in the old units.
+    color = lerp(unity_FogColor.rgb * INV_PI, color, f);
 #endif
     return color;
 }
@@ -231,7 +232,7 @@ half4 GoF3ShipShader(InputData inputData, SurfaceData surfaceData)
     }
     half3 rgb = SRGBToLinear(saturate(outG));
     if (UseAlphaPremultiply()) rgb *= alpha;   // (the glass templates blend premultiplied)
-    return half4(rgb + surfaceData.emission, alpha);
+    return half4(rgb * INV_PI + surfaceData.emission, alpha);
 }
 #endif
 
@@ -426,7 +427,7 @@ half3 GlowWave(float2 uv)
     half3 p = SAMPLE_TEXTURE2D(_WavePattern, sampler_LinearRepeat, uv * _WaveParams.y).rgb;
     half4 m = SAMPLE_TEXTURE2D(_WaveMask, sampler_LinearRepeat, uv);
     half mask = _WaveParams.w < 0.5 ? m.r : (_WaveParams.w < 1.5 ? m.g : m.b);
-    half phase = frac(p.g - p.b - (half)(_Time.y * _WaveParams.z));
+    float phase = frac((float)p.g - p.b - frac(_Time.y * _WaveParams.z));
     half t = 1.0h - 2.0h * abs(phase - 0.5h);
     return lerp((half3)_WaveMin.rgb, (half3)_WaveMax.rgb, t) * (t * p.r * mask * (half)_WaveParams.x);
 }
@@ -784,6 +785,9 @@ void HullPassFragment(
     surfaceData.occlusion *= 1.0h - _GoF2PbrIndirectDim;
 #endif
 
+    // Authored emission and the manual GoF2/GoF3 terms predate URP17.7's BRDF/PI migration. Put only those terms
+    // into the new lighting units; the final pre-exposure (PI at the migrated default) then preserves their old colours.
+    surfaceData.emission *= INV_PI;
 #if defined(_GOF2_PBR) && defined(_SPECULAR_SETUP)
     URP_LIGHT_ACCUM4 color = GoF3ShipShader(inputData, surfaceData);
 #else
@@ -805,7 +809,7 @@ void HullPassFragment(
         // The GPU's own mip choice (the original's textureCube): a fixed mip 0 sparkled on far and grazing panels.
         half3 env = SAMPLE_TEXTURECUBE(_GoF2ReflectionCube, sampler_GoF2ReflectionCube, r).rgb;   // an LDR cubemap: nothing to decode
         half k = _GoF2HullReflection * (1.0h - surfaceData.metallic);
-        color.rgb += (env * reflectivity + rim * reflectTex * _GoF2HullRimColor) * k * surfaceData.occlusion;
+        color.rgb += (env * reflectivity + rim * reflectTex * _GoF2HullRimColor) * k * surfaceData.occlusion * INV_PI;
     }
 #endif
 
@@ -817,7 +821,7 @@ void HullPassFragment(
         BRDFData brdf = InitializeBRDFData(surfaceData, IsSpecularSetup(), UseAlphaPremultiply());
         Light key = GetMainLight();
         half3 radiance = key.color * (key.distanceAttenuation * key.shadowAttenuation * saturate(dot(inputData.normalWS, key.direction)));
-        half3 texG = GoF2ToGamma(brdf.diffuse);
+        half3 texG = GoF2ToGamma(brdf.diffuse * PI);   // recover the legacy diffuse before its nonlinear gamma lighting
         half3 lit = texG * radiance * _GoF2SunGamma;
         half ndp = saturate(dot(inputData.normalWS, (half3)_GoF2PlanetLight.xyz));
         half3 planet = texG * _GoF2PlanetColor * ndp;
@@ -826,7 +830,7 @@ void HullPassFragment(
         // warm sun on Dis' beige panels (system 5's LIGHT0 2 / 1.95 / 1.65) glowed a saturated yellow.
         half lum = dot(lit, half3(0.299h, 0.587h, 0.114h));
         half3 gammaLit = GoF2ToLinear(saturate(lit + planet + texG * _GoF2SunAmbient)) + GoF2ToLinear(saturate(lit)) * (max(lum - _GoF2SunGlowFrom, 0.0h) * _GoF2SunGlow);
-        color.rgb += max(gammaLit - brdf.diffuse * (radiance + _GoF2PlanetLinear * ndp), 0.0h);
+        color.rgb += max(gammaLit * INV_PI - brdf.diffuse * (radiance + _GoF2PlanetLinear * ndp), 0.0h);
     }
 #endif
 
@@ -838,8 +842,10 @@ void HullPassFragment(
         // next to GoF3's own render; lit from above it has lit tops and dark undersides. The main light's term is taken
         // out and the one from above put in (the room and the game's ships keep the main light).
         BRDFData brdf = InitializeBRDFData(surfaceData, IsSpecularSetup(), UseAlphaPremultiply());
-        Light key = GetMainLight();
+        half4 mask = CalculateShadowMask(inputData);
+        Light key = GetMainLight(inputData.shadowCoord, inputData.positionWS, mask);
         Light top = key;
+        top.shadowAttenuation = 1;
         top.direction = half3(normalize(_GoF2PbrLight.xyz));
         top.color = key.color * _GoF2PbrLightColor;
         bool highlights = UseSpecularHighlights();

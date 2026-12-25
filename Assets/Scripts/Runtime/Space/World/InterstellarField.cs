@@ -88,7 +88,7 @@ namespace GoF2Remake.World
             originAt = ship.position;
             foreach (var t in nav.Targets) if (t.kind == Navigation.Kind.System && t.planetOf == null && t.system == origin) originAt = t.Position;
             var materials = StarMapAssets.Load()?.sunMaterials;
-            var mesh = Quad();
+            var mesh = sunMesh = Quad();
             foreach (var t in level.Navigation.Targets)
             {
                 if (t.kind != Navigation.Kind.System || t.planetOf != null) continue;   // a planet pick has no sun of its own
@@ -466,8 +466,11 @@ namespace GoF2Remake.World
 
         void OnDisable() => Shader.SetGlobalFloat("_SkyBlend", 0f);
 
+        Mesh sunMesh;
+
         void OnDestroy()
         {
+            if (sunMesh != null) Destroy(sunMesh);
             foreach (var b in bodies) { foreach (var m in b.looks) if (m != null) Destroy(m); if (b.discLook != null) Destroy(b.discLook); }
             if (ringLook != null) Destroy(ringLook);
             approach?.Remove();

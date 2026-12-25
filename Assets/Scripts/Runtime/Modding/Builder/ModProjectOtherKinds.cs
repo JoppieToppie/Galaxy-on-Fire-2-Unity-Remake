@@ -44,7 +44,7 @@ namespace GoF2Remake.Modding
         }
         /// <summary>A quest's file name: one word (a-z 0-9 _), unique among the project's quests and event graphs.</summary>
         public string QuestNameFor(string name) => UniqueId(name, "quest", id => Quests.Any(q => string.Equals(q.Name, id, StringComparison.OrdinalIgnoreCase))
-                                                                          || File.Exists(Path.Combine(Folder, ProjectQuest.Folder, id + ".gof2event")));
+                                                                          || EventGraphs().Any(g => string.Equals(g, id, StringComparison.OrdinalIgnoreCase)));
         /// <summary>The key other content names one of the project's own entries by ("my_mod:kepler").</summary>
         public string Key(string localId) => Id + ":" + localId;
         public ProjectSystem AddSystem(string name, Vector3 position, int race)
@@ -180,9 +180,9 @@ namespace GoF2Remake.Modding
             if (!Directory.Exists(dir)) return;
             foreach (var f in Directory.GetFiles(dir, "*." + ProjectQuest.Extension))
                 if (!Quests.Any(q => string.Equals(q.Name, Path.GetFileNameWithoutExtension(f), StringComparison.OrdinalIgnoreCase)))
-                    try { File.Delete(f); } catch { }
+                    DeleteSavedFile(f);
             foreach (var f in Directory.GetFiles(dir, "*." + ProjectQuest.LegacyExtension))
-                try { File.Delete(f); } catch { }
+                DeleteSavedFile(f);
         }
         /// <summary>The event graphs made in the Unity Editor (events/*.gof2event): listed, not edited by the builder.</summary>
         public List<string> EventGraphs()
@@ -205,16 +205,30 @@ namespace GoF2Remake.Modding
         /// <summary>An audio file into a folder under 'name' (any other file of that name there goes: one per name).</summary>
         public string SetAudio(string folder, string name, string sourceFile)
         {
-            RemoveAudio(folder, name);
             string dir = Path.Combine(Folder, folder);
             Directory.CreateDirectory(dir);
             string ext = Path.GetExtension(sourceFile).ToLowerInvariant();
             if (!AudioExtensions.Contains(ext)) ext = ".ogg";
             string dest = Path.Combine(dir, name + ext);
-            File.Copy(sourceFile, dest, true);
+            ReplaceAsset(sourceFile, dest, AudioExtensions);
             File.SetLastWriteTimeUtc(dest, DateTime.UtcNow);   // a copy keeps its source's date: the game's clip cache sees the change by it (ModAudio)
             return folder + "/" + name + ext;
         }
+        void ReplaceAsset(string source, string destination, IEnumerable<string> extensions)
+        {
+            byte[] bytes = File.ReadAllBytes(source);
+            SaveWithChanges(() =>
+            {
+                foreach (string ext in extensions)
+                {
+                    string variant = Path.ChangeExtension(destination, ext);
+                    if (!string.Equals(variant, destination, StringComparison.OrdinalIgnoreCase) && File.Exists(variant))
+                        QueueSaveFile(variant, null);
+                }
+                QueueSaveFile(destination, bytes);
+            }, projectFiles: false);
+        }
+
         public void RemoveAudio(string folder, string name)
         {
             string dir = Path.Combine(Folder, folder);

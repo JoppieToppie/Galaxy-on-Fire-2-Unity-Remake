@@ -14,6 +14,10 @@
     bottom: 0;
 }
 
+.fold-horizontal .touch-layer, .fold-horizontal .nav-buttons { top: 50%; bottom: 0; }
+.fold-horizontal .status-panel, .fold-horizontal .speed-panel, .fold-horizontal .hud-readout,
+.fold-horizontal .hints { top: 50%; }
+
 /* ---- touch controls (TouchControls: the original's images, placed in code by Globals::setCoordsSteer / setCoordsFire) ---- */
 
 .touch-layer {
@@ -1843,8 +1847,9 @@
 }
 
 
-/* The mouse steering point (PlayerEgo+0x94): a small dot at the screen centre + the mouse offset, not a second
-   crosshair; hidden near the centre, where it would sit on the ship's crosshair. */
+/* Mouse steering's small dot. Original flight: the ship's nose, where the guns fire, while the mouse carries the
+   crosshair (FlightHud.UpdateNoseDot). Free and Chorus flight: the virtual joystick's point, the screen centre + the mouse
+   offset. Hidden while it would sit on the crosshair. */
 .mouse-reticle {
     display: none;
     position: absolute;
@@ -1856,12 +1861,53 @@
     background-color: rgba(120, 220, 255, 0.6);
 }
 
+/* The nose's: the only sign of where the guns fire then, so larger, brighter and outlined. */
+.mouse-reticle--nose {
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    margin-top: -7px;
+    border-radius: 7px;
+    border-width: 2px;
+    border-color: rgba(4, 10, 18, 0.7);
+    background-color: rgba(160, 235, 255, 0.95);
+}
+
 /* Remake, free flight (FlightStyles.Free): the mouse's virtual joystick reach, a faint circle round the centre. */
 .mouse-stick {
     display: none;
     position: absolute;
     border-width: 1px;
     border-color: rgba(120, 220, 255, 0.18);
+}
+
+/* Remake, view aim (FlightStyles.ViewAim): where the mouse points, in the HUD frames' steel blue (the hull bar's round
+   icon frame: ~rgb(83, 137, 161) at its rim), see-through, with a fainter inner ring, fixed in the middle of the screen
+   (the camera looks along the aim); the ship's or the turret's crosshair comes into it (FlightHud.UpdateViewAim). */
+.view-aim {
+    display: none;
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    margin-left: -48px;
+    margin-top: -48px;
+    border-width: 2px;
+    border-radius: 48px;
+    border-color: rgba(110, 170, 196, 0.45);
+    align-items: center;
+    justify-content: center;
+}
+
+/* Mouse aim keeps the aim circle visible while the ship's ordinary crosshair shows its current gun direction. */
+.mouse-aim-reticle { border-width: 3px; border-color: rgba(255, 255, 255, 0.9); background-color: rgba(120, 220, 255, 0.12); }
+.reticle-high-contrast { border-width: 4px; border-color: white; background-color: rgba(255, 255, 255, 0.35); }
+
+.view-aim__inner {
+    width: 84px;
+    height: 84px;
+    border-width: 1px;
+    border-radius: 42px;
+    border-color: rgba(83, 137, 161, 0.2);
 }
 
 /* ---- remake: incoming missiles (MissileWarningView): the pulsing banner with the boost hint, a red diamond on each
@@ -1948,6 +1994,7 @@
 .hud-off .jump-charge,
 .hud-off .mouse-reticle,
 .hud-off .mouse-stick,
+.hud-off .view-aim,
 .hud-off .orbit-info {
     visibility: hidden;
 }

@@ -15,7 +15,7 @@ not that each line landed in the right file: compile after --write. Seen once: a
 expression holds a block lambda (d => { ...; return ...; }) and goes on over a second line lost that line to the main
 file. A part appended to an existing file keeps that file's usings: add the ones the moved members need."""
 
-import io, json, os, re, sys
+import io, json, os, re, sys, tempfile
 from collections import Counter
 
 UNITY_MESSAGES = {
@@ -118,6 +118,13 @@ def find_class(text, depth, code, want=None, any_depth=False):
         k = brace + 1
         while k < len(text) and not (text[k] == "}" and code[k] and depth[k] == body_depth): k += 1
         line_start = text.rfind("\n", 0, i) + 1
+        while line_start:
+            prev = text.rfind("\n", 0, line_start - 1) + 1
+            words = "".join(text[j] if code[j] else " " for j in range(prev, line_start)).split()
+            if not words or not set(words) <= {"public", "internal", "private", "protected", "static", "sealed",
+                                                "abstract", "unsafe", "partial", "readonly", "ref", "new", "file"}:
+                break
+            line_start = prev
         return line_start, brace, k, m.group(2)
     raise SystemExit("no class found")
 
@@ -205,7 +212,11 @@ def members(text, depth, code, open_b, close_b):
                 if text[k] == "=" and text[k + 1:k + 2] not in (">", "=") and text[k - 1:k] not in ("=", "!", "<", ">") and header_end is None:
                     header_end = k
             k += 1
+        if kind_end is None:
+            raise SystemExit("cannot find the end of a member")
         end = text.find("\n", kind_end)
+        if any(code[j] and not text[j].isspace() for j in range(kind_end, end if end >= 0 else len(text))):
+            raise SystemExit("put each declaration and closing type brace on its own line before splitting")
         end = close_b if end < 0 else end + 1
         header = re.sub(r"\s+", " ", "".join(ch if code[first + j] else " " for j, ch in enumerate(text[first:header_end]))).strip()
         out.append({"start": start, "end": end, "header": header, "section": section, **classify(header, text[first:kind_end], text[header_end:header_end + 2])})
@@ -252,9 +263,9 @@ def movable(m):
 
 
 def load(path):
-    raw = io.open(path, encoding="utf-8-sig", newline="").read()
+    with io.open(path, encoding="utf-8", newline="") as f: raw = f.read()
     nl = "\r\n" if "\r\n" in raw else "\n"
-    return raw.replace("\r\n", "\n"), nl, raw.startswith("﻿")
+    return raw.lstrip("\ufeff").replace("\r\n", "\n"), nl, raw.startswith("﻿")
 
 
 def cmd_sections(path):
@@ -303,8 +314,21 @@ def cmd_split(path, plan_path, write):
         hs, ob, cb, cls = find_class(text, depth, code, base)
     ms, titles = members(text, depth, code, ob, cb)
     head = text[:outer[0] if outer else hs]
-    usings = "".join(l + "\n" for l in head.split("\n") if l.startswith("using "))
-    ns = re.search(r"^namespace\s+([\w.]+)\s*(;|\{)?", head, re.M)
+    def masked(prefix):
+        _, live = scan(prefix)
+        return "".join(c if live[i] or c == "\n" else " " for i, c in enumerate(prefix))
+
+    def namespace(prefix):
+        matches = list(re.finditer(r"^[ \t]*namespace\s+([\w.]+)\s*(;|\{)?", masked(prefix), re.M))
+        if len(matches) > 1: raise SystemExit("ambiguous namespace")
+        return matches[0] if matches else None
+
+    def imports(prefix):
+        return "".join(l + "\n" for l in masked(prefix).splitlines() if l.lstrip().startswith("using "))
+
+    ns = namespace(head)
+    usings = imports(head[:ns.start()] if ns else head)
+    local_usings = imports(head[ns.end():]) if ns else ""
     file_scoped = ns and ns.group(2) == ";"
     decl_line = text[hs:ob]
     kind = "struct" if re.search(r"\bstruct\b", decl_line) else "class"
@@ -313,6 +337,7 @@ def cmd_split(path, plan_path, write):
     gen = re.search(r"\b" + kind + r"\s+" + cls + r"\s*(<[^>]*>)?", decl_line).group(1) or ""
     indent = "    " if ns and not file_scoped else ""
     moved = set()
+    areas, assigned_seps = set(), set()
     parts = []
     for p in plan["parts"]:
         # "sections": all their movable members; "match": only those whose name matches (within "sections" when given);
@@ -321,10 +346,15 @@ def cmd_split(path, plan_path, write):
         chunk = [m for m in ms if movable(m) and m["start"] not in moved
                  and ((m["section"] in secs) if "match" not in p else (re.search(p["match"], m["name"]) and (not secs or m["section"] in secs)))]
         if not chunk: continue
+        area = p["area"].casefold()
+        if not area or area in areas or "/" in area or "\\" in area:
+            raise SystemExit(f"empty, invalid or repeated area: {area}")
+        areas.add(area)
         for m in chunk: moved.add(m["start"])
         # keep the section separator lines for these sections with their part
         p["sections"] = sorted({m["section"] for m in chunk})
-        seps = [m for m in ms if m["kind"] == "section" and m["section"] in p["sections"]]
+        seps = [m for m in ms if m["kind"] == "section" and m["section"] in p["sections"] and m["start"] not in assigned_seps]
+        assigned_seps.update(m["start"] for m in seps)
         body = []
         for s in p["sections"]:
             sep = next((m for m in seps if m["section"] == s), None)
@@ -351,9 +381,12 @@ def cmd_split(path, plan_path, write):
     for a, b in cut:
         out.append(text[pos:a]); pos = b
     out.append(text[pos:])
-    main = "".join(out)
-    main = re.sub(r"\n{3,}", "\n\n", main)
-    main = re.sub(r"\{\n\n+(\s*)", r"{\n\1", main, count=0) if False else main
+    main = out[0]
+    for piece in out[1:]:
+        if main.endswith("\n") and piece.startswith("\n"):
+            main = main.rstrip("\n") + "\n\n" + piece.lstrip("\n")
+        else:
+            main += piece
     if not re.search(r"\bpartial\b", decl_line):
         new_decl = re.sub(r"\b" + kind + r"\b", "partial " + kind, decl_line, count=1)
         main = main.replace(decl_line, new_decl, 1)
@@ -371,6 +404,8 @@ def cmd_split(path, plan_path, write):
     folder = os.path.dirname(path)
     files = {path: main}
     appended = set()
+    originals, wrappers = {}, {}
+    formats = {path: (nl, bom)}
     for p, body, _ in parts:
         body = [b for b in body if b is not None]
         owner = outer[3] if outer else cls
@@ -382,39 +417,69 @@ def cmd_split(path, plan_path, write):
             ex, ex_nl, ex_bom = load(fn)
             ed, ec = scan(ex)
             try:
-                _, eob, ecb, ecls = find_class(ex, ed, ec, cls, any_depth=True)
+                ehs, eob, ecb, ecls = find_class(ex, ed, ec, cls, any_depth=True)
             except SystemExit:
                 raise SystemExit(f"{fn} exists and has no class {cls}")
-            if not re.search(r"\bpartial\b", ex[ex.rfind("\n", 0, eob) - 200 if eob > 200 else 0:eob]):
-                raise SystemExit(f"{fn} exists and isn't a partial {cls}")
+            def identity(header, name):
+                match = re.search(r"\b(class|struct)\s+" + re.escape(name) + r"\b\s*(<[^>]*>)?", header)
+                if not match: raise SystemExit(f"cannot identify {name}")
+                return match[1], re.sub(r"\s+", "", match[2] or "")
+            if identity(ex[ehs:eob], cls) != identity(decl_line, cls):
+                raise SystemExit(f"{fn} has a different type declaration")
+            dest_ns = namespace(ex[:ehs])
+            if (dest_ns and dest_ns.group(1)) != (ns and ns.group(1)):
+                raise SystemExit(f"{fn} belongs to another namespace")
+            expected_depth = int(bool(dest_ns and dest_ns.group(2) != ";"))
+            if outer:
+                oh, oo, oc, owner_name = find_class(ex, ed, ec, outer[3])
+                if owner_name != outer[3] or not (oo < ehs < oc) or ed[oo] != expected_depth:
+                    raise SystemExit(f"{fn} belongs to another outer type")
+                if identity(ex[oh:oo], owner_name) != identity(text[outer[0]:outer[1]], owner_name):
+                    raise SystemExit(f"{fn} has a different outer declaration")
+                expected_depth += 1
+            if ed[eob] != expected_depth or not re.search(r"\bpartial\b", ex[ehs:eob]):
+                raise SystemExit(f"{fn} isn't a matching partial {cls}")
+            if ex[ex.rfind("\n", 0, ecb) + 1:ecb].strip():
+                raise SystemExit(f"{fn}: put the closing brace on its own line")
+            originals[fn] = ex
+            formats[fn] = ex_nl, ex_bom
             line_start = ex.rfind("\n", 0, ecb) + 1
-            src = ex[:line_start].rstrip("\n") + "\n\n" + "".join(body).rstrip("\n") + "\n" + ex[line_start:]
+            moved_text = "".join(body).rstrip("\n") + "\n"
+            # A previous attempt can have installed this exact suffix before the main rename failed.
+            if ex[eob + 1:line_start].endswith("\n" + moved_text):
+                originals[fn] = ex[:line_start - len(moved_text)] + ex[line_start:]
+                files[fn] = ex
+                continue
+            src = ex[:line_start].rstrip("\n") + "\n\n" + moved_text + ex[line_start:]
             files[fn] = src
             appended.add(fn)
             continue
         src = f"// {name}.cs\n// {who}: {p['what']} (part of the partial {who}; its fields are in {base}.cs).\n\n"
         src += usings + ("\n" if usings else "")
         decl = " ".join(mods + ["partial", kind, cls + gen])
+        content = "".join(body).rstrip("\n")
         if outer and ns and not file_scoped:
-            src += (f"namespace {ns.group(1)}\n{{\n    {outer_decl}\n    {{\n        {decl}\n        {{\n" + "".join(body).rstrip("\n")
+            src += (f"namespace {ns.group(1)}\n{{\n{local_usings}    {outer_decl}\n    {{\n        {decl}\n        {{\n" + content
                     + "\n        }\n    }\n}\n")
         elif outer:
             raise SystemExit("a nested class is only split in a block namespace")
         elif ns and file_scoped:
-            src += f"namespace {ns.group(1)};\n\n{decl}\n{{\n" + "".join(body).rstrip("\n") + "\n}\n"
+            src += f"namespace {ns.group(1)};\n\n{local_usings}{decl}\n{{\n" + content + "\n}\n"
         elif ns:
-            src += f"namespace {ns.group(1)}\n{{\n{indent}{decl}\n{indent}{{\n" + "".join(body).rstrip("\n") + f"\n{indent}}}\n}}\n"
+            src += f"namespace {ns.group(1)}\n{{\n{local_usings}{indent}{decl}\n{indent}{{\n" + content + f"\n{indent}}}\n}}\n"
         else:
-            src += f"{decl}\n{{\n" + "".join(body).rstrip("\n") + "\n}\n"
-        src = re.sub(r"\n{3,}", "\n\n", src)
+            src += f"{decl}\n{{\n" + content + "\n}\n"
+        wrappers[fn] = src.replace(content, "", 1)
+        formats[fn] = nl, bom
         files[fn] = src
     # check: every original line comes back exactly once, in the main file or in a part's moved text (the class
     # declaration aside: it gains "partial")
     names = cls + ("|" + outer[3] if outer else "")
     def lines(t): return Counter(l.rstrip() for l in t.split("\n") if l.strip() and not re.search(r"\b(class|struct)\s+(" + names + r")\b", l))
-    after = lines(main)
-    for p, body, _ in parts: after += lines("".join(b for b in body if b is not None))
+    after = sum((lines(value) for value in files.values()), Counter())
     before = lines(text)
+    for original in originals.values(): before += lines(original)
+    for wrapper in wrappers.values(): before += lines(wrapper)
     lost, extra = before - after, after - before
     sizes = ", ".join(f"{os.path.basename(f)}{' (+)' if f in appended else ''} {len(s.encode('utf-8')) / 1024:.1f} KB" for f, s in files.items())
     print(f"{cls}: {sizes}")
@@ -422,9 +487,21 @@ def cmd_split(path, plan_path, write):
         print("  !! line check failed:", "lost", list(lost.items())[:5], "extra", list(extra.items())[:5])
         return False
     if write:
-        for fn, s in files.items():
-            data = s.replace("\n", nl)
-            io.open(fn, "w", encoding="utf-8-sig" if bom else "utf-8", newline="").write(data)
+        staged = {}
+        try:
+            # Install the parts before shortening the main file, so a failed rename cannot lose a member.
+            for fn in [f for f in files if f != path] + [path]:
+                newline, mark = formats[fn]
+                if os.path.exists(fn) and not os.access(fn, os.W_OK):
+                    raise SystemExit(f"{fn} isn't writable")
+                with tempfile.NamedTemporaryFile(dir=os.path.dirname(fn) or ".", delete=False) as tmp:
+                    staged[fn] = tmp.name
+                    tmp.write(files[fn].replace("\n", newline).encode("utf-8-sig" if mark else "utf-8"))
+                os.chmod(tmp.name, os.stat(fn if os.path.exists(fn) else path).st_mode & 0o777)
+            for fn, tmp in staged.items(): os.replace(tmp, fn)
+        finally:
+            for tmp in staged.values():
+                if os.path.exists(tmp): os.unlink(tmp)
     return True
 
 

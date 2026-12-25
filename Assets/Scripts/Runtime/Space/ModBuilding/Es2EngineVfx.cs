@@ -84,12 +84,12 @@ namespace GoF2Remake.Modding
 
         EngineFlame flame;
         Visuals.EnginePreview preview;
-        Trail[] trails;
+        Trail[] trails, npcTrails;
         // the player's chosen trails per socket (null: the veil) and the build text they come from
         Es2Trails[] custom;
         string customKey;
         float distance;   // the owner's distance flown, cm (the ribbons' RibbonUVDistance)
-        readonly Dictionary<Es2Trails.Render, MeshFilter> trailParts = new Dictionary<Es2Trails.Render, MeshFilter>();
+        readonly Dictionary<(Es2Trails.Render, ModShipKits.EngineTrail), MeshFilter> trailParts = new Dictionary<(Es2Trails.Render, ModShipKits.EngineTrail), MeshFilter>();
         static Shader trailShader;
         static bool trailShaderLoaded;
         static Shader TrailShader
@@ -126,6 +126,7 @@ namespace GoF2Remake.Modding
         {
             inStation = Visuals.EngineDrive.IsStationModel(transform);
             if (trails != null) foreach (var t in trails) { t.points.Clear(); t.hasLast = false; t.spawnDue = 0f; }
+            if (npcTrails != null) foreach (var t in npcTrails) { t.points.Clear(); t.hasLast = false; t.spawnDue = 0f; }
             if (custom != null) foreach (var c in custom) c?.Clear();
         }
 
@@ -140,6 +141,7 @@ namespace GoF2Remake.Modding
             ready = true;
             flame = GetComponent<EngineFlame>();
             trails = sockets.Select(_ => new Trail()).ToArray();
+            npcTrails = sockets.Select(_ => new Trail()).ToArray();
             // the socket colours: the flames' own (EngineColor, BoosterColor; a kit's colour slots set them)
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
@@ -283,12 +285,12 @@ namespace GoF2Remake.Modding
             // each render kind's textures from the trail that uses it
             foreach (var c in custom)
                 if (c != null)
-                    foreach (var e in c.emitters) SetTrailTextures(TrailPart(e.render), c.trail);
+                    foreach (var e in c.emitters) SetTrailTextures(TrailPart(e.render, c.trail), c.trail);
         }
 
-        MeshFilter TrailPart(Es2Trails.Render render)
+        MeshFilter TrailPart(Es2Trails.Render render, ModShipKits.EngineTrail trail)
         {
-            if (trailParts.TryGetValue(render, out var mf) && mf != null) return mf;
+            if (trailParts.TryGetValue((render, trail), out var mf) && mf != null) return mf;
             var go = new GameObject("es2_trail_" + render);
             go.transform.SetParent(transform, false);
             mf = go.AddComponent<MeshFilter>();
@@ -307,7 +309,7 @@ namespace GoF2Remake.Modding
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
             r.enabled = false;
-            trailParts[render] = mf;
+            trailParts[(render, trail)] = mf;
             return mf;
         }
 
@@ -315,9 +317,9 @@ namespace GoF2Remake.Modding
         {
             var mat = mf.GetComponent<Renderer>().sharedMaterial;
             var mod = trail.mod;
-            if (!string.IsNullOrEmpty(trail.texture)) mat.SetTexture("_MainTex", ModMaterials.Texture(mod, trail.texture, false));
-            if (!string.IsNullOrEmpty(trail.mask)) mat.SetTexture("_MaskTex", ModMaterials.Texture(mod, trail.mask, false));
-            if (!string.IsNullOrEmpty(trail.normal)) mat.SetTexture("_NormalTex", ModMaterials.Texture(mod, trail.normal, true, false, true));
+            mat.SetTexture("_MainTex", ModMaterials.Texture(mod, trail.texture, false));
+            mat.SetTexture("_MaskTex", ModMaterials.Texture(mod, trail.mask, false));
+            mat.SetTexture("_NormalTex", ModMaterials.Texture(mod, trail.normal, true, false, true));
         }
 
         readonly List<Vector3> tv = new List<Vector3>(), tn = new List<Vector3>();
@@ -343,7 +345,7 @@ namespace GoF2Remake.Modding
             var cam = Camera.main;
             foreach (var kv in trailParts)
             {
-                var render = kv.Key;
+                var (render, trail) = kv.Key;
                 BeginTrailMesh();
                 if (custom != null && on)
                 {
@@ -355,7 +357,7 @@ namespace GoF2Remake.Modding
                         for (int i = 0; i < custom.Length; i++)
                             if (custom[i] != null)
                                 foreach (var e in custom[i].emitters)
-                                    if (e.render == render)
+                                    if (custom[i].trail == trail && e.render == render)
                                         for (int k = 0; k < e.particles.Count; k++)
                                             sorted.Add((custom[i], e, i, k, (sockets[i].at + Map(e.particles[k].pos) * cm - camLocal).sqrMagnitude));
                         sorted.Sort((a, b) => b.depth.CompareTo(a.depth));
@@ -365,7 +367,7 @@ namespace GoF2Remake.Modding
                         for (int i = 0; i < custom.Length; i++)
                             if (custom[i] != null)
                                 foreach (var e in custom[i].emitters)
-                                    if (e.render == render) AddEmitter(custom[i], e, i, hangar, cm);
+                                    if (custom[i].trail == trail && e.render == render) AddEmitter(custom[i], e, i, hangar, cm);
                 }
                 EndTrailMesh(kv.Value);
             }
@@ -558,7 +560,7 @@ namespace GoF2Remake.Modding
             float align = vel.sqrMagnitude > 1e-4f ? Mathf.Pow(Mathf.Clamp01(Vector3.Dot(vel.normalized, transform.forward)), TrailAlignPower) : 0f;
             for (int i = 0; i < sockets.Length; i++)
             {
-                var t = trails[i];
+                var t = npcTrails[i];
                 var at = transform.TransformPoint(sockets[i].at);
                 float life = TrailLife * sockets[i].scale;
                 for (int k = t.points.Count - 1; k >= 0; k--)
@@ -639,6 +641,7 @@ namespace GoF2Remake.Modding
             if (!any) return;
             var m = mf.sharedMesh;
             m.Clear();
+            if (v.Count > 65535) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetUVs(1, uv1); m.SetColors(col); m.SetTriangles(tri, 0);
             // (the shader spreads the points into quads and ribbons: the bounds take in the widest)
             var bounds = new Bounds(v[0], Vector3.zero);

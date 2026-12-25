@@ -40,11 +40,15 @@ namespace GoF2Remake.Flight
         /// <summary>Remake mods: a station's docking pad outside (stations.json "orbit.pads", SpaceLevel.SpawnStationPads): no
         /// transfer of its own; the events' "on pad" fires (SpaceHooks.PadDocked).</summary>
         public const int StationPad = 5;
+        public const int ConstructionSite = 6;
+        public const float ConstructionCubeHalf = 100f;
         /// <summary>Set by the level: why this target refuses docking now (null: it doesn't), e.g. an event's Restrict Travel.</summary>
         public Func<NpcShip, string> Refusal;
+        internal Func<bool> CampaignControlsShip;
 
         const float M = 0.05f;
         const float EnterMs = 2000f, LeaveMs = 1500f, ApproachReachUnits = 1400f;
+        const float PromptRangeUnits = 16000f;
         const float CircleUnits = 4000f, CircleMs = 4000f;
         float circleMs;
         const float PassengerMs = 1500f, OreMs = 1000f;
@@ -84,6 +88,10 @@ namespace GoF2Remake.Flight
         public float ApproachDistanceUnits => State == Phase.Approach && Target != null && ship != null
             ? (Target.transform.TransformPoint(approachLocal) - ship.transform.position).magnitude / M / Target.StructureScale : -1f;
 
+        /// <summary>The HUD may offer DOCK only for the current object within the original station interaction range.</summary>
+        public bool InPromptRange(NpcShip target) => target != null && ship != null
+            && (target.transform.position - ship.transform.position).magnitude / M / Mathf.Max(1f, target.StructureScale) < PromptRangeUnits;
+
         public string PromptText =>
             State == Phase.Docked ? Localization.Extra("hudUndock", "UNDOCK")
             : State == Phase.Approach ? Localization.Extra("hudAutopilotOff", "AUTOPILOT OFF")
@@ -100,7 +108,7 @@ namespace GoF2Remake.Flight
         Vector3 approachLocal, dockLocal, dockDirLocal, pivotLocal;
         Transform takenObject;   // the approach point reserved (SpacePoints.Take) while approaching / docked
         int takenPoint = -1;
-        Vector3 fromPos, toPos;
+        Vector3 fromPos, fromLocal, toPos;
         Quaternion fromRot, toRot;
         float phaseMs, tickMs;
         bool noCabinShown, transferDoneShown, hackWonReported;
@@ -129,20 +137,32 @@ namespace GoF2Remake.Flight
                 string refusal = CapitalShips.DockRefusal(target);
                 if (refusal != null) { Say(refusal); return false; }
             }
+            if (SpaceHooks.DerelictBoardingClassRefusal(Session.ShipIndex, target) is string classRefusal) { Say(classRefusal); return false; }
             if (Refusal?.Invoke(target) is string levelRefusal) { Say(levelRefusal); return false; }
             // Remake mods (ships.json "canHack" / "canDockObjects": false): a hull that may not (a capital ship's dock stays).
             var hull = Database.Shared.Ship(Session.ShipIndex);
-            if (hull != null && target.DockingType != Resupply && (target.DockingType == Hackable ? hull.noHacking : hull.noObjectDocking))
+            if (hull != null && target.DockingType != ConstructionSite && target.DockingType != Resupply && (target.DockingType == Hackable ? hull.noHacking : hull.noObjectDocking))
             {
                 Say(target.DockingType == Hackable ? Localization.Extra("shipCantHack", "This ship can't hack.")
                                                    : Localization.Extra("shipCantDockObjects", "This ship can't dock here."));
                 return false;
             }
-            var points = SpacePoints.Set(target.SpacePointSet);
-            if (!NearestPoints(target, points)) return false;
+            var points = target.DockingType == ConstructionSite ? null : SpacePoints.Set(target.SpacePointSet);
+            if (target.DockingType == ConstructionSite)
+            {
+                var local = target.transform.InverseTransformPoint(ship.transform.position);
+                var axis = Mathf.Abs(local.x) >= Mathf.Abs(local.z) ? Vector3.right * (local.x < 0 ? -1 : 1)
+                    : Vector3.forward * (local.z < 0 ? -1 : 1);
+                dockLocal = axis * ConstructionCubeHalf;
+                approachLocal = axis * (ConstructionCubeHalf + 150f);
+                dockDirLocal = Vector3.up;
+                takenPoint = -1;
+            }
+            else if (!NearestPoints(target, points)) return false;
             Target = target;
             if (takenPoint >= 0) { takenObject = target.transform; SpacePoints.Take(takenObject, takenPoint); }
             State = Phase.Approach;
+            circleMs = 0f;
             weapons?.ResetGunDelay();   // PlayerEgo::approachDockingPoint
             phaseMs = 0f;
             ship.SetThrottle(1f);
@@ -173,6 +193,7 @@ namespace GoF2Remake.Flight
             phaseMs = 0f;
             fromPos = ship.transform.position;
             fromRot = ship.transform.rotation;
+            if (Target != null) fromLocal = Target.transform.InverseTransformPoint(fromPos);
             toPos = Target != null ? Target.transform.TransformPoint(approachLocal) : fromPos;
             toRot = fromRot;
         }
@@ -380,7 +401,7 @@ namespace GoF2Remake.Flight
                 int left = Mathf.Min(Story.CargoOf(campaign.goodsItem), campaign.goodsAmount - campaign.value);
                 Tick(dtMs, OreMs, left, Localization.Get(3205), () =>
                 {
-                    Shop.RemoveFromCargo(campaign.goodsItem, 1);
+                    Shop.RemoveFromCargo(campaign.goodsItem, 1); Career.Removed(campaign.goodsItem, 1);
                     campaign.value++;
                 });
             }
@@ -393,7 +414,7 @@ namespace GoF2Remake.Flight
                 int left = Mathf.Min(Story.CargoOf(m.good), m.amount - m.status);
                 Tick(dtMs, OreMs, left, Localization.Get(3205), () =>
                 {
-                    Shop.RemoveFromCargo(m.good, 1);
+                    Shop.RemoveFromCargo(m.good, 1); Career.Removed(m.good, 1);
                     m.status++;
                     GoF2Remake.World.SpaceHooks.MissionStatus(m, 1);   // multiplayer: the squad's delivered ore
                 });
@@ -424,6 +445,11 @@ namespace GoF2Remake.Flight
         {
             phaseMs += dtMs;
             float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(phaseMs / LeaveMs));
+            if (Target != null)
+            {
+                fromPos = Target.transform.TransformPoint(fromLocal);
+                toPos = Target.transform.TransformPoint(approachLocal);
+            }
             ship.transform.position = Vector3.Lerp(fromPos, toPos, t);
             ship.ExternalSpeedMetersPerSecond = 0f;
             if (phaseMs >= LeaveMs) Release();
@@ -433,17 +459,21 @@ namespace GoF2Remake.Flight
         void Release()
         {
             State = Phase.Idle;
+            PlayerDocked = false;
             Target = null;
             FreePoint();
             Hacking = null;
             TransferLabel = null;
-            ship.externalControl = false;
-            ship.autopilotTarget = null;
+            if (CampaignControlsShip?.Invoke() != true)
+            {
+                ship.externalControl = false;
+                ship.autopilotTarget = null;
+                if (weapons != null) weapons.Blocked = false;
+            }
             SetExhaust(true);
-            if (weapons != null) weapons.Blocked = false;
             // Modified: not behind the ship at once after an undock (easeCamera): the chase camera
             // eases over from where it is (a player's request: it jumped there).
-            if (chase != null)
+            if (chase != null && !chase.scriptCamera)
             {
                 chase.enabled = true;
                 if (!easeCamera && chase.follow == null) chase.Snap();

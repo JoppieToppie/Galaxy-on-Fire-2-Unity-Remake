@@ -30,7 +30,7 @@
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?label=release"></a>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/total"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20UWP-blue">
-  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0a12-black?logo=unity">
+  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0b2-black?logo=unity">
   <a href="../../LICENSE.md"><img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-green"></a>
   <br>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?style=flat&logo=github"></a>
@@ -319,7 +319,7 @@ use uma [release](#play); para adicionar conteúdo, um [mod](#mods) costuma bast
 
 ### Requisitos
 
-- **Unity 7000.0.0a12** (uma alpha, instalada pelo Unity Hub). Adicione os módulos de suporte de build das plataformas
+- **Unity 7000.0.0b2** (uma beta, instalada pelo Unity Hub). Adicione os módulos de suporte de build das plataformas
   para as quais você compila: *Windows Build Support (IL2CPP)*, *Linux Build Support (IL2CPP)*, *Android Build Support*
   e os módulos *Dedicated Server* para builds de servidor.
 - **Git** com **[Git LFS](https://git-lfs.com)**. Os modelos, texturas e sons somam cerca de 2,1 GB no LFS, buscados do
@@ -338,7 +338,7 @@ git lfs install
 git clone https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake.git
 ```
 
-1. Abra a pasta clonada no Unity Hub (*Add > Add project from disk*) com o Unity 7000.0.0a12. A primeira importação
+1. Abra a pasta clonada no Unity Hub (*Add > Add project from disk*) com o Unity 7000.0.0b2. A primeira importação
    demora um pouco.
 2. Abra `Assets/Scenes/Splash.unity` (ou `MainMenu.unity` para pular os logotipos) e pressione **Play**.
 

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using GoF2Remake.Data;
+using GoF2Remake.World;
 using UnityEngine;
 
 namespace GoF2Remake.Multiplayer
@@ -15,6 +16,73 @@ namespace GoF2Remake.Multiplayer
         // ---- sieges (phase 3) ---------------------------------------------------------------------------
         static long UnixNow => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         static Siege SiegeAt(int station) => list?.sieges.Find(s => s.station == station);
+        internal static bool CanRespawnAt(int station, string account)
+        {
+            var siege = SiegeAt(station);
+            if (siege == null) return true;
+            var faction = Of(account);
+            return (faction != null && faction.id == siege.defender &&
+                (faction.leader == account || (Modding.ModPlayerInfrastructure.Current.SiegeRespawnFactionOfficers && faction.officers?.Contains(account) == true))) ||
+                NetPlayerStations.HasSiegeRespawnPrivilege(station, account);
+        }
+
+        internal static bool CanUseDeathRespawnStation(string account, int orbit)
+        {
+            var db = NetGame.Db;
+            return orbit >= 0 && db?.Stations != null && CanRespawnAt(orbit, account) &&
+                !(Modding.ModNpcFactionWar.Enabled && Modding.ModNpcFactionWar.BlockBattleRespawns &&
+                  NpcFactionWar.NetworkCampaign?.TryGetBattle(orbit, NpcFactionWar.Now, out _) == true) &&
+                !NetPlayerStations.StationClosedByCombat(orbit) && NetPlayerStations.CanVisitStation(orbit, account) &&
+                db.Stations.Exists(s => s != null && s.index == orbit) && OrbitLayout.Build(db, orbit)?.hasStation == true;
+        }
+
+        internal static int DeathRespawnStation(NetPlayer pilot, int lastDocked, int deathOrigin = int.MinValue) =>
+            pilot == null ? -1 : DeathRespawnStationForAccount(NetProfiles.AccountOf(pilot.OwnerClientId), lastDocked,
+                deathOrigin != int.MinValue ? deathOrigin : pilot.Station);
+
+        internal static int DeathRespawnStationForAccount(string account, int lastDocked, int origin)
+        {
+            var db = NetGame.Db;
+            if (db?.Stations == null || db.Systems == null) return -1;
+            var faction = Of(account);
+            bool Allowed(int orbit) => CanUseDeathRespawnStation(account, orbit);
+            var siege = SiegeAt(origin);
+            bool defending = siege != null && faction != null && faction.id == siege.defender;
+            if (defending && Allowed(origin)) return origin;
+            if (!defending && Allowed(lastDocked)) return lastDocked;
+            int system = db.Stations.Find(s => s != null && s.index == origin)?.system ?? -1;
+            var queue = new Queue<int>();
+            var seen = new HashSet<int>();
+            if (system >= 0) { queue.Enqueue(system); seen.Add(system); }
+            var liveRoutes = NetPlayerStations.AccessiblePlayerGateRoutes(account, faction?.id);
+            int fallback = -1;
+            while (queue.Count > 0)
+            {
+                int current = queue.Dequeue();
+                var sys = db.Systems.Find(s => s != null && s.index == current);
+                if (sys == null) continue;
+                foreach (int orbit in sys.stations ?? new List<int>())
+                {
+                    if (!Allowed(orbit)) continue;
+                    var playerStation = NetPlayerStations.StationAt(orbit);
+                    if (faction != null && (ClaimAt(orbit)?.faction == faction.id || playerStation?.ownerFactionId == faction.id)) return orbit;
+                    if (fallback < 0 && orbit < 100000 && playerStation == null) fallback = orbit;
+                }
+                if (sys.jumpRoutesTo != null)
+                    foreach (int next in sys.jumpRoutesTo)
+                        if (seen.Add(next)) queue.Enqueue(next);
+                if (liveRoutes.TryGetValue(current, out var destinations))
+                    foreach (int next in destinations)
+                        if (seen.Add(next)) queue.Enqueue(next);
+            }
+            if (fallback >= 0) return fallback;
+            if (Allowed(lastDocked)) return lastDocked;
+            if (faction != null && Allowed(faction.home)) return faction.home;
+            foreach (var station in db.Stations)
+                if (station != null && station.index < 100000 && Allowed(station.index)) return station.index;
+            return -1;
+        }
+
         static string DeclareSiege(ulong client, string me)
         {
             var faction = Of(me);
@@ -149,7 +217,7 @@ namespace GoF2Remake.Multiplayer
 
                 if (!s.started)
                 {
-                    if (att > 0 && def > 0)
+                    if (now < s.expiresAt && att > 0 && def > 0)
                     {
                         s.fightStep = Step(s, now);
                         s.started = true;
@@ -187,6 +255,7 @@ namespace GoF2Remake.Multiplayer
                     continue;
                 }
                 // The fight: the white flag (a side's last pilot left the orbit alive and stays gone), then the clock.
+                // A death does not cancel another living pilot's departure in the same sample.
                 if (att > 0) { s.noAttackersSince = 0; s.attLeftAlive = false; } else if (s.noAttackersSince == 0) { s.noAttackersSince = now; changed = true; }
                 if (def > 0) { s.noDefendersSince = 0; s.defLeftAlive = false; } else if (s.noDefendersSince == 0) { s.noDefendersSince = now; changed = true; }
                 if (s.defLeftAlive && s.noDefendersSince > 0 && now - s.noDefendersSince >= SiegeForfeitSeconds)
@@ -197,7 +266,8 @@ namespace GoF2Remake.Multiplayer
                     EndSiege(s, s.attKills > s.defKills, string.Format(Localization.Extra("mpSiegeScore", "The fight at {0} is over: [{1}] {2} : {3} [{4}]."),
                                                                        place, attacker.tag, s.attKills, s.defKills, defender.tag));
             }
-            if (changed) { Save(); PublishSieges(); }
+            if (changed) Save();
+            if (changed || list.sieges.Exists(s => s.publishedStep != Step(s, now))) PublishSieges();
         }
         /// <summary>NetState.DestroyedByRpc (checked there: a hit from the killer within 30 s): in a siege fight a pilot of one
         /// side destroying one of the other side in that orbit gets their ship repaired (hull, shield, armor), as the
@@ -295,6 +365,7 @@ namespace GoF2Remake.Multiplayer
                 var a = list.factions.Find(c => c.id == s.attacker);
                 var d = list.factions.Find(c => c.id == s.defender);
                 if (a == null || d == null) continue;
+                s.publishedStep = Step(s, now);
                 long left = s.started ? s.endsAt - now : s.armed ? s.expiresAt - now : s.startsAt - now;
                 sb.Append(s.station).Append('|').Append(a.tag).Append('|').Append(d.tag).Append('|').Append(s.started ? 2 : s.armed ? 1 : 0)
                   .Append('|').Append(Math.Max(0, left)).Append('|').Append(Math.Max(0, s.stake))
@@ -313,7 +384,7 @@ namespace GoF2Remake.Multiplayer
             if (faction == null) return Localization.Extra("mpFactionNone", "You aren't in a faction.");
             var words = arg.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             int station = DockedAt(client);
-            if (words.Length >= 3 && int.TryParse(words[2], out int given)) station = given;
+            if (words.Length >= 3 && !int.TryParse(words[2], out station)) return "/faction garrison <ships> <level> <station>";
             var held = ClaimAt(station);
             if (held == null || held.faction != faction.id) return Localization.Extra("mpGarrisonWhere", "Dock at one of your faction's stations, or name one: /faction garrison <ships> <level> <station>.");
             if (words.Length == 0)
@@ -361,6 +432,13 @@ namespace GoF2Remake.Multiplayer
                     continue;
                 }
                 c.garrisonSize = 0;
+                var siege = SiegeAt(c.station);
+                if (siege != null && siege.armed)
+                {
+                    siege.garrisonAlive = 0;
+                    siege.garrisonBack.Clear();
+                    PublishSieges();
+                }
                 TellFaction(faction, string.Format(Localization.Extra("mpGarrisonUnpaid", "The bank couldn't pay {0}'s garrison ({1:N0} credits a day): it left."), StationName(c.station), cost));
             }
             return changed;

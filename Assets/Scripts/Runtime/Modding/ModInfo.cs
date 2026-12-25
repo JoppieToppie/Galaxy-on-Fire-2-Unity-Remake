@@ -32,6 +32,21 @@ namespace GoF2Remake.Modding
             if (manifest != null) Warnings.AddRange(manifest.warnings);
         }
 
+        byte[] HashBytes(string file)
+        {
+            try
+            {
+                var bytes = Source.ReadBytes(file);
+                if (bytes != null) return bytes;
+                throw new System.IO.IOException($"Missing mod file: {file}");
+            }
+            catch (Exception e) when (ModFileException.IsFileError(e))
+            {
+                if (!Warnings.Contains(e.Message)) Warnings.Add(e.Message);
+                return Guid.NewGuid().ToByteArray();
+            }
+        }
+
         string hash;
 
         /// <summary>SHA-256 of every file (path and contents, sorted), first 12 hex digits: two games with the same hash have
@@ -46,9 +61,7 @@ namespace GoF2Remake.Modding
                 {
                     var p = Encoding.UTF8.GetBytes(f.ToLowerInvariant() + "\n");
                     sha.TransformBlock(p, 0, p.Length, null, 0);
-                    byte[] b;
-                    try { b = Source.ReadBytes(f) ?? Array.Empty<byte>(); }
-                    catch (Exception e) when (ModFileException.IsFileError(e)) { b = Encoding.UTF8.GetBytes("damaged"); }   // a hash nobody else has
+                    byte[] b = HashBytes(f);
                     sha.TransformBlock(b, 0, b.Length, null, 0);
                 }
                 sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
@@ -71,6 +84,21 @@ namespace GoF2Remake.Modding
                 using var sha = SHA256.Create();
                 void Add(string s) { var b = Encoding.UTF8.GetBytes(s); sha.TransformBlock(b, 0, b.Length, null, 0); }
                 Add($"{Manifest.id}\n{Manifest.version}\n{Manifest.multipleSecondaryMounts}\n{string.Join(",", Manifest.dependencies)}\n");
+                if (Manifest.fighterNpcShields) Add("fighterNpcShields:true\n");
+                if (Manifest.disableStationFacilities) Add("disableStationFacilities:true\n");
+                if (Manifest.disableWorldOperations) Add("disableWorldOperations:true\n");
+                if (Manifest.disableBuiltinWorldOperations) Add("disableBuiltinWorldOperations:true\n");
+                if (Manifest.squadFriendlyFire) Add("squadFriendlyFire:true\n");
+                if (!string.IsNullOrEmpty(Manifest.kaamoInstancePolicy)) Add("kaamoInstancePolicy:" + Manifest.kaamoInstancePolicy + "\n");
+                if (Manifest.shieldRechargeDelayMs >= 0) Add($"shieldRechargeDelayMs:{Manifest.shieldRechargeDelayMs}\n");
+                if (Manifest.scannerGeneratorDetectionPercent >= 0) Add($"scannerGeneratorDetectionPercent:{Manifest.scannerGeneratorDetectionPercent}\n");
+                if (Manifest.npcScannerDetection) Add("npcScannerDetection:true\n");
+                var npcClasses = new List<string>(Manifest.npcScannerRangeUnits.Keys);
+                npcClasses.Sort(StringComparer.Ordinal);
+                foreach (var id in npcClasses) Add($"npcScannerRangeUnits:{id}:{Manifest.npcScannerRangeUnits[id]}\n");
+                var detectionClasses = new List<string>(Manifest.scannerClassDetectionPercent.Keys);
+                detectionClasses.Sort(StringComparer.Ordinal);
+                foreach (var id in detectionClasses) Add($"scannerClassDetectionPercent:{id}:{Manifest.scannerClassDetectionPercent[id]}\n");
                 foreach (var d in Manifest.dependencyVersions) Add($"{d.Key}>={d.Value}\n");
                 var ignore = new List<string>(Manifest.multiplayerIgnore ?? new List<string>());
                 ignore.Sort(StringComparer.Ordinal);
@@ -79,16 +107,7 @@ namespace GoF2Remake.Modding
                 {
                     if (string.Equals(f, ModManifest.FileName, StringComparison.OrdinalIgnoreCase) || Manifest.MultiplayerIgnores(f)) continue;
                     Add(f.ToLowerInvariant() + "\n");
-                    byte[] b;
-                    // An unreadable file (a damaged zip) is a warning of the mod and counts as different from every copy, like
-                    // Hash: thrown here, it stopped every multiplayer host and join (NetGame's connection data lists the
-                    // installed mods, on or off), the menu left on its fade or "Connecting...".
-                    try { b = Source.ReadBytes(f) ?? Array.Empty<byte>(); }
-                    catch (Exception e) when (ModFileException.IsFileError(e))
-                    {
-                        if (!Warnings.Contains(e.Message)) Warnings.Add(e.Message);
-                        b = Encoding.UTF8.GetBytes("damaged");
-                    }
+                    byte[] b = HashBytes(f);
                     sha.TransformBlock(b, 0, b.Length, null, 0);
                 }
                 sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
@@ -132,17 +151,32 @@ namespace GoF2Remake.Modding
         {
             try
             {
-                if (Source is FolderSource) return System.IO.Path.Combine(Source.Location, file);
-                long stamp = System.IO.File.GetLastWriteTimeUtc(Source.Location).Ticks ^ new System.IO.FileInfo(Source.Location).Length;
-                string path = System.IO.Path.Combine(cacheRoot, "ModFiles", Id + "_" + stamp.ToString("x"), file);
+                if (string.IsNullOrEmpty(file) || System.IO.Path.IsPathRooted(file) || file.StartsWith("\\", StringComparison.Ordinal)) return null;
+                file = Source.Resolve(file) ?? (Source is FolderSource ? ModSource.Normalise(file) : null);
+                if (file == null || file.Contains(':') || Array.IndexOf(file.Split('/'), "..") >= 0) return null;
+                string root = Source.Location;
+                if (!(Source is FolderSource))
+                {
+                    long stamp = System.IO.File.GetLastWriteTimeUtc(Source.Location).Ticks ^ new System.IO.FileInfo(Source.Location).Length;
+                    root = System.IO.Path.Combine(cacheRoot, "ModFiles", Id + "_" + stamp.ToString("x"));
+                }
+                root = System.IO.Path.GetFullPath(root).TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar;
+                string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, file));
+                if (!path.StartsWith(root, StringComparison.Ordinal)) return null;
+                if (Source is FolderSource) return System.IO.File.Exists(path) ? path : null;
                 if (!System.IO.File.Exists(path))
                 {
                     var bytes = Source.ReadBytes(file);
                     if (bytes == null) return null;
                     System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
-                    System.IO.File.WriteAllBytes(path + ".tmp", bytes);
-                    if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
-                    System.IO.File.Move(path + ".tmp", path);
+                    string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        System.IO.File.WriteAllBytes(temp, bytes);
+                        try { System.IO.File.Move(temp, path); }
+                        catch (System.IO.IOException) when (System.IO.File.Exists(path)) { }
+                    }
+                    finally { if (System.IO.File.Exists(temp)) System.IO.File.Delete(temp); }
                 }
                 return path;
             }
@@ -171,8 +205,11 @@ namespace GoF2Remake.Modding
         // Application.temporaryCachePath may only be read on the main thread: taken when the mod is made.
         readonly string cacheRoot = Application.temporaryCachePath;
 
+        internal bool Released { get; private set; }
+
         public void Release()
         {
+            Released = true;
             if (preview != null) UnityEngine.Object.Destroy(preview);
             preview = null;
             Source?.Dispose();

@@ -61,6 +61,9 @@ namespace GoF2Remake.Tests
         {
             nav.SetEventWaypoint(OnePoint(new Vector3(-5000, 0, 9000)), null, true);
             nav.SetRoute(OnePoint(new Vector3(1000, 0, 2000)), true);
+            Assert.AreEqual(2, Waypoints.Length);
+            Assert.AreEqual(1, Waypoints.Count(t => t.eventWaypoint));
+            Assert.AreEqual(1, Waypoints.Count(t => !t.eventWaypoint && t.freelance));
             nav.SetRoute(null);
             Assert.AreEqual(1, Waypoints.Length);
             Assert.IsTrue(Waypoints[0].eventWaypoint);

@@ -101,6 +101,13 @@ generator).
   Texts `missionRecapture`, `recaptureOffer` / `Briefing` / `Radio` and the three ship names. Debug page (Cheats):
   "Take a recapture mission here" (each press the next ship; turns both rules on), then launch. Not in
   multiplayer (the hijacked ship isn't a squad's mission ship). Tests `RecaptureTests`.
+- **The remake's own bar missions in single player** (#432, 2026-12-22: a 40 000 job in the first lounge beside the
+  original's 2 000 ones, eight visitors where the original has 3 - 5): `EventMissions.Offers` offers a GoF2Base mission
+  (`MissionInfo.baseContent`) only once its reward is within `EventMissions.ProgressCap` (4 000 + 20 x rank^3 before
+  campaign 16, 15 000 + 20 x rank^3 from then on and in free play: none in a new game, 35 000 at rank 10, nearly all at
+  rank 20), and at most `MaxRemakeOffers` (2) of them in a bar, the pick kept per bar for `OfferSeconds`; a contact (one
+  visitor, `ContactPicks`) has the reward gate only, the mission running now is always offered. Mods' missions keep their
+  own "starts"; multiplayer is unchanged. Tests `EventBarMissionOfferTests`.
 - **Missions window** (`MissionsWindow`): Story and Freelance side by side, Show on map (`StarMapMode.Mission`: view
   only, centred on the target, story / freelance icons; like the original it doesn't program the autopilot: the
   station's Map does), Discard (418). The story text is every step's objective (`MissionsWindow::init` 0x17a604:
@@ -165,6 +172,8 @@ generator).
     the same pilot from the agent each time (seeded by name, station, level): skills 1 each + 2 + level / 4 points, a hull
     of 10 000-60 000 credits (or a mod crew's, wingmen.json `crewChance`), one gun of tech 2 + level / 6 (two from level 6,
     E2 Exoclad from 10).
+    Cached bars from older saves or before enabling Crew receive their one eligible roll too (#403), without replacing
+    their other visitors. `StationStock.crewOfferChecked` persists a losing roll as well, so loading cannot farm recruits.
   - **Pay** by flight time only (`Crew.Tick` from `Traffic.TickCrew` in `SpaceLevel.Update`): `WagePerMinute` =
     (81.6 + 0.128 L^3) x difficulty (0.8 / 1 / 1.25 / 1.6) x (1 - loyalty: 2 % an hour flown together, at most 25 %),
     ~8 % of an hour of missions at that level (`Reference/tools/crew/crewsim.py`); contract extensions of 60 / 120 minutes (10 % off).

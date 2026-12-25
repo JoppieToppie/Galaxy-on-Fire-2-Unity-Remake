@@ -23,7 +23,7 @@ namespace GoF2Remake.UI
 {
     public partial class PauseMenu
     {
-        enum Page { Main, Missions, Cargo, Jettison, Options, Quit, Photo, Choice, Debug, Report, ReportBusy, ReportDone, Recording }
+        enum Page { Main, Missions, Cargo, Jettison, Options, Quit, Photo, Choice, Debug, Report, ReportBusy, ReportDone, Handbook, Recording }
 
         bool MovieAvailable => OpenMovie != null && MovieMode.Available(level);
 
@@ -256,6 +256,7 @@ namespace GoF2Remake.UI
         /// <summary>A scene change with the menu open (a multiplayer session ending): the sound comes back.</summary>
         void OnDestroy()
         {
+            if (Photo != null && Photo.Active) Photo.Exit();
             if (IsOpen) AudioListener.pause = audioWasPaused;
         }
 

@@ -7,16 +7,14 @@ using UnityEngine;
 
 namespace Unity.Netcode
 {
+    /// <summary>
+    /// System that calls the registered handle method for each received RPC marked for auto invoke.
+    /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation | WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ThinClientSimulation,
      WorldSystemFilterFlags.ServerSimulation | WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ThinClientSimulation)]
     [CreateBefore(typeof(Internal_RPCAutoInvokeSystemGroup))]
     [UpdateInGroup(typeof(Internal_RPCAutoInvokeSystemGroup), OrderFirst = true)]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#else
-    internal
-#endif // NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    partial class RPCAutoInvokeSystem : SystemBase
+    public partial class RPCAutoInvokeSystem : SystemBase
     {
         private EntityQuery m_Query;
         internal Dictionary<RPCInvokeID, RPCHandler.AutoHandleDelegate> m_InvokeFunctions;
@@ -49,12 +47,7 @@ namespace Unity.Netcode
     /// <summary>
     /// Main point of access to RPC APIs.
     /// </summary>
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#else
-    internal
-#endif // NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    class RPCHandler
+    public class RPCHandler
     {
         // When you call invoke with no arguments we send to all
         private List<NetcodeWorld> GetAllClientAndServerWorlds()
@@ -117,8 +110,8 @@ namespace Unity.Netcode
         /// </summary>
         /// <typeparam name="T">The type of the RPC to Invoke.</typeparam>
         /// <param name="rpc">The RPC to send</param>
-        /// <param name="target">The worlds to send the RPC on all of that worlds connections</param>
-        /// /// <param name="direction">The direction the RPC is intended to be sent</param>
+        /// <param name="targets">The worlds to send the RPC on all of that worlds connections</param>
+        /// <param name="direction">The direction the RPC is intended to be sent</param>
         public void Invoke<T>(T rpc, List<NetcodeWorld> targets, SendDirection direction) where T : unmanaged, ICustomMessage
         {
             foreach (var t in targets)
@@ -156,7 +149,7 @@ namespace Unity.Netcode
         /// Call to get all the RPCs of type T received in all connections on the client and server worlds since the last call of Query. This will clear the RPCs list before adding to it.
         /// </summary>
         /// <typeparam name="T">The type of the RPC to Query.</typeparam>
-        /// <param>A list of RPCs of type T to set to all the received RPCs.</returns>
+        /// <param name="rpcs">A list of RPCs of type T to set to all the received RPCs.</param>
         public void Query<T>( List<T> rpcs ) where T : unmanaged, ICustomMessage
         {
             Query<T>(GetAllClientAndServerWorlds(), rpcs);
@@ -205,7 +198,7 @@ namespace Unity.Netcode
         /// Call to get all the RPCs of type T received on the specified connection
         /// </summary>
         /// <typeparam name="T">The type of the RPC to Query.</typeparam>
-        /// <param name="target">The connection to query for received RPCs</param>
+        /// <param name="world">The world to query for received RPCs</param>
         /// <param name="rpcs">A list of all the received RPCs.</param>
         public void Query<T>(NetcodeWorld world, List<T> rpcs) where T : unmanaged, ICustomMessage
         {
@@ -295,6 +288,8 @@ namespace Unity.Netcode
         /// <summary>
         /// Used for calling an RPCs handle method.
         /// </summary>
+        /// <param name="em">The entity manager of the world that received the RPC.</param>
+        /// <param name="e">The entity carrying the received RPC.</param>
         public delegate void AutoHandleDelegate(EntityManager em, Entity e);
 
         /// <summary>
@@ -306,32 +301,6 @@ namespace Unity.Netcode
         public void RegisterAutoInvokeType(RPCInvokeID id, AutoHandleDelegate invokeDelegate, NetcodeWorld world)
         {
             world.GetExistingSystemManaged<RPCAutoInvokeSystem>().m_InvokeFunctions.TryAdd(id, invokeDelegate);
-        }
-
-        /// <summary>
-        /// Utility function to resolve a Gameobject from a world, entity id and spawnTick.
-        /// </summary>
-        /// <param name="world">The id of the RPC</param>
-        /// <param name="id">the id of the entity to find the atached gameobject for</param>
-        /// <param name="spawnTick">the spawnTick of the entity to find the atached gameobject for</param>
-        /// /// <returns>The gameobject if found, null otherwise</returns>
-        public GameObject ResolveGameObject( NetcodeWorld world, int id, uint spawnTick )
-        {
-            // TODO: We need to cache this query and possibly others, since managing this cache isn't trivial (need to account for the same world being taken down and back up again)
-            //       we might want some central place we do this since getting the SpawnedGhostEntityMap will be useful in a bunch of places and we can manage this internally in one place for the netcode package
-            using var query = world.EntityManager.CreateEntityQuery(new EntityQueryBuilder(Allocator.Temp)
-                    .WithAll<SpawnedGhostEntityMap>());
-            if (query.CalculateEntityCount() > 0)
-            {
-                var ghostMap = world.EntityManager.GetComponentData<SpawnedGhostEntityMap>(query.GetSingletonEntity());
-                var netTick = new NetworkTick { SerializedData = spawnTick };
-                if (ghostMap.Value.TryGetValue(new SpawnedGhost { ghostId = id, spawnTick = netTick }, out var ghostEnt) && world.EntityManager.Exists(ghostEnt))
-                {
-                    return (GameObject)Resources.EntityIdToObject(world.EntityManager.GetComponentData<GhostGameObjectLink>(ghostEnt).AssociatedGameObject);
-                }
-            }
-
-            return null;
         }
     }
 }

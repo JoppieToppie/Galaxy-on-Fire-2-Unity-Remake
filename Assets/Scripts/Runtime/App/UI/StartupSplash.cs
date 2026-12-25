@@ -89,8 +89,11 @@ namespace GoF2Remake.UI
             Modding.ModLoading.Preload();   // the mods load while the logos show (the menu waits for the rest)
         }
 
+        Texture2D copyLogo;
+
         void OnDestroy()
         {
+            if (copyLogo != null) Destroy(copyLogo);
             anyKey?.Dispose();
             panelRenderer?.UnregisterUIReloadCallback(OnUIReload);
             if (emptyTree != null) Destroy(emptyTree);
@@ -181,12 +184,23 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>The FISHLABS logo of a build without the originals: the HD pack's large one, else the copy's atlas cut.</summary>
-        static Texture2D CopysFishlabsLogo()
+        Texture2D CopysFishlabsLogo()
         {
-            var png = UiImageSlots.ImageOf("logo_fishlabs");
-            if (png == null) return null;
-            var t = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = "logo_fishlabs" };
-            return t.LoadImage(png, true) ? t : null;
+            if (copyLogo != null) return copyLogo;
+            Texture2D t = null;
+            try
+            {
+                var png = UiImageSlots.ImageOf("logo_fishlabs");
+                if (png == null) return null;
+                t = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = "logo_fishlabs" };
+                if (t.LoadImage(png, true)) return copyLogo = t;
+            }
+            catch (System.Exception e) when (e is System.IO.IOException || e is System.UnauthorizedAccessException || e is UnityException)
+            {
+                Debug.LogWarning("Startup logo: " + e.Message);
+            }
+            if (t != null) Destroy(t);
+            return null;
         }
 
         void Update()

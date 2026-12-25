@@ -8,15 +8,11 @@ namespace Unity.Netcode
 {
     /// <summary>
     /// System group where it's safe to access and destroy a Netcode tracked GameObject from a system. Underlying entity should be spawned, ghost fields should be up to date with snapshot values
-    /// TODO-release is this actually still needed?
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ServerSimulation | WorldSystemFilterFlags.ThinClientSimulation | WorldSystemFilterFlags.LocalSimulation,
         WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(GhostSimulationSystemGroup), OrderLast = true)]
-#if NETCODE_GAMEOBJECT_BRIDGE_EXPERIMENTAL
-    public
-#endif
-    partial class GhostGameObjectSystemGroup : ComponentSystemGroup { }
+    public partial class GhostGameObjectSystemGroup : ComponentSystemGroup { }
 
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
     /// <summary>

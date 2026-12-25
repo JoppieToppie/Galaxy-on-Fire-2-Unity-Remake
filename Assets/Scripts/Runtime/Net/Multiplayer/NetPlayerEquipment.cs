@@ -47,6 +47,9 @@ namespace GoF2Remake.Multiplayer
         GameObject shieldLookModel;
         int shieldLookItem = -1;
         readonly StringBuilder sentryText = new StringBuilder();
+        struct SentrySnapshot { public int id, item; public Vector3 position; public Quaternion aim; public float hull; public bool dead; }
+        readonly List<SentrySnapshot> sentrySnapshots = new List<SentrySnapshot>();
+        string decodedSentryText;
 
         /// <summary>Owner, every frame: the max hull, the emergency clock and the sentry list.</summary>
         void WriteEquipment()
@@ -166,34 +169,41 @@ namespace GoF2Remake.Multiplayer
             if (here && !NetGame.Dedicated)
             {
                 string text = sentryList.Value.ToString();
-                foreach (var entry in text.Split(';'))
+                if (text != decodedSentryText)
                 {
-                    var f = entry.Split(',');
-                    if (f.Length != 11 || !int.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id)
-                        || !int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int item)) continue;
-                    // position x y z, aim x y z w, hull fraction
-                    bool ok = true;
-                    for (int i = 0; i < 8 && ok; i++)
-                        ok = float.TryParse(f[2 + i], NumberStyles.Float, CultureInfo.InvariantCulture, out sentryValues[i]) && NetGuard.Finite(sentryValues[i]);
-                    if (!ok) continue;
-                    var v = sentryValues;
-                    float hull = v[7];
-                    bool dead = f[10] == "1";
-                    var pos = new Vector3(v[0], v[1], v[2]);
-                    var aim = new Quaternion(v[3], v[4], v[5], v[6]);
-                    if (aim.x * aim.x + aim.y * aim.y + aim.z * aim.z + aim.w * aim.w < 0.5f) aim = Quaternion.identity;
+                    decodedSentryText = text;
+                    sentrySnapshots.Clear();
+                    foreach (var entry in text.Split(';'))
+                    {
+                        var f = entry.Split(',');
+                        if (f.Length != 11 || !int.TryParse(f[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id)
+                            || !int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int item)) continue;
+                        bool ok = true;
+                        for (int i = 0; i < 8 && ok; i++)
+                            ok = float.TryParse(f[2 + i], NumberStyles.Float, CultureInfo.InvariantCulture, out sentryValues[i]) && NetGuard.Finite(sentryValues[i]);
+                        if (!ok) continue;
+                        var v = sentryValues;
+                        var aim = new Quaternion(v[3], v[4], v[5], v[6]);
+                        if (aim.x * aim.x + aim.y * aim.y + aim.z * aim.z + aim.w * aim.w < 0.5f) aim = Quaternion.identity;
+                        sentrySnapshots.Add(new SentrySnapshot { id = id, item = item, position = new Vector3(v[0], v[1], v[2]),
+                            aim = aim, hull = v[7], dead = f[10] == "1" });
+                    }
+                }
+                foreach (var snapshot in sentrySnapshots)
+                {
+                    int id = snapshot.id;
                     sentrySeen.Add(id);
                     if (!sentryCopies.TryGetValue(id, out var c) || c.go == null)
                     {
                         if (c != null) sentryOwners.Remove(c.target);
-                        c = BuildSentryCopy(id, item, pos, aim, dead);
+                        c = BuildSentryCopy(id, snapshot.item, snapshot.position, snapshot.aim, snapshot.dead);
                         sentryCopies[id] = c;
                     }
-                    c.go.transform.position = pos;
-                    c.aim = aim;
-                    c.pivot.rotation = Quaternion.Slerp(c.pivot.rotation, aim, 1f - Mathf.Exp(-12f * Time.deltaTime));
+                    c.go.transform.position = snapshot.position;
+                    c.aim = snapshot.aim;
+                    c.pivot.rotation = Quaternion.Slerp(c.pivot.rotation, snapshot.aim, 1f - Mathf.Exp(-12f * Time.deltaTime));
                     var t = c.target;
-                    t.hp = dead ? 0f : Mathf.Max(0.001f, Mathf.Clamp01(hull)) * t.maxHp;
+                    t.hp = snapshot.dead ? 0f : Mathf.Max(0.001f, Mathf.Clamp01(snapshot.hull)) * t.maxHp;
                     // Its relation is its player's: a squadmate's green, an enemy pilot's red where players may fight.
                     if (target != null)
                     {
@@ -201,8 +211,8 @@ namespace GoF2Remake.Multiplayer
                         t.hostileToPlayer = target.hostileToPlayer;
                         t.playerProof = target.playerProof;
                     }
-                    if (dead && !c.dead) KillSentryCopy(c);
-                    c.dead = dead;
+                    if (snapshot.dead && !c.dead) KillSentryCopy(c);
+                    c.dead = snapshot.dead;
                 }
             }
             sentryGone.Clear();
@@ -269,9 +279,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>A squadmate's repair beam (RepairBeam, Target.RemoteHeal) on this player's ship, through the server: the
         /// same orbit and squad, a sane amount, at the hits' rate.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void HealUpRpc(int points, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong healer = rpc.Receive.SenderClientId;
             if (healer == OwnerClientId || !NetRateLimit.Allow(healer, NetRateLimit.Kind.Hit)) return;
             if (!NetGuard.Damage(points)) { NetRateLimit.Reject(healer, $"a repair of {points}"); return; }
@@ -294,9 +305,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>Another game's hit on one of this player's sentries (its copy there), through the server like a hit on
         /// the ship: the same orbit, never a squadmate's weapon, a finite damage up to NetGuard.MaxDamage, at its rate.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void SentryHitUpRpc(int sentry, float amount, Vector3 hitVector, bool byNpc, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong shooter = rpc.Receive.SenderClientId;
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
             if (!NetGuard.Damage(amount) || !NetGuard.Finite(hitVector)) { NetRateLimit.Reject(shooter, $"a sentry hit of {amount}"); return; }
@@ -309,7 +321,7 @@ namespace GoF2Remake.Multiplayer
                 NetRateLimit.Reject(shooter, "NPC sentry damage from a client that does not run this orbit");
                 return;
             }
-            if (!byNpc && NetSquad.Same(by, this)) return;
+            if (!byNpc && SquadDamageBlocked(by, this)) return;
             if (!by.CollisionModeCompliant)
             {
                 by.CheckReportedCollisionMode();

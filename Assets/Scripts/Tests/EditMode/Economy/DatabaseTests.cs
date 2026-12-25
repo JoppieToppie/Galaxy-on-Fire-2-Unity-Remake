@@ -160,18 +160,19 @@ namespace GoF2Remake.Tests
         [Test]
         public void StatKeysRoundTrip()
         {
-            // every items.json statList key (bar the two guessed ones) maps to an attribute that maps back to it
+            // every items.json statList key maps to an attribute that maps back to it
             foreach (var it in Db.Items)
                 foreach (var s in it.statList)
                 {
                     int id = ItemStats.IdOf(s.key);
-                    if (id < 0) { CollectionAssert.Contains(new[] { "raceSpecific_guess", "iconIndex_guess" }, s.key); continue; }
+                    Assert.GreaterOrEqual(id, 0, s.key);
                     Assert.AreEqual(s.key, ItemStats.StatKeyOf(id), "attribute " + id);
                 }
             Assert.IsNull(ItemStats.StatKeyOf(21));
             Assert.AreEqual("raceSpecific_guess", ItemStats.StatKeyOf(60));
             Assert.AreEqual("iconIndex_guess", ItemStats.StatKeyOf(61));
-            Assert.AreEqual(-1, ItemStats.IdOf("raceSpecific_guess"), "the guessed ones aren't mod stat names");
+            Assert.AreEqual(60, ItemStats.IdOf("raceSpecific_guess"));
+            Assert.AreEqual(61, ItemStats.IdOf("iconIndex_guess"));
         }
 
         [Test]

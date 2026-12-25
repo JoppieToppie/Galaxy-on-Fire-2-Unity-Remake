@@ -22,6 +22,22 @@ namespace GoF2Remake.UI
         void OnNavigate(NavigationMoveEvent e)
         {
             pointerDriven = false;
+            if (identityOverlay != null && identityOverlay.parent == root)
+            {
+                var current = root.focusController?.focusedElement as VisualElement;
+                if (TextFieldKeys.IsTyping(e, current)) { Swallow(e); return; }
+                var choices = Focusables(identityOverlay).FindAll(element => element is Button || element is Toggle || element is TextField);
+                if (choices.Count > 0)
+                {
+                    int dx = e.direction == NavigationMoveEvent.Direction.Left ? -1 : e.direction == NavigationMoveEvent.Direction.Right ? 1 : 0;
+                    int dy = e.direction == NavigationMoveEvent.Direction.Up ? -1 : e.direction == NavigationMoveEvent.Direction.Down ? 1 : 0;
+                    var identityNext = current == null || !choices.Contains(current) ? choices[0] :
+                        (dx == 0 && dy == 0 ? current : SpatialNav.Next(choices, current, dx, dy));
+                    identityNext?.Focus();
+                }
+                Swallow(e);
+                return;
+            }
             if (screen != MenuState.Menu) return;
             var focused = root.focusController?.focusedElement as VisualElement;
             // Typing into a field (the address, the code, a name): W A S D and the side arrows are letters and the cursor.
@@ -94,6 +110,7 @@ namespace GoF2Remake.UI
             bool wrap = scope == mainButtons && vertical;
             int next = i < 0 ? 0 : wrap ? (i + step + items.Count) % items.Count : Mathf.Clamp(i + step, 0, items.Count - 1);
             items[next].Focus();
+            EnsureVisible(items[next]);
             e.StopPropagation();
             root.focusController?.IgnoreEvent(e);
         }
@@ -114,7 +131,6 @@ namespace GoF2Remake.UI
             if (!panels.TryGetValue("gameOptionsPanel", out var panel) || openPanel != panel) return false;
             if (modOptionCards.parent == null || modOptionCards.parent.resolvedStyle.display == DisplayStyle.None) return false;
             var cards = Focusables(modOptionCards.contentContainer);
-            if (cards.Count == 0) return false;
             bool onCard = modOptionCards.Contains(focused);
             var d = e.direction;
             VisualElement to = null;
@@ -133,6 +149,7 @@ namespace GoF2Remake.UI
                 var column = Focusables(panel).FindAll(v => !modOptionCards.Contains(v));
                 if (d == NavigationMoveEvent.Direction.Right)
                 {
+                    if (cards.Count == 0) return false;
                     lastOptionToggle = focused;
                     to = lastOptionCard != null && cards.Contains(lastOptionCard) ? lastOptionCard : cards[0];
                 }
@@ -145,7 +162,7 @@ namespace GoF2Remake.UI
                 }
             }
             if (to == null) return false;
-            if (to != focused) Select(to);
+            if (to != focused) { Select(to); EnsureVisible(to); }
             e.StopPropagation();
             root.focusController?.IgnoreEvent(e);
             return true;

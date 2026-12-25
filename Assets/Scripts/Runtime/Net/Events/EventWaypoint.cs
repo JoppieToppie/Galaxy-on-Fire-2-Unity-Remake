@@ -37,7 +37,8 @@ namespace GoF2Remake.Events
             if (f.Length == 4 && int.TryParse(f[0], out int s)
                 && float.TryParse(f[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x)
                 && float.TryParse(f[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y)
-                && float.TryParse(f[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float z))
+                && float.TryParse(f[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float z)
+                && NetGuard.Finite(x) && NetGuard.Finite(y) && NetGuard.Finite(z))
             {
                 instance.station = s;
                 instance.point = new Vector3(x, y, z);

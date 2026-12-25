@@ -20,9 +20,7 @@ namespace Unity.Netcode.Hybrid
     [AddComponentMenu("Multiplayer/Ghost Presentation GameObject Authoring", 100)]
     [MovedFrom(true, "Unity.NetCode.Hybrid")]
     public class GhostPresentationGameObjectAuthoring : MonoBehaviour
-#if !UNITY_DISABLE_MANAGED_COMPONENTS
         , IRegisterPlayableData
-#endif
     {
         /// <summary>
         /// The GameObject prefab which should be used as a visual representation of an entity on the server.
@@ -37,7 +35,6 @@ namespace Unity.Netcode.Hybrid
         private EntityManager regEntityManager;
         private Entity regEntity;
 
-#if !UNITY_DISABLE_MANAGED_COMPONENTS
         /// <summary>
         /// Implementation of <see cref="IRegisterPlayableData"/>. Should not be called directly. It is invoked as part
         /// of the GhostAnimationController initialization.
@@ -47,21 +44,15 @@ namespace Unity.Netcode.Hybrid
         {
             regEntityManager.AddComponentData(regEntity, default(T));
         }
-#endif
     }
 
     [BakingVersion("cmarastoni", 1)]
     class GhostPresentationGameObjectBaker : Baker<GhostPresentationGameObjectAuthoring>
-#if !UNITY_DISABLE_MANAGED_COMPONENTS
         , IRegisterPlayableData
-#endif
     {
         private HashSet<Type> m_AddedTypes;
         public override void Bake(GhostPresentationGameObjectAuthoring authoring)
         {
-#if UNITY_DISABLE_MANAGED_COMPONENTS
-            throw new System.InvalidOperationException("GhostPresentationGameObjects require managed components to be enabled");
-#else
             bool isPrefab = !authoring.gameObject.scene.IsValid() || (GetComponent<GhostAuthoringComponent>()?.ForcePrefabConversion ?? false);
 
             var target = this.GetNetcodeTarget(isPrefab);
@@ -94,10 +85,8 @@ namespace Unity.Netcode.Hybrid
                 if (anim != null && anim.AnimationGraphAsset != null)
                     anim.AnimationGraphAsset.RegisterPlayableData(this);
             }
-#endif
         }
 
-#if !UNITY_DISABLE_MANAGED_COMPONENTS
         public void RegisterPlayableData<T>() where T: unmanaged, IComponentData
         {
             if (m_AddedTypes.Contains(typeof(T)))
@@ -106,6 +95,5 @@ namespace Unity.Netcode.Hybrid
             var entity = GetEntity(TransformUsageFlags.Dynamic);
             AddComponent(entity, default(T));
         }
-#endif
     }
 }

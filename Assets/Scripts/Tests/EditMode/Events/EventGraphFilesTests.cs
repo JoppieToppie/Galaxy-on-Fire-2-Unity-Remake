@@ -100,13 +100,22 @@ namespace GoF2Remake.Tests
             foreach (var f in AllGraphFiles())
             {
                 string text = File.ReadAllText(f);
-                var ids = new HashSet<string>(EventGraphFile.Read(text).nodes.Select(n => n.id));
+                var data = EventGraphFile.Read(text);
+                var ids = new HashSet<string>(data.nodes.Select(n => n.id));
+                int declarations = data.variables.Count(v => !v.flow && (v.kind == 0 || v.setting));
                 string script = Compile(f, out _);
                 int marked = 0;
                 foreach (string raw in script.Split('\n'))
                 {
                     int at = raw.IndexOf("#@", System.StringComparison.Ordinal);
-                    if (at < 0) continue;
+                    string line = raw.Trim();
+                    if (line.Length == 0 || line.StartsWith("#") || line.StartsWith("mission ")) continue;
+                    if (declarations > 0 && marked == 0 && (line.StartsWith("param ") || line.StartsWith("set ")))
+                    {
+                        declarations--;
+                        continue;
+                    }
+                    Assert.GreaterOrEqual(at, 0, f + ": missing node id on " + raw);
                     marked++;
                     Assert.IsTrue(ids.Contains(raw.Substring(at + 2).Trim()), f + ": " + raw);
                 }

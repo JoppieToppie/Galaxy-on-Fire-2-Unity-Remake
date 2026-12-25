@@ -82,9 +82,10 @@ namespace GoF2Remake.UI
             {
                 // Phones and tablets show them while a mouse is connected (Android: mouse steering by pointer capture).
                 Func<bool> hasMouse = () => !Application.isMobilePlatform || UnityEngine.InputSystem.Mouse.current != null;
-                var mouseSteering = Toggle("mouseSteering", OptionPage.Controls, () => X("mouseSteering", "Mouse steering"), () => Settings.MouseSteering, v => Settings.MouseSteering = v);
-                mouseSteering.visible = hasMouse;
-                list.Add(mouseSteering);
+                var mouseControl = Choice("mouseControl", OptionPage.Controls, () => X("mouseControl", "Mouse control"), true,
+                    MouseControlNames, () => Settings.MouseControl, i => Settings.MouseControl = i);
+                mouseControl.visible = hasMouse;
+                list.Add(mouseControl);
                 // Remake: a dead zone around the centre, so a mouse near the middle leaves the ship flying straight.
                 var mouseDeadzone = Slider("mouseDeadzone", OptionPage.Controls, () => X("mouseDeadzone", "Mouse steering dead zone"), 0f, 0.3f,
                     () => Settings.MouseDeadzone, v => Settings.MouseDeadzone = v, Percent);
@@ -99,6 +100,20 @@ namespace GoF2Remake.UI
                 mouseSensitivity.description = () => X("mouseSensitivityHelp", "How far the mouse moves the crosshair: steering, the mining drill and free look.");
                 mouseSensitivity.visible = hasMouse;
                 list.Add(mouseSensitivity);
+                var reticleSize = Choice("reticleSize", OptionPage.Controls, () => X("reticleSize", "Reticle size"), true,
+                    () => new[] { "100 %", "150 %", "200 %" }, () => Settings.ReticleSizePercent == 100 ? 0 : Settings.ReticleSizePercent == 150 ? 1 : 2,
+                    i => Settings.ReticleSizePercent = new[] { 100, 150, 200 }[Mathf.Clamp(i, 0, 2)]);
+                reticleSize.description = () => X("reticleSizeHelp", "Sizes the flight and VR reticles.");
+                list.Add(reticleSize);
+                var reticleContrast = Toggle("reticleHighContrast", OptionPage.Controls, () => X("reticleHighContrast", "High-contrast reticle"),
+                    () => Settings.ReticleHighContrast, v => Settings.ReticleHighContrast = v);
+                reticleContrast.description = () => X("reticleHighContrastHelp", "Uses a thick outline and bright fill for clearer aiming.");
+                list.Add(reticleContrast);
+                var reticleColor = Choice("reticleColor", OptionPage.Controls, () => X("reticleColor", "Reticle colour"), false,
+                    () => new[] { X("reticleColorBlue", "Blue"), X("reticleColorWhite", "White"), X("reticleColorYellow", "Yellow"), X("reticleColorCyan", "Cyan"), X("reticleColorGreen", "Green"), X("reticleColorRed", "Red") },
+                    () => Settings.ReticleColor, i => Settings.ReticleColor = i);
+                reticleColor.description = () => X("reticleColorHelp", "Chooses the colour of the flight and VR reticles.");
+                list.Add(reticleColor);
             }
             // Remake (#61): the original's Configure screen (Options > Controls, 494 / 495) moved the touch controls' left
             // group and right cluster up and down; here as two sliders, shown when the touch controls are in use.
@@ -130,10 +145,63 @@ namespace GoF2Remake.UI
                 () => Settings.VrGrabControls, v => Settings.VrGrabControls = v);
             vrGrab.visible = () => Vr.VrMode.Enabled;
             list.Add(vrGrab);
+            var vrDeadzone = Slider("vrStickDeadzone", OptionPage.Controls, () => X("vrStickDeadzone", "VR stick dead zone"), 0f, 0.35f,
+                () => Settings.VrStickDeadzone, v => Settings.VrStickDeadzone = v, Percent);
+            vrDeadzone.description = () => X("vrStickDeadzoneHelp", "A small centre zone stops an unsteady thumbstick from turning the ship.");
+            vrDeadzone.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrDeadzone);
+            var vrCurve = Slider("vrStickExponent", OptionPage.Controls, () => X("vrStickExponent", "VR stick response curve"), 0.5f, 2.5f,
+                () => Settings.VrStickExponent, v => Settings.VrStickExponent = v, v => v.ToString("0.00"));
+            vrCurve.description = () => X("vrStickExponentHelp", "Higher values soften small movements while keeping full deflection at the edge.");
+            vrCurve.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrCurve);
+            var vrRoll = Toggle("vrStickSeparateYawRoll", OptionPage.Controls, () => X("vrStickSeparateYawRoll", "VR stick: separate yaw and roll"),
+                () => Settings.VrStickSeparateYawRoll, v => Settings.VrStickSeparateYawRoll = v);
+            vrRoll.description = () => X("vrStickSeparateYawRollHelp", "Left stick steers yaw and pitch; right stick left and right rolls the ship.");
+            vrRoll.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrRoll);
+            var vrHorizon = Toggle("vrCockpitHorizon", OptionPage.Controls, () => X("vrCockpitHorizon", "VR cockpit-fixed horizon line"),
+                () => Settings.VrCockpitHorizon, v => Settings.VrCockpitHorizon = v);
+            vrHorizon.description = () => X("vrCockpitHorizonHelp", "Shows a level line fixed to the cockpit for a steadier reference while turning.");
+            vrHorizon.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrHorizon);
+            var vrReticle = Toggle("vrAimReticle", OptionPage.Controls, () => X("vrAimReticle", "VR ship-fixed aim reticle"),
+                () => Settings.VrAimReticle, v => Settings.VrAimReticle = v);
+            vrReticle.description = () => X("vrAimReticleHelp", "Keeps a reticle on the ship's forward axis and shows lock, scanner and travel status beside it.");
+            vrReticle.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrReticle);
+            Func<bool> gazeAvailable = () => Vr.VrMode.Headset && Vr.VrEyeGaze.Current != null && Vr.VrEyeGaze.Current.IsTracked;
+            list.Add(new OptionDef { id = "vrEyeTrackingStatus", page = OptionPage.Controls, kind = OptionKind.Button,
+                label = () => gazeAvailable() ? X("vrEyeTrackingAvailable", "Eye tracking: available") : X("vrEyeTrackingUnavailable", "Eye tracking: not available"),
+                description = () => X("vrEyeTrackingStatusHelp", "Available when the headset's runtime offers eye gaze (XR_EXT_eye_gaze_interaction) and is tracking your eyes. The eye options below need it. Eye data stays on this machine."),
+                action = () => { }, visible = () => Vr.VrMode.Enabled, enabled = () => false });
+            var pointWith = Choice("vrPointWith", OptionPage.Controls, () => X("vrPointWith", "Point with"), true,
+                () => new[] { X("vrPointController", "Controller"), X("vrPointEyes", "Eyes"), X("vrPointEyesDwell", "Eyes + dwell") },
+                () => Settings.VrPointWith, i => Settings.VrPointWith = i);
+            pointWith.description = () => X("vrPointWithHelp", "Eyes move the panel pointer; the controller trigger or A button clicks. Eye data stays on this machine.");
+            pointWith.visible = () => Vr.VrMode.Enabled; pointWith.enabled = gazeAvailable; list.Add(pointWith);
+            var dwell = Slider("vrDwellTime", OptionPage.Controls, () => X("vrDwellTime", "Dwell time"), 0.6f, 2f,
+                () => Settings.VrDwellTime, v => Settings.VrDwellTime = v, v => v.ToString("0.0") + " s");
+            dwell.description = () => X("vrDwellTimeHelp", "How long to look at a control before Eyes + dwell clicks it. Eye data stays on this machine.");
+            dwell.visible = () => Vr.VrMode.Enabled && Settings.VrPointWith == Settings.VrPointEyesDwell; dwell.enabled = gazeAvailable; list.Add(dwell);
+            var targetEyes = Toggle("vrTargetWithEyes", OptionPage.Controls, () => X("vrTargetWithEyes", "Target with eyes"),
+                () => Settings.VrTargetWithEyes, v => Settings.VrTargetWithEyes = v);
+            targetEyes.description = () => X("vrTargetWithEyesHelp", "Select target picks the ship nearest your gaze within 4°. With no gaze or no ship there, the usual choice is used. Eye data stays on this machine.");
+            targetEyes.visible = () => Vr.VrMode.Enabled; targetEyes.enabled = gazeAvailable; list.Add(targetEyes);
+            var aimEyes = Toggle("vrAimWithEyes", OptionPage.Controls, () => X("vrAimWithEyes", "Aim with eyes"),
+                () => Settings.VrAimWithEyes, v => Settings.VrAimWithEyes = v);
+            aimEyes.description = () => X("vrAimWithEyesHelp", "Converges the guns on your gaze point within a 4° cone. Missiles are unchanged. Eye data stays on this machine.");
+            aimEyes.visible = () => Vr.VrMode.Enabled; aimEyes.enabled = gazeAvailable; list.Add(aimEyes);
+            var foveation = Choice("vrFoveation", OptionPage.Controls, () => X("vrFoveation", "VR foveated rendering"), true,
+                () => new[] { X("off", "Off"), X("low", "Low"), X("medium", "Medium"), X("high", "High") },
+                () => Settings.VrFoveation, i => Settings.VrFoveation = i);
+            foveation.description = () => X("vrFoveationHelp", "Reduces the game's own VR rendering cost where the runtime supports it. SteamVR's Frame streaming foveation is separate. Eye data stays on this machine.");
+            foveation.visible = () => Vr.VrMode.Enabled; foveation.enabled = () => Vr.VrFoveation.Available; list.Add(foveation);
             // Remake: haptic feedback (Haptics), the controller's rumble and the phone's vibration; moving it plays a sample.
             var haptics = Slider("haptics", OptionPage.Controls, () => X("haptics", "Vibration"), 0f, 1f,
                 () => Settings.HapticsIntensity, v => { Settings.HapticsIntensity = v; Flight.Haptics.Preview(); },
                 v => v <= 0f ? X("off", "Off") : Percent(v));
+            haptics.fromShown = v => v / 100f;
             haptics.description = () => Application.isMobilePlatform
                 ? X("hapticsHelpMobile", "Phone vibration and controller rumble for hits, explosions, boosts, jumps and mining.")
                 : X("hapticsHelp", "Controller rumble for hits, explosions, shots, boosts, jumps and mining.");
@@ -187,14 +255,25 @@ namespace GoF2Remake.UI
 
         static void AddGameplay(List<OptionDef> list)
         {
+            var ammoCargo = Toggle("mountedAmmoCargo", OptionPage.Gameplay,
+                () => X("mountedAmmoCargo", "Mounted ammunition reserves cargo space"),
+                () => Settings.MountedAmmoCargo, value => Settings.MountedAmmoCargo = value);
+            ammoCargo.description = () => X("mountedAmmoCargoHelp", "Save rule. Every 100 mounted secondary rounds reserve one tonne, rounded up. Existing ammunition is kept. Shared games use the host’s rule.");
+            list.Add(SessionRule(ammoCargo));
+            var hullEmp = Toggle("hullEmpResistance", OptionPage.Gameplay,
+                () => X("hullEmpResistance", "Hull-based EMP resistance"),
+                () => Settings.HullEmpResistance, value => Settings.HullEmpResistance = value);
+            hullEmp.description = () => X("hullEmpResistanceHelp", "Save rule. NPC EMP capacity is at least 30% of hull and armor strength. Stronger pools recover faster. Shared games use the host’s rule. Mod-authored EMP resistance also applies.");
+            list.Add(SessionRule(hullEmp));
             // Remake: free flight after EVERSPACE 2 (Settings.FlightStyle, FlightModel.StepFree) and (2026-11-11) Chorus's
             // (FlightModel.StepChorus); each switches the key layout too. Original = the original's flight and key layout,
             // untouched (FlightStyles' order: Original, Free, Chorus).
             var freeFlight = Choice("flightStyle", OptionPage.Gameplay, () => X("flightStyle", "Flight style"), true,
-                () => new[] { StyleName(FlightStyles.Original), StyleName(FlightStyles.Free), StyleName(FlightStyles.Chorus) },
+                () => new[] { StyleName(FlightStyles.Original), StyleName(FlightStyles.Free), StyleName(FlightStyles.Chorus), StyleName(FlightStyles.ViewAim) },
                 () => Settings.FlightStyle, i => Settings.FlightStyle = i);
             freeFlight.description = () => (FlightStyles.Forced ? FlightStyleForcedNote() + " " : "") + X("flightStyleHelp", "Free flight: W / S thrust, A / D strafe, Space / Ctrl up and down, Q / E roll, Shift boost, Z dampeners. Own key layout.")
                 + " " + X("flightStyleChorusHelp", "Chorus: W flies on at full speed, S brakes, Shift boosts, hold Space to drift, A / D dodge. Own key layout.")
+                + " " + X("flightStyleViewAimHelp", "View aim: the mouse turns the view, and the ship turns its crosshair into the blue circle in the middle of the screen; W / S raise and lower the throttle (0-100 %), Shift boosts, A / D strafe. Own key layout.")
                 // Remake: free flight's touch layout (TouchControlsFreeFlight), on a touch device.
                 + (Application.isMobilePlatform || InputMode.Current == InputKind.Touch
                     ? " " + X("flightStyleTouchHelp", "Touch: the stick thrusts and strafes, drag the screen (or the held fire button) to aim, the buttons beside the stick go up, down and switch the dampeners; the ship rolls itself level.")
@@ -231,6 +310,22 @@ namespace GoF2Remake.UI
                 () => World.OrbitScale.Choices.Select(c => c <= 1f ? X("stationScaleOriginal", "Original") : c.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "×").ToArray(),
                 () => Mathf.Max(0, System.Array.IndexOf(World.OrbitScale.Choices, Settings.StationScale)), i => Settings.StationScale = World.OrbitScale.Choices[i],
                 () => X("stationScaleHelp", "Stations, jumpgates and other structures are bigger, and the orbit around them grows with them. Shown from the next orbit on. Single player only.")));
+            // Remake, experimental (the user's request, 2026-12-12; World.HyperJump): the planet jump as one seamless flight. On
+            // Cosmetics > Presentation (OptionsOrganization; on in Fast and Fancy), its voice on Sound > Effects (a contributor's review).
+            var seamlessJump = Toggle("seamlessPlanetJump", OptionPage.Gameplay, () => X("seamlessPlanetJump", "Seamless planet travel (experimental)"),
+                () => Settings.SeamlessPlanetJump, v => Settings.SeamlessPlanetJump = v);
+            seamlessJump.description = () => X("seamlessPlanetJumpHelp", "A jump to another planet is one flight with no loading: the hyperdrive spools up, space warps as the ship accelerates, and it slows into the next orbit within 8 seconds. In multiplayer too; story and mission arrivals keep the original jump.");
+            list.Add(seamlessJump);
+            // Remake (the user's request, 2026-12-18; World.WormholeView): the wormholes' look and ride, a change shows at once.
+            list.Add(Choice("seamlessWormhole", OptionPage.Gameplay, () => X("seamlessWormhole", "Wormhole"), false,
+                () => new[] { X("seamlessWormholeOriginal", "Original"), X("seamlessWormholeRemastered", "Remastered, seamless") },
+                () => Settings.SeamlessWormhole ? 1 : 0, i => Settings.SeamlessWormhole = i == 1,
+                () => X("seamlessWormholeHelp", "Remastered: a sphere of bent space. Fly in, and a few seconds through its tunnel you come out in the other system with no loading. Original: the 2010 model and a cut to the next place. The story is the same either way.")));
+            var seamlessVoice = Toggle("seamlessJumpVoice", OptionPage.Sound, () => X("seamlessJumpVoice", "Seamless travel: hyperdrive voice"),
+                () => Settings.SeamlessJumpVoice, v => Settings.SeamlessJumpVoice = v);
+            seamlessVoice.description = () => X("seamlessJumpVoiceHelp", "The ship computer says \"Activating hyperdrive\" as a seamless planet jump starts.");
+            seamlessVoice.enabled = () => Settings.SeamlessPlanetJump;
+            list.Add(seamlessVoice);
             list.Add(Toggle("hangarFlights", OptionPage.Gameplay, () => X("hangarFlights", "Hangar arrival and take-off"),
                 () => Settings.HangarFlights, v => Settings.HangarFlights = v));
             list.Add(Toggle("collisionDamage", OptionPage.Gameplay, () => X("collisionDamage", "Collision damage"),
@@ -253,6 +348,10 @@ namespace GoF2Remake.UI
                 () => Settings.EmpBreaksCloak, v => Settings.EmpBreaksCloak = v);
             empCloak.description = () => X("empBreaksCloakHelp", "An EMP hit drops a cloak at once, also one still charging.");
             list.Add(SessionRule(empCloak));
+            var autoInjector = Toggle("autoShieldInjection", OptionPage.Gameplay, () => X("autoShieldInjection", "Automatically activate Phoenix SIS"),
+                () => Settings.AutoShieldInjection, v => Settings.AutoShieldInjection = v);
+            autoInjector.description = () => X("autoShieldInjectionHelp", "Automatically uses Phoenix SIS when the shield is empty. The manual control works in either mode.");
+            list.Add(autoInjector);
             var bombArming = Toggle("bombArming", OptionPage.Gameplay, () => X("bombArming", "Bomb arming distance"),
                 () => Settings.BombArming, v => Settings.BombArming = v);
             bombArming.description = () => X("bombArmingHelp", "Bombs only go off on contact after flying 100 m, so a ship near your nose can't set one off at launch. Off: as in the original.");
@@ -269,6 +368,12 @@ namespace GoF2Remake.UI
                 () => Settings.TargetLead, v => Settings.TargetLead = v);
             targetLead.description = () => X("targetLeadHelp", "A small mark shows where to aim so your primary weapons hit the locked ship as it moves. Off: aim by eye, as in the original.");
             list.Add(targetLead);
+            var autocomplete = Toggle("blueprintAutocomplete", OptionPage.Gameplay, () => X("blueprintAutocomplete", "Blueprint autocomplete"),
+                () => Settings.BlueprintAutocomplete, v => Settings.BlueprintAutocomplete = v);
+            autocomplete.inGameOnly = true;
+            autocomplete.visible = () => !NetSession.SessionGame;
+            autocomplete.description = () => X("blueprintAutocompleteHelp", "Pay credits to supply missing blueprint ingredients where autocomplete is allowed.");
+            list.Add(autocomplete);
             var smartTargeting = Toggle("smarterNpcTargeting", OptionPage.Gameplay, () => X("smarterNpcTargeting", "Smarter NPC targeting"),
                 () => Settings.SmarterNpcTargeting, v => Settings.SmarterNpcTargeting = v);
             smartTargeting.description = () => X("smarterNpcTargetingHelp", "Enemy fighters spread over nearby targets instead of all going for you.");
@@ -298,6 +403,14 @@ namespace GoF2Remake.UI
                               X("npcDogfightEs2All", "ES2 for all") },
                 () => Settings.NpcDogfight, i => Settings.NpcDogfight = i,
                 () => X("npcDogfightHelp2", "GoF3: attack runs, veering off, tailing you, barrel rolls on hits. ES2: runs past you, gaining distance, evading when tailed, fleeing when nearly dead."))));
+            var smepFighterAi = Toggle("smepFighterAi", OptionPage.Gameplay, () => X("smepFighterAi", "SMEP 6DOF fighter AI"),
+                () => Settings.SmepFighterAi, v => Settings.SmepFighterAi = v);
+            smepFighterAi.description = () => X("smepFighterAiHelp", "Eligible NPC fighters use native six-axis combat and their hull's flight tuning. Mobile players in smaller ships keep the fallback combat behavior. Applies to newly spawned fighters.");
+            list.Add(SessionRule(smepFighterAi));
+            var npcActivity = Toggle("npcActivityEnabled", OptionPage.Gameplay, () => X("npcActivityEnabled", "A-Life simulation"),
+                () => Settings.NpcActivityEnabled, v => Settings.NpcActivityEnabled = v);
+            npcActivity.description = () => X("npcActivityHelp", "Persistent NPC traffic and lounge jobs based on local conditions. Traffic changes when you next enter an orbit. In multiplayer, the host decides.");
+            list.Add(SessionRule(npcActivity));
             // Remake (2026-11-06): EVERSPACE 2's aim (Settings.Es2Aiming, Flight.Es2Aim / Es2Director), apart from the dogfighting.
             var es2Aiming = Toggle("es2Aiming", OptionPage.Gameplay, () => X("es2Aiming", "EVERSPACE 2 NPC aiming"),
                 () => Settings.Es2Aiming, v => Settings.Es2Aiming = v);

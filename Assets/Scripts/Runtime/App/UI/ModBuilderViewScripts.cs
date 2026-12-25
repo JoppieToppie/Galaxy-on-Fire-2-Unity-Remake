@@ -275,8 +275,10 @@ namespace GoF2Remake.UI
             string name = currentScript;
             Confirm(T("mbRemoveScript", "Remove script"), string.Format(T("mbRemoveScriptText", "Remove {0} from the project?"), name), () =>
             {
+                try { Project.RemoveScript(name); }
+                catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+                { Status(e.Message, true); return; }
                 scriptDirty = false;
-                Project.RemoveScript(name);
                 currentScript = null;
                 MarkDirty();
                 ShowScripts();

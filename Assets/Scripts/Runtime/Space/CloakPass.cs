@@ -22,6 +22,8 @@ namespace GoF2Remake.Visuals
     {
         static readonly ShaderTagId Tag = new ShaderTagId("GoF2Cloak");
         static readonly ShaderTagId DepthAllTag = new ShaderTagId("GoF2CloakDepthAll");   // Modified
+        static readonly ShaderTagId BlazeDepthTag = new ShaderTagId("GoF2BlazeDepth");
+        static readonly ShaderTagId DepthOnlyTag = new ShaderTagId("DepthOnly");
         static readonly int SceneId = Shader.PropertyToID("_GoF2CloakScene");
         // owner -> the renderers it draws through the pass (null: counted as always on screen)
         static readonly Dictionary<object, Renderer[]> owners = new Dictionary<object, Renderer[]>();
@@ -140,6 +142,7 @@ namespace GoF2Remake.Visuals
         {
             public RendererListHandle list;
             public TextureHandle scene;
+            public int cullingMask;
         }
 
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
@@ -153,22 +156,38 @@ namespace GoF2Remake.Visuals
             // Modified (2026-11-17): the cloaked hulls' whole depth, then the cloaked ships' own lights and glow
             // (CloakGlow.Defer) against it: those on the far side of the invisible hull stay hidden, the near ones go into
             // the copy below and are refracted (bent and wobbled) with the rest. The other transparents are drawn already.
-            var depthAll = RenderingUtils.CreateDrawingSettings(DepthAllTag, rendering, camera, lights, SortingCriteria.CommonOpaque);
+            // The gamma blaze is drawn after transparents, so the normal opaque depth buffer is not enough: hulls made
+            // from alpha/additive materials (and mod unlit hull parts) may not have written depth at their normal queue.
+            // Draw the standard URP depth family here, plus the explicit mod-hull pass, before copying the scene that
+            // BlazeHaze samples. The first pass keeps the existing cloaked-hull behaviour; the fallback covers every
+            // ordinary ship, station and capital hull without changing their colour pass.
+            var depthAll = RenderingUtils.CreateDrawingSettings(BlazeDepthTag, rendering, camera, lights, SortingCriteria.CommonOpaque);
+            depthAll.SetShaderPassName(1, DepthOnlyTag);
+            depthAll.SetShaderPassName(2, DepthAllTag);
             var depthList = renderGraph.CreateRendererList(new RendererListParams(rendering.cullResults, depthAll, new FilteringSettings(RenderQueueRange.all)));
+            // Depth only, with no colour target bound: some shaders' DepthOnly passes write colour (EmissiveCube's and
+            // Hull's ColorMask R), which would overwrite the scene's red channel before the copy below.
+            using (var depthBuilder = renderGraph.AddRasterRenderPass<PassData>("GoF2 Blaze Depth", out var depthData))
+            {
+                depthData.list = depthList;
+                depthBuilder.UseRendererList(depthList);
+                depthBuilder.AllowPassCulling(false);
+                depthBuilder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.ReadWrite);
+                depthBuilder.SetRenderFunc((PassData d, RasterGraphContext ctx) => ctx.cmd.DrawRendererList(d.list));
+            }
             using (var lightsBuilder = renderGraph.AddRasterRenderPass<PassData>("GoF2 Cloak Lights", out var lightsData))
             {
-                lightsData.list = depthList;
-                lightsBuilder.UseRendererList(depthList);
+                lightsData.cullingMask = camera.camera.cullingMask;
                 lightsBuilder.AllowPassCulling(false);
                 lightsBuilder.SetRenderAttachment(resources.activeColorTexture, 0);
                 lightsBuilder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.ReadWrite);
                 lightsBuilder.SetRenderFunc((PassData d, RasterGraphContext ctx) =>
                 {
-                    ctx.cmd.DrawRendererList(d.list);
                     var cmd = ctx.cmd;
                     foreach (var glow in afterHull.Values)
                         glow?.ForEachDeferred(r =>
                         {
+                            if ((d.cullingMask & (1 << r.gameObject.layer)) == 0) return;
                             var mats = r.sharedMaterials;
                             for (int i = 0; i < mats.Length; i++)
                             {

@@ -32,7 +32,7 @@
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases/latest"><img alt="Dernière version" src="https://img.shields.io/github/v/release/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?label=release"></a>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases"><img alt="Téléchargements" src="https://img.shields.io/github/downloads/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/total"></a>
   <img alt="Plateformes" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20UWP-blue">
-  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0a12-black?logo=unity">
+  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0b2-black?logo=unity">
   <a href="../../LICENSE.md"><img alt="Licence" src="https://img.shields.io/badge/license-Apache%202.0-green"></a>
   <br>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/stargazers"><img alt="Étoiles" src="https://img.shields.io/github/stars/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?style=flat&logo=github"></a>
@@ -332,7 +332,7 @@ leurs propres versions. **Pour simplement jouer, utilisez une [release](#play) ;
 
 ### Prérequis
 
-- **Unity 7000.0.0a12** (une alpha, installée via Unity Hub). Ajoutez les modules de prise en charge des plateformes pour
+- **Unity 7000.0.0b2** (une bêta, installée via Unity Hub). Ajoutez les modules de prise en charge des plateformes pour
   lesquelles vous compilez : *Windows Build Support (IL2CPP)*, *Linux Build Support (IL2CPP)*, *Android Build Support*, et
   les modules *Dedicated Server* pour les builds de serveur.
 - **Git** avec **[Git LFS](https://git-lfs.com)**. Les modèles, textures et sons représentent environ 2,1 Go dans LFS,
@@ -350,7 +350,7 @@ git lfs install
 git clone https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake.git
 ```
 
-1. Ouvrez le dossier cloné dans Unity Hub (*Add > Add project from disk*) avec Unity 7000.0.0a12. Le premier import prend un
+1. Ouvrez le dossier cloné dans Unity Hub (*Add > Add project from disk*) avec Unity 7000.0.0b2. Le premier import prend un
    moment.
 2. Ouvrez `Assets/Scenes/Splash.unity` (ou `MainMenu.unity` pour passer les logos) et appuyez sur **Play**.
 

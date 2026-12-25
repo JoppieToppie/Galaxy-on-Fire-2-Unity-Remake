@@ -78,6 +78,7 @@ int ffxvkFsr4Model(const char*) { s_loadError = "FSR 4 Lite needs ffx-vk-linux";
 #include <new>
 #include <string>
 #include <vector>
+#include <atomic>
 
 
 namespace {
@@ -107,6 +108,8 @@ struct Ctx { ffxContext ctx = nullptr; bool live = false; unsigned long long las
 Ctx s_ctx[kMaxContexts];
 struct Doomed { ffxContext ctx; unsigned long long frame; };
 std::vector<Doomed> s_doomed;
+std::atomic<bool> s_retiring{false};
+VkDevice s_subgroupDevice{};
 std::string s_lastError;
 
 // Timings (Gof2Fsr_Timings): the dispatch's GPU time by timestamps around it (read back a few frames later, never waited
@@ -116,6 +119,7 @@ struct Timing
     VkQueryPool pool = VK_NULL_HANDLE;
     static constexpr uint32_t Frames = 8;
     bool pending[Frames] = {};
+    uint64_t frame[Frames] = {}, mask = UINT64_MAX;
     uint32_t next = 0;
     double periodNs = 0, gpuMs = 0, cpuMs = 0;
     int gpuSamples = 0, cpuSamples = 0;
@@ -345,6 +349,7 @@ VKAPI_ATTR VkResult VKAPI_CALL HookCreateDevice(VkPhysicalDevice gpu, const VkDe
         s_hook = buf;
         return create(gpu, ci, alloc, out);
     }
+    s_subgroupDevice = sSubgroup.subgroupSizeControl ? *out : VK_NULL_HANDLE;
     s_featuresOn = true;
     snprintf(buf, sizeof buf, "Vulkan %u.%u (Unity asked for %u.%u) on %s; FSR features on (fp16 %u, int8 %u, dot %u, subgroup size %u, derivatives %u, coherent %u)",
              VK_API_VERSION_MAJOR(api), VK_API_VERSION_MINOR(api), VK_API_VERSION_MAJOR(s_requestedApi), VK_API_VERSION_MINOR(s_requestedApi),
@@ -504,6 +509,12 @@ PFN_vkGetDeviceProcAddr FsrGdpa()
         s_realCreateModule = (PFN_vkCreateShaderModule)s_realGdpa(vi.device, "vkCreateShaderModule");
         s_realCreatePipelines = (PFN_vkCreateComputePipelines)s_realGdpa(vi.device, "vkCreateComputePipelines");
         if (const char* e = getenv("GOF2_FSR_WAVE64")) s_wave64 = e[0] != '0';   // (on unless "0")
+        auto props2 = (PFN_vkGetPhysicalDeviceProperties2)vi.getInstanceProcAddr(vi.instance, "vkGetPhysicalDeviceProperties2");
+        VkPhysicalDeviceSubgroupSizeControlProperties sizes{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES};
+        VkPhysicalDeviceProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &sizes};
+        if (props2 && vi.device == s_subgroupDevice) props2(vi.physicalDevice, &properties);
+        s_wave64 = s_wave64 && sizes.minSubgroupSize <= 64 && sizes.maxSubgroupSize >= 64 &&
+                   (sizes.requiredSubgroupSizeStages & VK_SHADER_STAGE_COMPUTE_BIT);
         auto props = (PFN_vkGetPhysicalDeviceMemoryProperties)vi.getInstanceProcAddr(vi.instance, "vkGetPhysicalDeviceMemoryProperties");
         if (props) props(vi.physicalDevice, &s_memory);
         if (const char* e = getenv("GOF2_FSR_UNCACHED")) s_cachedMemory = e[0] == '0';   // (1: AMD's choice kept, as ffx-vk-linux's FFXVK_UNCACHED)
@@ -642,6 +653,16 @@ bool TimingInit()
     s_time.destroy = (PFN_vkDestroyQueryPool)gdpa(vi.device, "vkDestroyQueryPool");
     VkPhysicalDeviceProperties p{};
     props(vi.physicalDevice, &p);
+    auto families = (PFN_vkGetPhysicalDeviceQueueFamilyProperties)vi.getInstanceProcAddr(vi.instance, "vkGetPhysicalDeviceQueueFamilyProperties");
+    if (!families) return false;
+    uint32_t count = 0;
+    families(vi.physicalDevice, &count, nullptr);
+    std::vector<VkQueueFamilyProperties> queues(count);
+    families(vi.physicalDevice, &count, queues.data());
+    if (vi.queueFamilyIndex >= count) return false;
+    uint32_t bits = queues[vi.queueFamilyIndex].timestampValidBits;
+    if (!bits || bits > 64) return false;
+    s_time.mask = bits == 64 ? UINT64_MAX : (1ull << bits) - 1;
     s_time.periodNs = p.limits.timestampPeriod;
     VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
     qi.queryType = VK_QUERY_TYPE_TIMESTAMP;
@@ -682,7 +703,7 @@ void Dispatch(const DispatchData& d)
     up.viewSpaceToMetersFactor = 1.0f;
     // GPU time: the slot's earlier result (if it's there yet), then timestamps around this dispatch
     uint32_t slot = UINT32_MAX;
-    if (TimingInit())
+    if (TimingInit() && (!s_time.pending[s_time.next] || s_time.frame[s_time.next] <= rs.safeFrameNumber))
     {
         slot = s_time.next;
         s_time.next = (s_time.next + 1) % Timing::Frames;
@@ -692,7 +713,7 @@ void Dispatch(const DispatchData& d)
             uint64_t t[2];
             if (s_time.results(vi.device, s_time.pool, slot * 2, 2, sizeof t, t, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS)
             {
-                s_time.gpuMs += (t[1] - t[0]) * s_time.periodNs / 1e6;
+                s_time.gpuMs += ((t[1] - t[0]) & s_time.mask) * s_time.periodNs / 1e6;
                 s_time.gpuSamples++;
             }
             s_time.pending[slot] = false;
@@ -704,6 +725,7 @@ void Dispatch(const DispatchData& d)
     if (slot != UINT32_MAX)
     {
         s_time.write((VkCommandBuffer)rs.commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, s_time.pool, slot * 2 + 1);
+        s_time.frame[slot] = rs.currentFrameNumber;
         s_time.pending[slot] = true;
     }
     s_time.cpuMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - cpuStart).count();
@@ -729,14 +751,21 @@ void Destroy(const DestroyData& d)
 
 void UNITY_INTERFACE_API OnEvent(int id, void* data)
 {
-    if (!s_vulkan || !data) return;
+    if (!s_vulkan) return;
     std::lock_guard<std::mutex> g(s_lock);
-    switch (id)
+    if (!s_doomed.empty())
+    {
+        UnityVulkanRecordingState rs{};
+        if (s_vk->CommandRecordingState(&rs, kUnityVulkanGraphicsQueueAccess_DontCare))
+            ReleaseDoomed(rs.safeFrameNumber, false);
+    }
+    if (data) switch (id)
     {
     case kEventCreate: Create(*(const CreateData*)data); break;
     case kEventDispatch: Dispatch(*(const DispatchData*)data); break;
     case kEventDestroy: Destroy(*(const DestroyData*)data); break;
     }
+    s_retiring = !s_doomed.empty();
 }
 
 void UNITY_INTERFACE_API OnGraphicsDeviceEvent(UnityGfxDeviceEventType type)
@@ -764,7 +793,12 @@ void UNITY_INTERFACE_API OnGraphicsDeviceEvent(UnityGfxDeviceEventType type)
     }
     for (auto& c : s_ctx) if (c.live) { ffxDestroyContext(&c.ctx, nullptr); c = {}; }
     ReleaseDoomed(0, true);
-    if (s_time.pool && s_time.destroy) { s_time.destroy(vi.device, s_time.pool, nullptr); s_time.pool = VK_NULL_HANDLE; }
+    s_retiring = false;
+    s_subgroupDevice = VK_NULL_HANDLE;
+    s_realGdpa = nullptr;
+    s_wave64 = true;
+    if (s_time.pool && s_time.destroy) s_time.destroy(vi.device, s_time.pool, nullptr);
+    s_time = Timing{};
 }
 
 } // namespace
@@ -851,6 +885,7 @@ EXPORT const char* Gof2Fsr_Status()
     return text.c_str();
 }
 
+EXPORT int Gof2Fsr_Retiring() { return s_retiring.load() ? 1 : 0; }
 EXPORT UnityRenderingEventAndData Gof2Fsr_EventFunc() { return OnEvent; }
 
 /// 1 where FSR 4 Lite can be asked for (CreateData.lite): FSR 4 runs here through ffx-vk-linux, which holds the two
