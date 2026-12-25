@@ -19,7 +19,8 @@ namespace GoF2Remake.UI
         /// <summary>Globals::mouseCursorActivated: with the option on, the keyboard and mouse in use and the ship flyable, the
         /// cursor is captured and the mouse steers (ShipController.mouseSteering). In Original flight the mouse carries the
         /// crosshair (PlayerEgo+0x94, the centre + the offset; UpdateCrosshair) and the dot marks the nose, where the guns
-        /// fire (+0xa0, which the original never draws); in Free and Chorus flight the dot is the virtual joystick's.</summary>
+        /// fire (+0xa0, which the original never draws); in Free flight too, but its guns follow the crosshair (EVERSPACE 2);
+        /// in Chorus flight the dot is the virtual joystick's.</summary>
         void UpdateMouseSteering()
         {
             if (ship == null || level == null) return;
@@ -66,8 +67,8 @@ namespace GoF2Remake.UI
             }
             if (mouseReticle == null) return;
             mouseReticle.EnableInClassList("mouse-reticle--nose", ship.MouseCrosshairActive);
-            if (ship.MouseCrosshairActive) { UpdateStickRing(false, 0f); return; }   // the dot is the nose's (UpdateNoseDot)
             UpdateStickRing(on && ship.Model.FreeFlight, ship.MouseOffset.magnitude / Mathf.Max(1f, Screen.height * ShipController.StickRadius));
+            if (ship.MouseCrosshairActive) return;   // the dot is the nose's (UpdateNoseDot)
             // Only once the mouse steers away from the centre (beyond ~4 % of the half screen height and the dead zone).
             bool show = on && !ship.MouseInDeadzone && ship.MouseOffset.magnitude > Screen.height * 0.02f;
             mouseReticle.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
@@ -80,7 +81,7 @@ namespace GoF2Remake.UI
             var parent = mouseReticle.parent.worldBound;
             mouseReticle.style.translate = new Translate(p.x - parent.x, p.y - parent.y);
         }
-        /// <summary>Remake: while the mouse carries the crosshair a dot shows where the ship points and its guns fire, once the
+        /// <summary>Remake: while the mouse carries the crosshair a dot shows where the ship points, once the
         /// two are apart (~2 % of the screen height); the original draws only the crosshair.</summary>
         void UpdateNoseDot(Camera cam, bool on, Vector3 nose, Vector3 aim)
         {
@@ -164,19 +165,26 @@ namespace GoF2Remake.UI
             viewAimRing.style.marginTop = -48f * scale;
             if (!on) return;
             // The middle of the screen, where the camera looks along the aim; ES2's free-flight camera follows the ship's
-            // nose instead (ChaseCamera.Es2Mode), so there the aim direction is projected (CodeRabbit, PR 31).
+            // nose instead (ChaseCamera.Es2Mode), so there the aimed point is projected: the one the nose and the guns turn
+            // to (a point 100 m from the ship along the aim sat a few degrees under it).
             var cam = Camera.main;
             var chase = cam != null ? cam.GetComponent<ChaseCamera>() : null;
-            var screenPoint = new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 1f);
+            // The panel's y runs down the screen: projected without the flip the reticle went down as the aim went up.
+            var p = RuntimePanelUtils.ScreenToPanel(viewAimRing.panel, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
             if (chase != null && chase.Es2Mode)
             {
-                var aimed = cam.WorldToScreenPoint(ship.transform.position + ship.ViewAimDirection * 100f);
-                if (aimed.z > 0f) screenPoint = aimed;
+                var aimed = ship.ViewAimPoint(cam, ChaseCamera.AimOrigin(ship.transform));
+                if (cam.WorldToScreenPoint(aimed).z > 0f) p = RuntimePanelUtils.CameraTransformWorldToPanel(viewAimRing.panel, aimed, cam);
             }
-            var p = RuntimePanelUtils.ScreenToPanel(viewAimRing.panel, new Vector2(screenPoint.x, screenPoint.y));
             var parent = viewAimRing.parent.worldBound;
             viewAimRing.style.left = p.x - parent.x;   // unchanged values cost no layout
             viewAimRing.style.top = p.y - parent.y;
+            // Mouse aim locks what the reticle is on, so the lock ring goes there (UpdateCrosshair put it on the nose).
+            if (ship.MouseAimActive && lockRingElement != null && lockRingElement.parent != null)
+            {
+                var ring = lockRingElement.parent.worldBound;
+                lockRingElement.style.translate = new Translate(p.x - ring.x, p.y - ring.y);
+            }
         }
         /// <summary>Layout::drawFade: the campaign level's full-screen fade.</summary>
         void UpdateFade()

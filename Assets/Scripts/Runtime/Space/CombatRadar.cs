@@ -459,15 +459,16 @@ namespace GoF2Remake.Flight
                 bool cameraTargeting = GoF2Remake.Modding.ModShipView.FreeLookTargeting(db?.Ship(Session.ShipIndex), Settings.RemakeFreeLook);
                 var offset = Modding.ModShipView.CrosshairOffset(db?.Ship(Session.ShipIndex), freeLook != null && freeLook.FirstPersonActive);
                 var c = LockCrosshairPoint(cam, transform, cameraTargeting && freeLook != null && freeLook.FreeLookActive, offset);
-                // Mouse steering carries the crosshair, and the lock box with it (Radar::draw reads PlayerEgo::crosshairPos).
-                if (ship != null && ship.MouseCrosshairActive) c = cam.WorldToScreenPoint(ship.CrosshairWorldPoint(cam, Vector3.zero));
+                // Mouse steering carries the crosshair, and the lock box with it (Radar::draw reads PlayerEgo::crosshairPos);
+                // mouse aim's reticle too (EVERSPACE 2's SearchTargetToLock takes the crosshair's direction).
+                if (ship != null && (ship.MouseCrosshairActive || ship.MouseAimActive)) c = cam.WorldToScreenPoint(ship.CrosshairWorldPoint(cam, Vector3.zero));
                 bool eyeTargeting = GoF2Remake.Data.Settings.VrTargetWithEyes && GoF2Remake.Data.VrFlags.Enabled
                                     && GoF2Remake.Data.VrFlags.GazeTracked;
                 if (eyeTargeting)
                     c = cam.WorldToScreenPoint(GoF2Remake.Data.VrFlags.GazeRay.GetPoint(100f));
                 var view = new ScreenView(cam);
                 float box = eyeTargeting
-                    ? Mathf.Tan(GoF2Remake.Data.Settings.MouseAimGunConeDegrees * Mathf.Deg2Rad) * view.Height
+                    ? Mathf.Tan(GoF2Remake.Data.Settings.EyeAimConeDegrees * Mathf.Deg2Rad) * view.Height
                       / (2f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad))
                     : view.Width / 16f;
                 float bestD = float.MaxValue, stealD = float.MaxValue;

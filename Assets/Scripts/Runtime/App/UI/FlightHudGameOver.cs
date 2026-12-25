@@ -198,7 +198,6 @@ namespace GoF2Remake.UI
             bool mouseCrosshair = !turretView && !centered && ship.MouseCrosshairActive;
             if (mouseCrosshair) aim = ship.CrosshairWorldPoint(cam, nose);
             UpdateNoseDot(cam, mouseCrosshair, nose, aim);
-            UpdateViewAim();
             bool collector = turretView && viewTurret.IsCollector;
             crosshair.EnableInClassList("crosshair--plasma", collector);
             // PlayerEgo::draw: 0x1f5d while Radar::isPlasmaInRange, else 0x1f5e (#78: the remake showed 0x1f5d all the time).
@@ -212,7 +211,7 @@ namespace GoF2Remake.UI
             // menu's docking targets start it without Navigation's autopilot): a player's report, the crosshair stayed.
             bool approach = docking != null && docking.State == ObjectDocking.Phase.Approach;
             crosshair.EnableInClassList("crosshair--autopilot", ((nav != null && nav.Autopilot) || approach) && !turretView);
-            if (!visible) return;
+            if (!visible) { UpdateViewAim(); return; }
             var p = RuntimePanelUtils.CameraTransformWorldToPanel(crosshair.panel, aim, cam);
             var parent = crosshair.parent.worldBound;
             CrosshairPos = new Vector2(p.x - parent.x, p.y - parent.y);
@@ -225,6 +224,7 @@ namespace GoF2Remake.UI
             lockRingElement.style.left = 0f;
             lockRingElement.style.top = 0f;
             lockRingElement.style.translate = at;
+            UpdateViewAim();   // after the ring's place on the nose: mouse aim moves it to the reticle
             if (hitFlashMs > 0f) hitFlashMs -= Time.deltaTime * 1000f;
             crosshair.EnableInClassList("crosshair--hit", hitFlashMs > 0f);
         }

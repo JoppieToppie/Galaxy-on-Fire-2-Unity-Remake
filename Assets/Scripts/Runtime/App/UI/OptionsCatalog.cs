@@ -539,7 +539,7 @@ namespace GoF2Remake.UI
             ["invertTurretX"] = ("invertTurretHelp", "Reverses the aim of a turret you steer yourself. Until you change it, it follows the flight's invert option."),
             ["gyroSteering"] = ("gyroSteeringHelp", "Tilt the controller to steer: forward and back to pitch, sideways like a wheel to turn. Level out re-centres it."),
             ["gyroSensitivity"] = ("gyroSensitivityHelp", "How strongly tilting the controller turns the ship."),
-            ["mouseSteering"] = ("mouseSteeringHelp", "The mouse steers the ship. Off: the cursor clicks the on-screen buttons. M or the middle mouse button switches it in flight. In Original flight the crosshair follows the mouse and the dot shows where the ship points."),
+            ["mouseControl"] = ("mouseControlHelp", "Steer: the ship keeps turning while the crosshair is off the centre. Aim: the ship turns to the reticle and stops there. In Aim, and in free flight, the main guns fire at the crosshair, up to 22.5° off the nose. Off: the cursor clicks the on-screen buttons. M or the middle mouse button switches it off and on in flight."),
             ["vrGrabControls"] = ("vrGrabControlsHelp", "Grab the cockpit's stick and throttle with the controllers' grips. Off: the controllers work like a gamepad."),
             ["vrStickDeadzone"] = ("vrStickDeadzoneHelp", "A small centre zone stops an unsteady thumbstick from turning the ship."),
             ["vrStickExponent"] = ("vrStickExponentHelp", "Higher values soften small movements while keeping full deflection at the edge."),
@@ -549,7 +549,7 @@ namespace GoF2Remake.UI
             ["vrPointWith"] = ("vrPointWithHelp", "Eyes move the panel pointer; the controller trigger or A button clicks. Eye data stays on this machine."),
             ["vrDwellTime"] = ("vrDwellTimeHelp", "How long to look at a control before Eyes + dwell clicks it. Eye data stays on this machine."),
             ["vrTargetWithEyes"] = ("vrTargetWithEyesHelp", "Select target picks the ship nearest your gaze within 4°. With no gaze or no ship there, the usual choice is used. Eye data stays on this machine."),
-            ["vrAimWithEyes"] = ("vrAimWithEyesHelp", "Converges the guns on your gaze point within the same 4° cone as mouse aim. Missiles are unchanged; eye data stays on this machine."),
+            ["vrAimWithEyes"] = ("vrAimWithEyesHelp", "Converges the guns on your gaze point within a 4° cone. Missiles are unchanged; eye data stays on this machine."),
             ["vrFoveation"] = ("vrFoveationHelp", "Reduces the game's own VR rendering cost where the runtime supports it. SteamVR's Frame streaming foveation is separate. Eye data stays on this machine."),
             ["deadzone"] = ("deadzoneHelp", "How far a controller stick moves before it counts, so a worn stick doesn't drift."),
             ["launchCamera"] = ("launchCameraHelp", "A camera watches your ship fly past as you launch or arrive. Off: straight to the chase camera."),
@@ -659,6 +659,7 @@ namespace GoF2Remake.UI
             return Settings.PresetCustom;
         }
 
+        internal static string[] MouseControlNames() => new[] { X("off", "Off"), X("mouseSteer", "Steer"), X("mouseAimMode", "Aim") };
         static OptionDef Choice(string id, OptionPage page, Func<string> label, bool segmented, Func<string[]> choices, Func<int> get,
                                 Action<int> set, Func<string> description = null) =>
             new OptionDef

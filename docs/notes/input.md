@@ -396,8 +396,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   of ships, crates, asteroids and landmarks (`Radar::draw` reads `crosshairPos`). The guns keep firing along the nose
   (`crosshairShootPos`, computed but never drawn in the original); remake: the small dot marks it once it is apart from
   the crosshair (`FlightHud.UpdateNoseDot`). The autopilot, computer control, free look and the turret view keep the nose
-  or the gun; beam weapons' own aim keeps the nose. Free and Chorus flight keep the virtual joystick, whose dot marks the
-  offset; Mouse aim has its own reticle. Test: `MouseCrosshairFlightTests` (play mode). Remake: "Mouse sensitivity"
+  or the gun; beam weapons' own aim keeps the nose. Free flight's virtual joystick carries the crosshair the same way, but its guns
+  and beams follow it (EVERSPACE 2, `GunsFollowCrosshair`, see `free-flight.md`); Chorus flight keeps the nose crosshair,
+  its dot marks the offset; Mouse aim has its own reticle. The options show both settings as one, "Mouse control" (Off /
+  Steer / Aim, `Settings.MouseControl`). Test: `MouseCrosshairFlightTests` (play mode). Remake: "Mouse sensitivity"
   (`Settings.MouseSensitivity`, 0.1-3, default 1, `Settings.MouseMove`)
   scales the mouse's movement for the steering, free flight's virtual stick, the mining drill and free look. The
   original's Sensitivity doesn't apply to the mouse (the fixed 2.7 above), and its PC cursor moved at the system's

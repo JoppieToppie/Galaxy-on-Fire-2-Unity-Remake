@@ -39,7 +39,20 @@ namespace GoF2Remake.Data
         /// <summary>Mouse aim: the pointer moves a world-space aim direction and the ship follows it. Off keeps the
         /// virtual joystick used by MouseSteering. View aim remains a legacy alias for this behavior.</summary>
         public static bool MouseAim { get => GetBool("mouseAim", false); set => SetBool("mouseAim", value); }
-        public const float MouseAimGunConeDegrees = 4f;
+        /// <summary>The "Mouse control" option over the two above: 0 off (the cursor clicks the HUD), 1 steer (the ship turns
+        /// while the crosshair is off the centre), 2 aim (it turns to the reticle and stops). Off keeps MouseAim, so M brings
+        /// back the mode used last.</summary>
+        public static int MouseControl
+        {
+            get => !MouseSteering ? 0 : MouseAim ? 2 : 1;
+            set { if (value > 0) MouseAim = value == 2; MouseSteering = value > 0; }
+        }
+        /// <summary>Mouse aim, and mouse steering in Free flight: how far the main guns turn off the nose, sideways and up / down each. EVERSPACE 2's
+        /// UWeaponComponent (bShootWeaponsAtFocusLocation, MinMaxYawAngle / MinMaxPitchAngle +-22.5 by default): its guns
+        /// fire at the point under the crosshair and stop at the edge of that range.</summary>
+        public const float MouseGunReachDegrees = 22.5f;
+        /// <summary>VR eye aim and eye targeting: the guns converge on the gaze only within this angle of the nose.</summary>
+        public const float EyeAimConeDegrees = 4f;
         public static int ReticleSizePercent { get => Mathf.Clamp(Mathf.RoundToInt(Get("reticleSize", 100f)), 100, 200); set => Set("reticleSize", Mathf.Clamp(value, 100, 200)); }
         public static bool ReticleHighContrast { get => GetBool("reticleHighContrast", false); set => SetBool("reticleHighContrast", value); }
         public static int ReticleColor { get => Mathf.Clamp(Mathf.RoundToInt(Get("reticleColor", 0f)), 0, 5); set => Set("reticleColor", Mathf.Clamp(value, 0, 5)); }

@@ -840,12 +840,15 @@ namespace GoF2Remake.Flight
             ? transform.position + transform.rotation * g.mountLocal - launch * g.mountLocal
             : pose.position + pose.rotation * g.mountLocal - launch * g.mountLocal;
 
+        /// <summary>The locked ship's distance (m), 0 without one: how far off the shots cross a crosshair the guns follow.</summary>
+        float LockMeters => LockTarget != null && LockTarget.Alive ? Vector3.Distance(transform.position, LockTarget.transform.position) : 0f;
+
         int Fire(Gun g)
         {
-            // Mouse aim is a small, server-safe convergence assist for the player's primary guns. Secondary launchers,
-            // lock-on missiles and turret rules keep their existing firing direction and homing behavior.
+            // Mouse aim and Free flight's mouse steering turn the primary guns onto the crosshair, as EVERSPACE 2 (at the locked ship's distance:
+            // its trace under the crosshair). Secondary launchers, lock-on missiles and turrets keep their own direction.
             var ship = shipController != null ? shipController : GetComponent<ShipController>();
-            Quaternion rotation = !g.isSecondary ? ship.GunAimRotation : transform.rotation;
+            Quaternion rotation = !g.isSecondary ? ship.GunAimRotationAt(LockMeters) : transform.rotation;
             return g.TryFire(FireOrigin(g, FirePose, rotation), rotation);
         }
 
@@ -963,7 +966,11 @@ namespace GoF2Remake.Flight
             var view = GetComponent<FreeLookCamera>();
             var offset = Modding.ModShipView.CrosshairOffset(db?.Ship(Session.ShipIndex), view != null && view.FirstPersonActive);
             // Free-look locks can use the camera centre, but forward weapons retain their ship-local aim reference.
-            var aim = cam.WorldToScreenPoint(CombatRadar.ShipCrosshairWorldPoint(transform, offset));
+            // Guns that follow the crosshair: where they point (the crosshair, or the edge of their reach).
+            var ship = shipController != null ? shipController : GetComponent<ShipController>();
+            var aim = cam.WorldToScreenPoint(ship != null && ship.GunsFollowCrosshair
+                ? ChaseCamera.AimOrigin(transform) + ship.GunAimRotation * Vector3.forward * Modding.ModShipView.CrosshairMeters
+                : CombatRadar.ShipCrosshairWorldPoint(transform, offset));
             float box = Screen.width / 16f * tolerance, best = float.MaxValue;
             Target found = null;
             foreach (var t in Target.All)

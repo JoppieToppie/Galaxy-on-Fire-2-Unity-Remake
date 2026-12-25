@@ -1,7 +1,14 @@
 # Free flight
 
 Mouse aim is available in Original, Free and Chorus flight. It reuses the view-aim direction, but Free and Chorus feed it
-through their own turn rates and ramps; the guns converge only inside a constant four-degree cone.
+through their own turn rates and ramps. In mouse aim, and in Free flight's mouse steering (`ShipController
+.GunsFollowCrosshair`; EVERSPACE 2's own controls: the crosshair moves on the virtual joystick), the main guns fire at the point under the crosshair, up to 22.5 degrees off the nose
+sideways and up / down each, and along the edge of that range past it: EVERSPACE 2's guns
+(`UWeaponComponent::SetDesiredFocusLocationFromDeprojectedCrosshair`, `AWeaponBase::GetAimDirection`; the constructor's
+defaults, no blueprint override found). With a lock the shots cross it at the locked ship's distance. The lock
+box, the lock ring and the beams' auto-aim go with it; Original flight's and Chorus flight's steering, launchers and missiles keep the nose. ES2's own auto-aim
+isn't copied. VR eye aim keeps its four-degree cone (`Settings.EyeAimConeDegrees`). Tests: `MouseAimTests`,
+`MouseCrosshairFlightTests`.
 
 Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments citing `CLAUDE.md "<section>"` mean the section or bullet of that name here.
 

@@ -50,16 +50,24 @@ namespace GoF2Remake.Flight
         public bool MouseAimStyle => Data.Settings.MouseAim && useBuiltInInput && !tiltMode && !Data.VrFlags.Enabled;
         bool EyeAimStyle => Data.Settings.VrAimWithEyes && useBuiltInInput && !tiltMode && Data.VrFlags.Enabled
                             && Data.VrFlags.GazeTracked;
-        public bool MouseAimActive => ViewAimActive && MouseAimStyle;
+        public bool MouseAimActive => ViewAimActive && MouseAimStyle && !steeringLocked;
+        /// <summary>The main guns fire at the crosshair (or mouse aim's reticle) instead of along the nose, within
+        /// Settings.MouseGunReachDegrees: mouse aim, and EVERSPACE 2's Free flight under mouse steering.</summary>
+        public bool GunsFollowCrosshair => MouseAimActive || (MouseCrosshairActive && FreeFlightActive);
         public Vector3 GunAimDirection => ViewAimActive ? ViewAimDirection : transform.forward;
-        public Quaternion GunAimRotation
+        public Quaternion GunAimRotation => GunAimRotationAt(0f);
+        /// <summary>Where the main guns fire. GunsFollowCrosshair: at the point under the crosshair 'meters' off (0 = the crosshair's
+        /// distance; the locked ship's, so the shots cross it where that ship is), within MouseGunReachDegrees.</summary>
+        public Quaternion GunAimRotationAt(float meters)
         {
-            get
+            if (GunsFollowCrosshair)
             {
-                var d = GunAimDirection;
-                return Vector3.Angle(transform.forward, d) <= Data.Settings.MouseAimGunConeDegrees
-                    ? Quaternion.LookRotation(d, transform.up) : transform.rotation;
+                var from = ChaseCamera.AimOrigin(transform);
+                return ViewAim.GunRotation(transform.rotation, CrosshairAimPoint(Camera.main, from, meters) - from, Data.Settings.MouseGunReachDegrees);
             }
+            var d = GunAimDirection;
+            return Vector3.Angle(transform.forward, d) <= Data.Settings.EyeAimConeDegrees
+                ? Quaternion.LookRotation(d, transform.up) : transform.rotation;
         }
         /// <summary>View aim steers this frame (the style, the mouse captured, the ship the player's to fly).</summary>
         public bool ViewAimActive { get; private set; }
@@ -75,16 +83,28 @@ namespace GoF2Remake.Flight
         /// <summary>View aim: the point in the middle of the screen at the crosshair's distance (Modding.ModShipView
         /// .CrosshairMeters, as FlightHud projects the crosshair) from 'from', along the aim from the camera: what the nose
         /// or the turret's gun turns to, so its crosshair lands in the circle.</summary>
-        public Vector3 ViewAimPoint(Camera cam, Vector3 from)
+        public Vector3 ViewAimPoint(Camera cam, Vector3 from, float meters = 0f)
         {
-            float d = Modding.ModShipView.CrosshairMeters;
-            if (cam == null) return from + ViewAimDirection * d;
-            var c = cam.transform.position;
-            // The ray from the camera along the aim, to where it is the crosshair's distance from 'from'.
+            float d = meters > 0f ? meters : Modding.ModShipView.CrosshairMeters;
+            return cam == null ? from + ViewAimDirection * d : PointAlong(cam.transform.position, ViewAimDirection, from, d);
+        }
+
+        /// <summary>The point under the crosshair (mouse steering's or mouse aim's) 'meters' from 'from' (0 = the crosshair's
+        /// distance).</summary>
+        public Vector3 CrosshairAimPoint(Camera cam, Vector3 from, float meters = 0f)
+        {
+            if (cam == null || !MouseCrosshairActive) return ViewAimPoint(cam, from, meters);
+            var ray = cam.ScreenPointToRay(cam.pixelRect.center + MouseOffset);
+            return PointAlong(cam.transform.position, ray.direction, from, meters > 0f ? meters : Modding.ModShipView.CrosshairMeters);
+        }
+
+        /// <summary>The ray from the camera at 'c' along 'dir', to where it is 'd' from 'from'.</summary>
+        static Vector3 PointAlong(Vector3 c, Vector3 dir, Vector3 from, float d)
+        {
             var o = c - from;
-            float b = Vector3.Dot(o, ViewAimDirection), disc = b * b - (o.sqrMagnitude - d * d);
+            float b = Vector3.Dot(o, dir), disc = b * b - (o.sqrMagnitude - d * d);
             float t = disc > 0f ? -b + Mathf.Sqrt(disc) : d;
-            return c + ViewAimDirection * Mathf.Max(t, 0f);
+            return c + dir * Mathf.Max(t, 0f);
         }
 
         /// <summary>View aim onto 'direction' (the turret view: where the turret's gun points as it opens).</summary>
@@ -275,17 +295,21 @@ namespace GoF2Remake.Flight
         public Vector2 MouseOffset { get; private set; }
 
         /// <summary>The mouse carries the crosshair itself (PlayerEgo::update writes crosshairPos = the screen centre + the
-        /// offset, and Radar::draw centres its lock boxes on it): Original flight under mouse steering. Free and Chorus flight
-        /// have their own virtual joystick with a dot, mouse aim its own reticle; on the autopilot, under computer control and
+        /// offset, and Radar::draw centres its lock boxes on it): Original flight under mouse steering, and Free flight, where
+        /// the guns follow it too (EVERSPACE 2, GunsFollowCrosshair). Chorus flight
+        /// has its virtual joystick with a dot, mouse aim its own reticle; on the autopilot, under computer control and
         /// in the turret view the crosshair stays on the nose or the gun.</summary>
-        public bool MouseCrosshairActive => mouseSteering && useBuiltInInput && !tiltMode && !Data.VrFlags.Enabled && !FreeFlightActive
+        public bool MouseCrosshairActive => mouseSteering && useBuiltInInput && !tiltMode && !Data.VrFlags.Enabled && !ChorusFlightActive
                                             && !MouseAimStyle && !ViewAimStyle && autopilotTarget == null && !steeringLocked
                                             && !externalControl && !inputLocked;
 
-        /// <summary>The crosshair's world point: under the mouse while it carries the crosshair, else 'nose' (the caller's
-        /// point on the ship's aim line). The guns keep firing along the nose (crosshairShootPos).</summary>
+        /// <summary>What the player points at: under the mouse while it carries the crosshair (Original flight's guns keep
+        /// firing along the nose, crosshairShootPos), under mouse aim's reticle (the guns fire there), else 'nose' (the caller's point on the
+        /// ship's aim line). The lock boxes centre on it.</summary>
         public Vector3 CrosshairWorldPoint(Camera cam, Vector3 nose) =>
-            cam != null && MouseCrosshairActive ? MouseCrosshairPoint(cam, MouseOffset, Modding.ModShipView.CrosshairMeters) : nose;
+            cam == null ? nose
+            : MouseCrosshairActive ? MouseCrosshairPoint(cam, MouseOffset, Modding.ModShipView.CrosshairMeters)
+            : MouseAimActive ? ViewAimPoint(cam, ChaseCamera.AimOrigin(transform)) : nose;
 
         internal static Vector3 MouseCrosshairPoint(Camera cam, Vector2 offset, float meters)
         {

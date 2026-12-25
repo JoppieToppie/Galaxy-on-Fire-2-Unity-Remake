@@ -82,13 +82,10 @@ namespace GoF2Remake.UI
             {
                 // Phones and tablets show them while a mouse is connected (Android: mouse steering by pointer capture).
                 Func<bool> hasMouse = () => !Application.isMobilePlatform || UnityEngine.InputSystem.Mouse.current != null;
-                var mouseSteering = Toggle("mouseSteering", OptionPage.Controls, () => X("mouseSteering", "Mouse steering"), () => Settings.MouseSteering, v => Settings.MouseSteering = v);
-                mouseSteering.visible = hasMouse;
-                list.Add(mouseSteering);
-                var mouseAim = Toggle("mouseAim", OptionPage.Controls, () => X("mouseAim", "Mouse aim"), () => Settings.MouseAim, v => Settings.MouseAim = v);
-                mouseAim.description = () => X("mouseAimHelp", "The reticle follows the mouse and the ship turns toward it. Off: the mouse is a virtual joystick.");
-                mouseAim.visible = hasMouse;
-                list.Add(mouseAim);
+                var mouseControl = Choice("mouseControl", OptionPage.Controls, () => X("mouseControl", "Mouse control"), true,
+                    MouseControlNames, () => Settings.MouseControl, i => Settings.MouseControl = i);
+                mouseControl.visible = hasMouse;
+                list.Add(mouseControl);
                 // Remake: a dead zone around the centre, so a mouse near the middle leaves the ship flying straight.
                 var mouseDeadzone = Slider("mouseDeadzone", OptionPage.Controls, () => X("mouseDeadzone", "Mouse steering dead zone"), 0f, 0.3f,
                     () => Settings.MouseDeadzone, v => Settings.MouseDeadzone = v, Percent);
@@ -193,7 +190,7 @@ namespace GoF2Remake.UI
             targetEyes.visible = () => Vr.VrMode.Enabled; targetEyes.enabled = gazeAvailable; list.Add(targetEyes);
             var aimEyes = Toggle("vrAimWithEyes", OptionPage.Controls, () => X("vrAimWithEyes", "Aim with eyes"),
                 () => Settings.VrAimWithEyes, v => Settings.VrAimWithEyes = v);
-            aimEyes.description = () => X("vrAimWithEyesHelp", "Converges the guns on your gaze point within the same 4° cone as mouse aim. Missiles are unchanged. Eye data stays on this machine.");
+            aimEyes.description = () => X("vrAimWithEyesHelp", "Converges the guns on your gaze point within a 4° cone. Missiles are unchanged. Eye data stays on this machine.");
             aimEyes.visible = () => Vr.VrMode.Enabled; aimEyes.enabled = gazeAvailable; list.Add(aimEyes);
             var foveation = Choice("vrFoveation", OptionPage.Controls, () => X("vrFoveation", "VR foveated rendering"), true,
                 () => new[] { X("off", "Off"), X("low", "Low"), X("medium", "Medium"), X("high", "High") },

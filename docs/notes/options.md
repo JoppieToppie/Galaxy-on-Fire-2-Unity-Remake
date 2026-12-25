@@ -1,6 +1,7 @@
 # Options and localization
 
-Mouse aim is a Controls setting beside Mouse steering. Reticle size (100 / 150 / 200 %), high contrast and colour are
+"Mouse control" (Controls: Off / Steer / Aim, `Settings.MouseControl`) sets the two stored settings `mouseSteering` and
+`mouseAim`; M switches between Off and the mode used last. Reticle size (100 / 150 / 200 %), high contrast and colour are
 stored player options and also apply to the VR reticle.
 
 Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments citing `CLAUDE.md "<section>"` mean the section or bullet of that name here.

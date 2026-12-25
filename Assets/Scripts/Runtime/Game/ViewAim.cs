@@ -42,6 +42,15 @@ namespace GoF2Remake.Flight
             return new Vector2(yaw, pitch);
         }
 
+        /// <summary>The guns turned onto 'aimWorld', yaw and pitch off the nose each held to 'reachDeg' (EVERSPACE 2's
+        /// AWeaponBase::GetAimDirection: past the reach they fire along its edge, not straight ahead).</summary>
+        public static Quaternion GunRotation(Quaternion shipRotation, Vector3 aimWorld, float reachDeg)
+        {
+            if (aimWorld.sqrMagnitude < 1e-8f) return shipRotation;
+            var off = Offset(shipRotation, aimWorld);
+            return shipRotation * Quaternion.Euler(-Mathf.Clamp(off.y, -reachDeg, reachDeg), Mathf.Clamp(off.x, -reachDeg, reachDeg), 0f);
+        }
+
         /// <summary>The aim moved by the mouse ('px', screen pixels, x right, y up) at 'degPerPx', turned about the camera's
         /// up and right axes, then kept within 'maxDeg' of the nose.</summary>
         public static Vector3 Move(Vector3 aim, Vector2 px, float degPerPx, Vector3 camUp, Vector3 camRight, Vector3 nose, float maxDeg)

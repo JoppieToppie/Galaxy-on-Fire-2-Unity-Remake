@@ -743,8 +743,8 @@ namespace GoF2Remake.UI
                 && !(freeLookNow && GameControls.MouseSteering.activeControl?.device is Mouse))
             {
                 Settings.MouseSteering = !Settings.MouseSteering;
-                miningView?.ShowMessage(Localization.Extra("mouseSteering", "Mouse steering") + ": "
-                                        + (Settings.MouseSteering ? Localization.Extra("on", "On") : Localization.Extra("off", "Off")));
+                miningView?.ShowMessage(Localization.Extra("mouseControl", "Mouse control") + ": "
+                                        + OptionsCatalog.MouseControlNames()[Settings.MouseControl]);
             }
             // Remake: the Toggle HUD key (F1) steps the "Flight HUD" option Full -> Minimal -> Off; the messages stay in every mode.
             if (GameControls.HudToggle.WasPressedThisFrame())
